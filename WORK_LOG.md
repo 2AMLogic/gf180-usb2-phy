@@ -8,6 +8,8 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-11-29
 
+- **PR #511**: chore: drop retired one-time deletion bypass from the append-only check
+- **Issue #510** (closed): Remove spent ONE_TIME_CARVE_OUTS deletion bypass in sim/harness/evidence_lint.py
 - **PR #506**: chore: resync installed Loom surfaces
 
 ### 2026-11-28
