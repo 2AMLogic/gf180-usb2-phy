@@ -6,6 +6,10 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+### 2026-11-29
+
+- **PR #506**: chore: resync installed Loom surfaces
+
 ### 2026-11-28
 
 - **PR #509**: chore: drop dead worktree:return script and duplicate lint step
