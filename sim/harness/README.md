@@ -111,7 +111,8 @@ request then uses only features the older runner has. `--backend klt:local` /
 ngspice (the submitting host's version is recorded only as provenance), and
 any `klt sim` failure (no JSON report, `klt` not on PATH) exits 3
 (environment). Unit tests: `KltRequestTests` / `KltRunGridTests` /
-`KltCliTests` in `sim/tests/test_harness.py`, stubbing the `klt` subprocess.
+`KltCliTests` / `KltDeckTests` / `RepoManifestContractTests` in
+`sim/tests/test_klt_backend.py`, stubbing the `klt` subprocess.
 
 ## Prerequisites
 
