@@ -8,6 +8,8 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-11-29
 
+- **PR #516**: refactor: move klt backend tests into sim/tests/test_klt_backend.py
+- **Issue #515** (closed): Split sim/tests/test_harness.py: extract the 994-line klt_backend test suite and drop dead locals
 - **PR #511**: chore: drop retired one-time deletion bypass from the append-only check
 - **Issue #510** (closed): Remove spent ONE_TIME_CARVE_OUTS deletion bypass in sim/harness/evidence_lint.py
 - **PR #506**: chore: resync installed Loom surfaces
