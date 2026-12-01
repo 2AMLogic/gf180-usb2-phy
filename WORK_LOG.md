@@ -6,6 +6,13 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-12-01
+
+- **PR #521**: docs: re-point analog citations to klt 0.9.2 heads; scope extracted verdicts
+- **Issue #520** (closed): docs: re-point layout/README.md and sim/spec-coverage.md analog citations to the klt 0.9.2 record heads and scope the extracted-netlist claims to the 0.9.0-era streams
+
 ### 2026-11-29
 
 - **PR #516**: refactor: move klt backend tests into sim/tests/test_klt_backend.py
