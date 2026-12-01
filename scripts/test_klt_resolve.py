@@ -17,7 +17,10 @@ klt, klayout or the PDK, so they run in CI:
     passes (a PEP 440 local segment like ``+gabc`` does not count as a
     mismatch), a report from any other klt -- a ``.dev`` build included --
     fails naming both versions, and a report carrying no version at all
-    fails naming the pin.
+    fails naming the pin. ``gate_klt_version`` -- the one wrapper every
+    harness imports (issue #518, which folded three drifted per-script
+    copies back into this module) -- passes the match through and turns
+    the refusal into ``SystemExit``, the harness exit idiom.
 
 The import branch is forced by seeding ``sys.modules`` (a ``None`` entry
 makes ``import`` raise ``ImportError``), so both branches are exercised
@@ -154,6 +157,17 @@ class TestVersionGate(unittest.TestCase):
         self.assertIsNone(kr.report_klt_version({}))
         self.assertIsNone(kr.report_klt_version({"provenance": {}}))
         self.assertIsNone(kr.report_klt_version({"build": {}}))
+
+    def test_gate_passes_a_pinned_report_through_normalized(self):
+        report = self._report(klt_version="0.9.0+g5dbbad0")
+        self.assertEqual(kr.gate_klt_version(report, self.PIN, "fixture"), "0.9.0")
+
+    def test_gate_translates_a_refusal_into_system_exit(self):
+        report = self._report(klt_version="0.9.3.dev234+g5ed4e55bffbd")
+        with self.assertRaises(SystemExit) as ctx:
+            kr.gate_klt_version(report, self.PIN, "fixture")
+        self.assertIn("0.9.3.dev234", str(ctx.exception))
+        self.assertIn(self.PIN, str(ctx.exception))
 
 
 if __name__ == "__main__":

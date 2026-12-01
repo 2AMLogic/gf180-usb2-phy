@@ -17,6 +17,9 @@ halves, shared here so they cannot drift per script:
   of truth (``KLT_VERSION=`` in ``scripts/setup-env.sh``; never a second
   hard-coded copy), and :func:`require_pinned_klt_version` refuses a
   report rendered by any other klt, loudly, naming both versions.
+  :func:`gate_klt_version` is that refusal in the harness exit idiom
+  (``SystemExit``), shared so the per-script wrappers cannot drift
+  (issue #518).
 
 Zero dependencies beyond the Python 3 standard library.
 """
@@ -131,3 +134,19 @@ def require_pinned_klt_version(report: dict, pinned: str, context: str) -> str:
             "re-run inside the pinned environment (./scripts/setup-env.sh)"
         )
     return normalize_version(found)
+
+
+def gate_klt_version(report: dict, pinned: str, context: str) -> str:
+    """Refuse a `klt erc` / `klt extract` / `klt lvs` report rendered by
+    anything but the pinned klt, in the harness exit idiom.
+
+    The one wrapper every harness imports (analog_erc, analog_lvs and
+    digital_lvs -- issue #518 folded their three drifted copies back into
+    this module): :func:`require_pinned_klt_version` raises, and this turns
+    the refusal into ``SystemExit`` carrying the message, so the script
+    exits 1 with it on stderr. Returns the report's normalized klt version.
+    """
+    try:
+        return require_pinned_klt_version(report, pinned, context)
+    except KltVersionError as exc:
+        raise SystemExit(str(exc)) from exc
