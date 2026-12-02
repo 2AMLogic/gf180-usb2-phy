@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import http.server
 import json
+import re
 import socket
 import subprocess
 import tempfile
@@ -28,9 +29,10 @@ from harness import evidence_store as es  # noqa: E402
 REPO = "owner/repo"
 
 
-def fake_klt(store: dict, *, fail=None, corrupt=False, uri=None):
+def fake_klt(store: dict, *, fail=None, corrupt=False, uri=None, mutate=None):
     """Emulate ``klt artifact put FILE --name N --manifest M --format json``.
-    ``uri`` overrides the written uri (given the key) to emulate an old klt."""
+    ``uri`` overrides the written uri (given the key) to emulate an old klt;
+    ``mutate(entry, manifest)`` edits what klt wrote to emulate a malformed one."""
 
     def run(cmd, **kw):
         assert cmd[:3] == ["klt", "artifact", "put"], cmd
@@ -52,6 +54,8 @@ def fake_klt(store: dict, *, fail=None, corrupt=False, uri=None):
         p = Path(manifest)
         m = json.loads(p.read_text()) if p.exists() else {"schema_version": 1, "entries": []}
         m["entries"].append(entry)
+        if mutate:
+            mutate(entry, m)
         p.write_text(json.dumps(m))
         return subprocess.CompletedProcess(cmd, 0, json.dumps({"status": "stored"}), "")
 
@@ -130,8 +134,34 @@ class Writer(Base):
         for uri in (lambda k: f"{legacy}bucket/{k}", lambda k: f"https://host/{k}",
                     lambda k: f"artifact:/{k}", lambda k: k):
             with self.subTest(uri=uri("K")):
-                with self.assertRaisesRegex(es.StoreError, "uri is not artifact:<key>"):
+                with self.assertRaisesRegex(es.StoreError, "uri must be artifact:<key>"):
                     self.store_files(uri=uri)
+                self.assert_nothing_committed()
+
+    def test_manifest_the_lint_check_rejects_is_refused(self):
+        # The writer validates what klt wrote with the same manifest_problems()
+        # that scripts/check_artifact_manifests.py runs in lint (issue #528),
+        # so no manifest lint would reject is ever installed. Each case is a
+        # rule the old partial check in put_files() did not carry.
+        cases = {
+            "not {schema_version: 1, entries: [...]}": lambda e, m: m.update(bucket="b"),
+            "unknown field(s) bucket": lambda e, m: e.update(bucket="b"),
+            "name must be a canonical relative path":
+                lambda e, m: e.update(name="layout/digital/usb_utmi_phy.def"),
+            "producer must carry exactly": lambda e, m: e.update(producer={}),
+            "producer.tool must be a non-empty string":
+                lambda e, m: e["producer"].update(tool=""),
+            "uri key is not evidence/<owner>__<name>/...":
+                lambda e, m: e.update(uri=e["uri"].replace("evidence/", "blob/")),
+            "different repo than producer.loom.repo":
+                lambda e, m: e["producer"].update(**{"loom.repo": "x/y"}),
+            "media_type must be a string": lambda e, m: e.update(media_type=7),
+        }
+        for needle, mutate in cases.items():
+            with self.subTest(needle):
+                self.setUp()  # fresh repo per case: an accepted manifest installs
+                with self.assertRaisesRegex(es.StoreError, re.escape(needle)):
+                    self.store_files(mutate=mutate)
                 self.assert_nothing_committed()
 
     def test_existing_manifest_is_never_overwritten(self):

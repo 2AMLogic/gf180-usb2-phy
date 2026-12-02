@@ -75,8 +75,9 @@ from evidence_store import StoreError  # noqa: E402
 
 #: Logical ``name`` prefix of a stored verification artefact: exactly the path
 #: the bytes would have had in the tree, so a manifest entry reads as the file
-#: it replaces. ``scripts/check_artifact_manifests.py``'s ``EVIDENCE_ROOTS``
-#: admits this root; keep the two in step.
+#: it replaces. ``evidence_store.EVIDENCE_ROOTS`` admits this root, and
+#: ``evidence_store.put_files`` applies it: a name under any other root is
+#: refused before anything is installed.
 NAME_ROOT = "verification/records"
 #: The heading ``evidence_store.summary_section`` emits. Used only to refuse a
 #: record that already carries one (storing twice would mint a second manifest
