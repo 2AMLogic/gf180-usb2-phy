@@ -10,6 +10,11 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-12-02
 
+- **PR #526**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **PR #531**: refactor: share one manifest-schema validator between the evidence writer and CI check
+- **PR #530**: refactor: move geometry tests into test_gen_analog_geometry.py
+- **Issue #528** (closed): Deduplicate stored-evidence manifest validation into sim/harness/evidence_store.py
+- **Issue #527** (closed): Split scripts/test_gen_analog_layout.py: extract the 565-line body-tie and geometry test suite and drop dead _Stubs
 - **PR #524**: refactor: share one gate_klt_version wrapper; re-mint LVS/ERC records
 - **Issue #518** (closed): Deduplicate the three per-script gate_klt_version wrappers (analog_erc / analog_lvs / digital_lvs) into klt_resolve.py
 
