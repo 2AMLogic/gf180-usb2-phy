@@ -1,7 +1,7 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T20:39:09Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T23:03:00Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -41,7 +41,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#51**: [Epic #542] 3A — gf180-usb2-phy maturation + Challenge #5 brief
-- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py
 
 ## PRs Awaiting Review
 
@@ -64,7 +63,7 @@ Issues carrying `loom:curated`.
 - **#126**: Resolve DR-0003: transition-resynchronized RX oversampling for independent host clocks *(curated)* *(held)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#484**: differential_driver fails spec section 6 timing post-layout: cut the output-path Metal1 series resistance in the committed routing *(curated)* *(held)*
-- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(curated)*
+- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -74,7 +73,7 @@ Issues carrying `loom:curated`.
 - **#350**: Fold verification/test_usb_utmi_txoe.py into test_usb_utmi_phy.py: its stated reason (routed netlist has no txoe port) ended at #131 *(hermit)* *(held)*
 - **#486**: Remove the executable fallback when the repository klt version pin is missing *(hermit)* *(held)*
 - **#488**: Keep routing-method counts for single-method analog layouts *(hermit)* *(held)*
-- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(hermit)*
+- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(hermit)* *(held)*
 
 ## Epics
 
@@ -88,7 +87,7 @@ Issues carrying `loom:curated`.
 | Very important | 1 |
 | Important | 5 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
