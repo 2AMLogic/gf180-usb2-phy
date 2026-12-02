@@ -567,12 +567,14 @@ and runs in `npm run lint`.
 `scripts/gen_analog_layout.py` writes each block's klt result
 (`<block>.klt.gds`), the routed GDS, its raw Phase C response JSON, and a
 combined `analog-layout-report.json` under `layout/analog/out/` (gitignored
-scratch), and prints one verdict line per block; `--deliver` copies the routed
-GDS of every block in `DELIVERABLE_BLOCKS` (now all five) to `layout/analog/`
-and merges their entries into `provenance.json`; `--blocks <name>` narrows a
-run, and the merge leaves the other blocks' entries untouched. A run with more
-than one plan executes **each plan in its own child interpreter** and merges
-the per-block results (issue #335), so no block's stream can depend on a
+scratch), and prints one verdict line per block. For each selected plan under
+`layout/analog/plans/`, `--deliver` copies the final GDS to `layout/analog/`
+if it has at least one net, all nets are connected, and there are no shorts.
+It records the DRC result in `provenance.json` even when there are violations.
+With `--blocks <name>`, it preserves the other blocks' provenance entries.
+
+A run with more than one plan executes **each plan in its own child
+interpreter** and merges the per-block results (issue #335), so no block's stream can depend on a
 sibling; a lone plan already owns its interpreter and runs in-process. Its exit
 code is about *the run*, never about the quality of the
 layout: `0` means every plan executed (with `--check`: and every hash

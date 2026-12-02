@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
 """Generate analog-block layout from committed klt layout plans (issue #25).
 
-Drives klayout-tools' netlist-driven layout-plan executor (Phase C,
-``klayout_tools.layout_plan_execute``) over every plan under
-``layout/analog/plans/``, then runs ``klt drc`` on whatever GDS each plan
-produced, and prints one honest per-block verdict.
+For each selected plan under ``layout/analog/plans/``, run klayout-tools'
+netlist-driven layout-plan executor (Phase C), then finish the routing with
+the scripted channel router. A flat conductivity extraction checks each net
+before it counts as routed. Run ``klt drc`` on the final GDS and report the
+results per block.
 
-For every block in ``DELIVERABLE_BLOCKS`` -- all five, since issue #252 added
-``differential_driver`` to the four of issue #251 -- it also finishes the
-routing klt's plan path cannot complete: every net klt leaves unrouted is
-completed by a scripted channel route (see "Scripted routing" below), and the
-result is re-checked by a flat conductivity extraction -- never by the
-router's own bookkeeping -- before a net counts as routed. ``--deliver``
-writes the routed GDS per block to ``layout/analog/<block>.gds`` plus
-``layout/analog/provenance.json`` (merging per block, so ``--blocks <name>``
-leaves the other entries untouched); ``--check`` regenerates into a scratch
-directory and compares every ``gds_sha256`` against that sidecar.
+``--deliver`` copies each fully routed, short-free GDS to
+``layout/analog/<block>.gds`` and records its DRC status in
+``layout/analog/provenance.json``. Delivery with ``--blocks <name>`` preserves
+the other entries. ``--check`` regenerates into a scratch directory and
+compares each selected stream to its recorded ``gds_sha256``.
 
 One process per plan. The byte order of a stream depends on what ran earlier
 in the same interpreter: ``dplus_pullup``'s records changed order the day
@@ -114,17 +110,6 @@ DELIVER_DIR = os.path.join(REPO_ROOT, "layout", "analog")
 PROVENANCE_PATH = os.path.join(DELIVER_DIR, "provenance.json")
 NETLIST_DIR = os.path.join(REPO_ROOT, "design", "netlist")
 
-# Every analog block is delivered: the four of child A (issue #251) plus
-# differential_driver, child B (issue #252), added once the driver re-size
-# (#166/#167) landed and its plan routed 20/20.
-DELIVERABLE_BLOCKS = (
-    "differential_driver",
-    "differential_receiver",
-    "dplus_pullup",
-    "se_receiver_dm",
-    "se_receiver_dp",
-)
-
 # gf180mcu's label purposes (datatype 10 on each metal). A kdb.Text on one of
 # these names the conductor it sits on; `klt extract` reads nothing else, and
 # a net with no text extracts as an anonymous `$<n>` (issue #346 cause C).
@@ -200,9 +185,7 @@ def _stream_bbox_um(gds_path: str) -> dict | None:
     return {"x0": box.left, "y0": box.bottom, "x1": box.right, "y1": box.top}
 
 
-def _execute_plan(
-    plan_path: str, out_dir: str, keep_work: bool, final_dir: str | None
-) -> dict:
+def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
     import klayout_tools.layout_plan_execute as lpe
     from klayout_tools.layout_plan import LayoutPlanError
     from klayout_tools.layout_plan_execute import (
@@ -215,9 +198,7 @@ def _execute_plan(
     with open(plan_path, encoding="utf-8") as handle:
         request = json.load(handle)
 
-    scripted = final_dir is not None and block in DELIVERABLE_BLOCKS
-    # klt's own result; the scripted-routing pass writes <block>.gds on top.
-    klt_gds = os.path.join(out_dir, f"{block}.klt.gds" if scripted else f"{block}.gds")
+    klt_gds = os.path.join(out_dir, f"{block}.klt.gds")
     # The committed plan's own options.output is a bare filename (it documents
     # intent); the runner decides where artifacts actually land.
     request.setdefault("options", {})["output"] = klt_gds
@@ -256,20 +237,16 @@ def _execute_plan(
 
     nets = response.get("nets") or []
     klt_routed = {net["net"] for net in nets if net.get("routed")}
-    gds_path = klt_gds
-    routing: dict | None = None
-    routed_names = set(klt_routed)
-    if scripted:
-        gds_path = os.path.join(final_dir, f"{block}.gds")
-        routing = _complete_routing(
-            klt_gds,
-            gds_path,
-            response,
-            captured.get("request"),
-            klt_routed,
-            _netlist_digest(plan_path, request),
-        )
-        routed_names = {n for n, ok in routing["routed"].items() if ok}
+    gds_path = os.path.join(out_dir, f"{block}.gds")
+    routing = _complete_routing(
+        klt_gds,
+        gds_path,
+        response,
+        captured.get("request"),
+        klt_routed,
+        _netlist_digest(plan_path, request),
+    )
+    routed_names = {name for name, routed in routing["routed"].items() if routed}
 
     result.update(
         status="executed",
@@ -289,16 +266,15 @@ def _execute_plan(
         plan_bbox_um=response.get("bbox_um"),
         warning_count=len(response.get("warnings") or []),
         drc=_run_drc(gds_path),
-    )
-    if routing is not None:
-        result["routing"] = {
+        routing={
             "l2n_net_count": routing["l2n_net_count"],
             "shorts": routing["shorts"],
             "problems": routing["problems"],
             "methods": routing["methods"],
-        }
-        result["body_ties"] = routing["body_ties"]
-        result["pin_labels"] = routing["pin_labels"]
+        },
+        body_ties=routing["body_ties"],
+        pin_labels=routing["pin_labels"],
+    )
     return result
 
 
@@ -1055,10 +1031,7 @@ def _print_text(report: dict) -> None:
     print(
         f"SUMMARY: {summary['executed']}/{summary['total']} blocks executed, "
         f"{summary['fully_routed']} fully routed, "
-        f"{summary['drc_clean']} DRC-clean; "
-        f"of the four child-A blocks {summary['deliverable_routed']}/"
-        f"{summary['deliverable_total']} fully routed, "
-        f"{summary['deliverable_ok']}/{summary['deliverable_total']} also DRC-clean"
+        f"{summary['drc_clean']} DRC-clean"
     )
     print(f"VERDICT: {summary['verdict']}")
 
@@ -1081,10 +1054,6 @@ def _routed_ok(entry: dict) -> bool:
     )
 
 
-def _block_ok(entry: dict) -> bool:
-    return _routed_ok(entry) and entry["drc"]["status"] == "clean"
-
-
 def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
     """Copy each fully routed, short-free block into ``layout/analog/`` and
     merge its entry into provenance.json. Returns the blocks refused.
@@ -1101,8 +1070,6 @@ def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
     os.makedirs(DELIVER_DIR, exist_ok=True)
     for entry in blocks:
         block = entry["block"]
-        if block not in DELIVERABLE_BLOCKS:
-            continue
         if not _routed_ok(entry):
             refused.append(block)
             continue
@@ -1199,7 +1166,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--deliver",
         action="store_true",
-        help="copy each fully routed, short-free child-A block to "
+        help="copy each fully routed, short-free selected block to "
         "layout/analog/<block>.gds and merge it into layout/analog/provenance.json "
         "(DRC status is recorded there, not gated on)",
     )
@@ -1252,6 +1219,7 @@ def main(argv: list[str] | None = None) -> int:
         os.makedirs(out_dir, exist_ok=True)
 
         plans = sorted(glob.glob(os.path.join(PLAN_DIR, "*.json")))
+        plan_count = len(plans)
         if args.blocks:
             wanted = set(args.blocks)
             known = {os.path.splitext(os.path.basename(p))[0] for p in plans}
@@ -1266,7 +1234,7 @@ def main(argv: list[str] | None = None) -> int:
             ]
         else:
             blocks = [
-                _execute_plan(plan, out_dir, args.keep_work, out_dir) for plan in plans
+                _execute_plan(plan, out_dir, args.keep_work) for plan in plans
             ]
         blocks.sort(key=lambda entry: entry["block"])
 
@@ -1279,17 +1247,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         executed = [entry for entry in blocks if entry["status"] == "executed"]
-        fully_routed = [
-            entry
-            for entry in executed
-            if entry["net_count"] and entry["routed_net_count"] == entry["net_count"]
-        ]
+        fully_routed = [entry for entry in executed if _routed_ok(entry)]
         drc_clean = [entry for entry in executed if entry["drc"]["status"] == "clean"]
-        deliverable = [e for e in blocks if e["block"] in DELIVERABLE_BLOCKS]
-        all_plans = len(glob.glob(os.path.join(PLAN_DIR, "*.json")))
         verdict = (
             "analog layout DELIVERED"
-            if len(blocks) == all_plans
+            if len(blocks) == plan_count
             and len(fully_routed) == len(blocks)
             and len(drc_clean) == len(blocks)
             else "analog layout NOT delivered -- see layout/README.md"
@@ -1305,9 +1267,6 @@ def main(argv: list[str] | None = None) -> int:
                 "executed": len(executed),
                 "fully_routed": len(fully_routed),
                 "drc_clean": len(drc_clean),
-                "deliverable_total": len(deliverable),
-                "deliverable_routed": sum(1 for e in deliverable if _routed_ok(e)),
-                "deliverable_ok": sum(1 for e in deliverable if _block_ok(e)),
                 "verdict": verdict,
             },
         }

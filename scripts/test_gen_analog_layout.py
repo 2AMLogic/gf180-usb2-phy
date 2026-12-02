@@ -19,14 +19,8 @@ Issue #427: the report's ``bbox_um`` was klt's plan-stage envelope while
 ``gds_path`` named the post-scripted-routing stream -- for
 ``differential_driver`` that envelope was ~19% low in height, because the
 upper-metal tracks ``_complete_routing()`` draws are absent from the plan
-stream. ``BlockBboxSourceTests`` pins, on real fixture streams (needs
-``klayout.db``, so it skips on a bare lint host):
-
-  * a scripted block's ``bbox_um`` is the extent of the stream at
-    ``gds_path``, measured after ``_complete_routing()``; the plan-stage
-    envelope survives only under ``plan_bbox_um``;
-  * a non-scripted block whose plan envelope already matches its stream
-    emits the same value either way.
+stream. The fixture tests below measure both streams with real ``klayout.db``.
+They also exercise delivery and short detection for a newly named plan (#504).
 
 The body-tie, body-strap, pin-anchor and on-grid geometry cases (issues
 #344, #346 and #406) live in ``test_gen_analog_geometry.py``, a sibling
@@ -49,6 +43,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -128,7 +123,7 @@ class IsolationDispatchTests(unittest.TestCase):
             self.isolated.append(block)
             return _entry(block)
 
-        def fake_in_process(plan_path, out_dir, keep_work, final_dir):
+        def fake_in_process(plan_path, out_dir, keep_work):
             block = Path(plan_path).stem
             self.in_process.append(block)
             return _entry(block)
@@ -359,7 +354,10 @@ class _PlanExecutorStub:
                 kdb.Box(int(x0 * 1000), int(y0 * 1000), int(x1 * 1000), int(y1 * 1000))
             )
             layout.write(request["options"]["output"])
-            return {"bbox_um": dict(zip(("x0", "y0", "x1", "y1"), executor.extent_um)), "nets": []}
+            return {
+                "bbox_um": dict(zip(("x0", "y0", "x1", "y1"), executor.extent_um)),
+                "nets": [{"net": "IN"}, {"net": "OUT"}],
+            }
 
         module = types.ModuleType("klayout_tools.layout_plan_execute")
         module.LayoutPlanExecuteError = type("LayoutPlanExecuteError", (Exception,), {})
@@ -368,23 +366,19 @@ class _PlanExecutorStub:
         module.compose = lambda *args, **kwargs: None
         plan_module = types.ModuleType("klayout_tools.layout_plan")
         plan_module.LayoutPlanError = type("LayoutPlanError", (Exception,), {})
-        self.saved = (
-            sys.modules.get("klayout_tools.layout_plan_execute"),
-            sys.modules.get("klayout_tools.layout_plan"),
-        )
-        sys.modules["klayout_tools.layout_plan_execute"] = module
-        sys.modules["klayout_tools.layout_plan"] = plan_module
+        package = types.ModuleType("klayout_tools")
+        package.__version__ = "0.0.0-stub"
+        package.layout_plan_execute = module
+        self.modules = patch.dict(sys.modules, {
+            "klayout_tools": package,
+            "klayout_tools.layout_plan": plan_module,
+            "klayout_tools.layout_plan_execute": module,
+        })
+        self.modules.start()
         return self
 
     def __exit__(self, *exc):
-        for name, saved in zip(
-            ("klayout_tools.layout_plan_execute", "klayout_tools.layout_plan"), self.saved
-        ):
-            if saved is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = saved
-        return False
+        self.modules.stop()
 
 
 @unittest.skipUnless(
@@ -393,121 +387,125 @@ class _PlanExecutorStub:
     "CI's klayout-tools step, same as the geometry suite in "
     "test_gen_analog_geometry.py)",
 )
-class BlockBboxSourceTests(unittest.TestCase):
-    """``bbox_um`` is measured from the stream ``gds_path`` names.
-
-    The cases run ``_execute_plan()`` on a miniature of the real pipeline:
-    the fake executor writes the plan-stage stream and reports its envelope;
-    the stubbed ``_complete_routing`` extends it -- which is what the real
-    scripted pass does with its upper-metal tracks -- and writes the final
-    stream. Negative coordinates are in every fixture (issue #427's whole
-    point was a stream dipping below y=0).
-    """
+class PlanDeliveryTests(unittest.TestCase):
+    """Drive the CLI from plan discovery through delivery using real fixture GDS."""
 
     def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.deliver = self.root / "layout" / "analog"
+        self.plans = self.deliver / "plans"
+        self.plans.mkdir(parents=True)
+        self.netlists = self.root / "design" / "netlist"
+        self.netlists.mkdir(parents=True)
+        self.out = self.root / "out"
+        self.provenance = self.deliver / "provenance.json"
+        self.block = "new_receiver"
+        plan = {"netlist": {"path": f"../../../design/netlist/{self.block}.spice"}}
+        (self.plans / f"{self.block}.json").write_text(json.dumps(plan))
+        (self.netlists / f"{self.block}.spice").write_text(
+            f".subckt {self.block} IN OUT\nR1 IN OUT 1k\n.ends\n"
+        )
+
+    def _generate(self, *args, shorts=(), drc_status="clean"):
         import klayout.db as kdb
 
-        self.kdb = kdb
-        self._tmp = tempfile.TemporaryDirectory(prefix="gal-bbox-")
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = self._tmp.name
-        # _execute_plan never needs klt here, but it always runs DRC and --
-        # on the scripted path -- reads the plan's netlist digest.
-        self._saved_drc = gal._run_drc
-        gal._run_drc = lambda gds_path: {
-            "status": "clean",
-            "violation_count": 0,
-            "by_rule": {},
-        }
-        self.addCleanup(setattr, gal, "_run_drc", self._saved_drc)
-        self._saved_digest = gal._netlist_digest
-        gal._netlist_digest = lambda plan_path, request: {}
-        self.addCleanup(setattr, gal, "_netlist_digest", self._saved_digest)
+        def fake_routing(klt_gds, out_gds, response, compose_request, klt_routed, digest):
+            layout = kdb.Layout()
+            layout.read(klt_gds)
+            top = layout.top_cell()
+            top.shapes(layout.layer(*gar.M2)).insert(kdb.Box(-2000, -3500, 5000, 6250))
+            layout.write(out_gds)
+            return {
+                "routed": {"IN": True, "OUT": True},
+                "l2n_net_count": 1 if shorts else 2,
+                "shorts": shorts,
+                "problems": [],
+                "methods": {"klt-plan": 0, "scripted": 2},
+                "body_ties": {"nets": {}},
+                "pin_labels": {"written": ["IN", "OUT"]},
+            }
 
-    def _measure(self, path):
-        """The top-cell extent of the stream at ``path``, read independently
-        of the generator's own measurement."""
-        layout = self.kdb.Layout()
-        layout.read(path)
-        box = layout.top_cell().dbbox()
-        return {"x0": box.left, "y0": box.bottom, "x1": box.right, "y1": box.top}
-
-    def _run(self, block, extent, route_to=None):
-        out_dir = os.path.join(self.tmp, "out")
-        os.makedirs(out_dir, exist_ok=True)
-        plan_path = os.path.join(self.tmp, f"{block}.json")
-        with open(plan_path, "w", encoding="utf-8") as handle:
-            json.dump({}, handle)
-
-        if route_to is not None:
-            kdb = self.kdb
-
-            def fake_routing(klt_gds, out_gds, response, compose_request,
-                             klt_routed, digest):
-                layout = kdb.Layout()
-                layout.read(klt_gds)
-                top = layout.top_cell()
-                x0, y0, x1, y1 = route_to
-                top.shapes(layout.layer(*gar.M2)).insert(
-                    kdb.Box(int(x0 * 1000), int(y0 * 1000), int(x1 * 1000), int(y1 * 1000))
-                )
-                layout.write(out_gds)
-                return {
-                    "routed": {},
-                    "l2n_net_count": 0,
-                    "shorts": [],
-                    "problems": [],
-                    "methods": {"klt-plan": 0, "scripted": 0},
-                    "body_ties": {},
-                    "pin_labels": {},
-                }
-
-            self._saved_routing = gal._complete_routing
-            gal._complete_routing = fake_routing
-            self.addCleanup(setattr, gal, "_complete_routing", self._saved_routing)
-
-        with _PlanExecutorStub(block, extent):
-            return gal._execute_plan(
-                plan_path,
-                out_dir,
-                keep_work=False,
-                final_dir=out_dir if route_to is not None else None,
-            )
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (
+            patch.multiple(
+                gal,
+                REPO_ROOT=self.root,
+                PLAN_DIR=self.plans,
+                DELIVER_DIR=self.deliver,
+                NETLIST_DIR=self.netlists,
+                PROVENANCE_PATH=self.provenance,
+            ),
+            patch.object(gal, "_netlist_digest", return_value={}),
+            patch.object(gal, "_complete_routing", fake_routing),
+            patch.object(gal, "_run_drc", return_value={"status": drc_status}),
+            _PlanExecutorStub(self.block, (0.0, 0.0, 4.0, 3.0)),
+            contextlib.redirect_stdout(stdout),
+            contextlib.redirect_stderr(stderr),
+        ):
+            self.assertEqual(gal.main(["--out-dir", str(self.out), "--deliver", *args]), 0)
+        self.stdout = stdout.getvalue()
+        self.stderr = stderr.getvalue()
+        return json.loads((self.out / "analog-layout-report.json").read_text())
 
     def test_a_scripted_block_reports_its_own_streams_extent(self):
-        # The plan-stage stream spans 0..4 x 0..3; the scripted pass extends
-        # it to -2..5 x -3.5..6.25. The emitted envelope must be the final
-        # stream's -- measured from the file -- never the plan response's.
-        result = self._run(
-            "differential_receiver",
-            extent=(0.0, 0.0, 4.0, 3.0),
-            route_to=(-2.0, -3.5, 5.0, 6.25),
-        )
-        expected = {"x0": -2.0, "y0": -3.5, "x1": 5.0, "y1": 6.25}
-        self.assertEqual(result["status"], "executed")
-        self.assertEqual(result["bbox_um"], expected)
-        self.assertNotEqual(result["bbox_um"], result["plan_bbox_um"])
-        self.assertEqual(
-            result["plan_bbox_um"], {"x0": 0.0, "y0": 0.0, "x1": 4.0, "y1": 3.0}
-        )
-        # bbox_um describes the stream gds_path names: re-measure it.
-        self.assertEqual(
-            self._measure(os.path.join(gal.REPO_ROOT, result["gds_path"])), expected
-        )
+        import klayout.db as kdb
 
-    def test_a_non_scripted_block_whose_plan_envelope_matches_emits_it(self):
-        # gds_path is klt's own output here, so the measured envelope equals
-        # the plan response's: a healthy non-scripted block keeps its value
-        # -- but it now comes from the stream (negative coordinates
-        # included), not from the response.
-        result = self._run("not_a_deliverable_block", extent=(0.0, -2.5, 3.0, 4.0))
-        expected = {"x0": 0.0, "y0": -2.5, "x1": 3.0, "y1": 4.0}
-        self.assertEqual(result["status"], "executed")
-        self.assertEqual(result["bbox_um"], expected)
-        self.assertEqual(result["plan_bbox_um"], expected)
+        report = self._generate()
+        [entry] = report["blocks"]
+        self.assertEqual(entry["plan_bbox_um"], {"x0": 0.0, "y0": 0.0, "x1": 4.0, "y1": 3.0})
+        layout = kdb.Layout()
+        layout.read(str(self.root / entry["gds_path"]))
+        box = layout.top_cell().dbbox()
+        self.assertEqual((box.left, box.bottom, box.right, box.top), (-2.0, -3.5, 5.0, 6.25))
         self.assertEqual(
-            self._measure(os.path.join(gal.REPO_ROOT, result["gds_path"])), expected
+            entry["bbox_um"],
+            {"x0": box.left, "y0": box.bottom, "x1": box.right, "y1": box.top},
         )
+        self.assertEqual(report["summary"], {
+            "total": 1, "executed": 1, "fully_routed": 1, "drc_clean": 1,
+            "verdict": "analog layout DELIVERED",
+        })
+        self.assertIn("SUMMARY: 1/1 blocks executed, 1 fully routed, 1 DRC-clean",
+                      self.stdout.splitlines())
+
+    def test_partial_delivery_copies_final_stream_and_preserves_other_entry(self):
+        other = {"block": "other", "gds_sha256": "previous"}
+        (self.plans / "other.json").write_text("{}")
+        self.provenance.write_text(json.dumps({"schema_version": 1, "blocks": [other]}))
+        report = self._generate("--blocks", self.block)
+        [entry] = report["blocks"]
+        self.assertEqual(entry["routing"]["methods"]["scripted"], 2)
+        self.assertEqual(entry["body_ties"], {"nets": {}})
+        self.assertEqual(entry["pin_labels"]["written"], ["IN", "OUT"])
+        copied = self.deliver / f"{self.block}.gds"
+        self.assertEqual(copied.read_bytes(), (self.root / entry["gds_path"]).read_bytes())
+        self.assertNotEqual(copied.read_bytes(), (self.out / f"{self.block}.klt.gds").read_bytes())
+        records = {r["block"]: r for r in json.loads(self.provenance.read_text())["blocks"]}
+        self.assertEqual(records["other"], other)
+        self.assertEqual(records[self.block]["gds_sha256"], gal._sha256(copied))
+        self.assertIn("NOT delivered", report["summary"]["verdict"])
+
+    def test_shorted_plan_is_refused_even_when_every_net_is_routed(self):
+        report = self._generate(shorts=[["IN", "OUT"]])
+        [entry] = report["blocks"]
+        self.assertEqual(entry["net_count"], 2)
+        self.assertEqual(entry["routed_net_count"], 2)
+        self.assertEqual(report["summary"]["fully_routed"], 0)
+        self.assertIn("NOT delivered", report["summary"]["verdict"])
+        self.assertIn(f"NOT delivered: {self.block}", self.stderr)
+        self.assertFalse((self.deliver / f"{self.block}.gds").exists())
+        self.assertFalse(self.provenance.exists())
+
+    def test_drc_violations_are_recorded_on_copy_and_prevent_a_delivered_verdict(self):
+        report = self._generate(drc_status="violations")
+        [record] = json.loads(self.provenance.read_text())["blocks"]
+        self.assertEqual(record["drc"]["status"], "violations")
+        self.assertTrue((self.deliver / f"{self.block}.gds").exists())
+        self.assertEqual(report["summary"]["fully_routed"], 1)
+        self.assertEqual(report["summary"]["drc_clean"], 0)
+        self.assertIn("NOT delivered", report["summary"]["verdict"])
 
 
 if __name__ == "__main__":
