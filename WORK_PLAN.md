@@ -1,12 +1,12 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-02T13:23:41Z (snapshot; compare against live labels)_
+_Generated: 2026-12-02T20:39:09Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#526**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -28,7 +28,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#527**: Split scripts/test_gen_analog_layout.py: extract the 565-line body-tie and geometry test suite and drop dead _Stubs
+_None._
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -41,6 +41,7 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#51**: [Epic #542] 3A — gf180-usb2-phy maturation + Challenge #5 brief
+- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py
 
 ## PRs Awaiting Review
 
@@ -52,7 +53,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#526**: Bump Repo Skills 0.26.1 -> 0.27.3 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
@@ -63,6 +64,7 @@ Issues carrying `loom:curated`.
 - **#126**: Resolve DR-0003: transition-resynchronized RX oversampling for independent host clocks *(curated)* *(held)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#484**: differential_driver fails spec section 6 timing post-layout: cut the output-path Metal1 series resistance in the committed routing *(curated)* *(held)*
+- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -72,8 +74,7 @@ Issues carrying `loom:curated`.
 - **#350**: Fold verification/test_usb_utmi_txoe.py into test_usb_utmi_phy.py: its stated reason (routed netlist has no txoe port) ended at #131 *(hermit)* *(held)*
 - **#486**: Remove the executable fallback when the repository klt version pin is missing *(hermit)* *(held)*
 - **#488**: Keep routing-method counts for single-method analog layouts *(hermit)* *(held)*
-- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(hermit)* *(held)*
-- **#528**: Deduplicate stored-evidence manifest validation into sim/harness/evidence_store.py *(hermit)*
+- **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(hermit)*
 
 ## Epics
 
@@ -83,15 +84,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 1 |
 | Important | 5 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
-| In Progress (`loom:building`) | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 5 |
-| Architect / Hermit proposals | 8 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 6 |
+| Architect / Hermit proposals | 7 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
