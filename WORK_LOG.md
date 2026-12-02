@@ -8,6 +8,11 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #524**: refactor: share one gate_klt_version wrapper; re-mint LVS/ERC records
+- **Issue #518** (closed): Deduplicate the three per-script gate_klt_version wrappers (analog_erc / analog_lvs / digital_lvs) into klt_resolve.py
+
 ### 2026-12-01
 
 - **PR #521**: docs: re-point analog citations to klt 0.9.2 heads; scope extracted verdicts
