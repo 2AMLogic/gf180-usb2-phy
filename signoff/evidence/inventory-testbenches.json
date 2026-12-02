@@ -439,7 +439,7 @@
     },
     {
       "path": "sim/harness/evidence_store.py",
-      "sha256": "sha256:8dea210f8609f7d49b33ce0ec16ad415f7e05b1ee9e4bc05c2defdbc775d75cc"
+      "sha256": "sha256:53db7ca0a017d52b2c9cd7330c40773321a80f0305106a8bf83f5794f258d84b"
     },
     {
       "path": "sim/harness/klt_backend.py",
@@ -491,7 +491,7 @@
     },
     {
       "path": "sim/tests/test_evidence_store.py",
-      "sha256": "sha256:dbec00360479c59f137559530559c035c58383bea67e12afca423deae9abe8a4"
+      "sha256": "sha256:402fc8f0a166cd0947347e49ae8244278e416928c12453e4d41fd27f6e01301b"
     },
     {
       "path": "sim/tests/test_fixed_trim.py",
