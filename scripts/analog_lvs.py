@@ -92,10 +92,9 @@ import tempfile
 
 from analog_common import DECK, REPO_ROOT, discover_blocks, sh, sha256
 from klt_resolve import (
-    KltVersionError,
+    gate_klt_version,
     klt_argv,
     pinned_klt_version,
-    require_pinned_klt_version,
 )
 
 #: `klt extract` names a net it found no label for `$<n>`, which the SPICE
@@ -300,18 +299,6 @@ def analyze_cause(block: str, layout_spice: str, reference_spice: str) -> dict:
             "reference": len(ref_devs),
         },
     }
-
-
-def gate_klt_version(report: dict, pinned: str, context: str) -> str:
-    """Refuse a `klt extract` / `klt lvs` report rendered by anything but
-    the pinned klt (issue #438, closing the class PR #430 opened: a report
-    from the `$PATH` fallback branch froze silently). Returns the report's
-    normalized klt version.
-    """
-    try:
-        return require_pinned_klt_version(report, pinned, context)
-    except KltVersionError as exc:
-        raise SystemExit(str(exc)) from exc
 
 
 def run_block(block: str, gds_src: str, ref_src: str, out_dir: str, *,
