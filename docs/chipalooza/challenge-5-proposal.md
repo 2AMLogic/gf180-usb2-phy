@@ -30,9 +30,9 @@ DRC-clean GDS under `layout/analog/` (issues #251 and #252), and
 transistor-level LVS of all five is a **match** with `error_count: 0`
 (record `verification/records/analog-lvs/records/20261202-011329-21a492a7.md`,
 issue #247). Supply-connectivity ERC passes on all five streams (#248).
-T1 item `11.analog` grades that structural power-delivery check as `met`,
-with `check_status: not_checked` on its evidence envelopes. The November 17
-post-layout simulations pass the receiver and pull-up rows. The driver's
+The frozen T1 grade for structural power delivery (`11.analog`, `met`)
+cites the driver’s ERC and LVS reports (§5). The November 17 post-layout
+simulations pass the receiver and pull-up rows. The driver's
 rise and fall times and crossover voltage fail §6 on the committed routing.
 On December 6, extraction at klt 0.9.2 reproduced the netlists underlying
 those simulations for all five committed streams (Row N, issue #53).
@@ -234,9 +234,13 @@ budget be allocated to another entry.
   against `verification/`'s existing suite before the pinout is real.
 - **`VPU_REG`'s 3.0 V floor** (§2.5) is unresolved and is §4 Row G's unmet
   status.
-- **No §4 analog row fails in simulation today.** The three driver §6 rows
-  that failed (Rows A, C, D) were fixed by issue #96 (`sim/driver-signal-quality/records/20261015-104027-d109790.md`)
-  and Row E by issue #97 (`sim/diff-receiver-sensitivity/records/20261008-193113-2e9f63e.md`). Row G is still unmet.
+- **The driver and differential receiver pass their schematic sweeps.**
+  Issue #96 fixed the schematic failures in Rows A, C and D
+  (`sim/driver-signal-quality/records/20261015-104027-d109790.md`), and
+  issue #97 fixed Row E (`sim/diff-receiver-sensitivity/records/20261008-193113-2e9f63e.md`).
+  On the extracted driver, rise and fall times (Rows A and B) exceed 20 ns
+  at all 45 corners, and crossover voltage (Row D) misses its limits at 29
+  (Row N).
 
 ### 2.8 What changes if the published Challenge #5 rules differ
 
@@ -324,16 +328,16 @@ something a shipped part can do.
 from the 45-corner PVT matrix of spec §8.1 (5 process corners `tt`/`ff`/
 `ss`/`fs`/`sf` × 3 temperatures −40/27/125 °C × 3 supplies 2.97/3.30/
 3.63 V) — no row below is a subset of that matrix. **No spec limit was
-relaxed to make any row pass**; the driver rows A, C and D failed in the first record and pass in the
-issue #96 re-run, and Row G is unmet; every outcome is reported with its
-corners.
+relaxed to make any row pass**. Driver rows A, C and D failed in the first
+schematic sweep and passed in the issue #96 schematic re-run. Row G remains
+unmet.
 
-`sim/spec-coverage.md` is the index from spec §8.2's rows to these records
-and is the authority if this table and it ever disagree. As of 2026-11-17
-(issue #51) the analog experiments also have **post-layout** 45-corner
-results. Issue #53 tied the simulated netlists to the committed streams
-by re-extracting all five blocks at klt 0.9.2 (Row N). Each row gives both
-verdicts where extraction changed the result at the ratified limits.
+`sim/spec-coverage.md` indexes the experiments for spec §8.2. The November 17
+simulation records give the 45-corner post-layout results. For the streams
+those results cover, use the December 6 extraction records cited below Row N.
+The December runs reproduced the as-written parasitic netlist of each committed
+block, superseding the pending-extraction notes in `sim/spec-coverage.md` and
+`layout/README.md`.
 
 | # | Parameter | Min | Typ (`tt`/27 °C/3.30 V) | Max | Ratified limit | Binding corner | Citation | Verdict at 3.3 V | Verdict at 5.0 V analog rail |
 |---|---|---|---|---|---|---|---|---|---|
@@ -349,8 +353,8 @@ verdicts where extraction changed the result at the ratified limits.
 | J | Driver propagation delay and data-dependent jitter | 3.02 ns | 3.94 ns | 5.50 ns | **none** — spec §8.2 records that this repo has no confirmed numeric USB 2.0 source-jitter limits from the physical specification text and forbids inventing them | min: `ff`/−40 °C/3.63 V; max: `ss`/125 °C/2.97 V | `sim/driver-jitter/`, record `20261015-104027-d109790` (supersedes `20260817-203915-5a963e7`) | **No pass/fail claimed, by design.** Corner-to-corner propagation-delay spread is 2.48 ns. Data-dependent jitter within one corner, over an 18-bit 12 Mbps pattern with run lengths 1,1,2,1,3,1,6,1,2, is ≤ 0.26 ps peak-to-peak consecutive-transition and ≤ 0.16 ps against the ideal bit grid — ~3 × 10⁻⁶ UI at an 83.33 ns bit time, i.e. at the transient solver's own resolution floor. Read as "below the noise of this measurement". **Post-layout (extracted DUT, issue #51, record `20261117-010413-45b284d`): no pass/fail claimed, same basis** — propagation delay 12.38–14.51 ns (the slowed edges), data-dependent jitter 350–456 ps peak-to-peak against the bit grid, 700–912 ps consecutive-transition; the schematic-era sub-ps figures measured edge placement at the solver's resolution floor on a ~6 ns edge and are not comparable to the extracted ~29 ns edge's real data-dependent spread. | **Unmet/TBD — no record above 3.63 V** |
 | K | Digital UTMI logic functional correctness | — | — | — | spec §11: bit-exact against NRZI / bit-stuffing / SYNC / EOP / line-state behaviour, by cocotb testbench | n/a | `verification/records/bit-codec-functional/` (record `20260817-212707-6c7f7ff`), `verification/records/utmi-framing-functional/` (record `20260818-025302-ea10f21`) | **Met.** Bit-exact against an independently-written Python golden model, plus TX→wire→RX loopback including the trailing-stuff-bit case, back-to-back packets at minimum gap, and a malformed-SYNC case that must never assert `RxActive`/`RxValid`. | Rail-independent (a functional claim, not an electrical one) |
 | L | DRC | — | 0 violations | — | spec §11: clean before signoff | n/a | `verification/records/digital-drc/records/20261015-011502-32db02a.md` | **Met for the digital half** — `klt drc --deck gf180mcu` reports `status: "clean"`, `violation_count: 0` against `layout/digital/usb_utmi_phy.gds`. **Unmet for the analog half.** All five committed blocks are fully routed and DRC-clean at klt 0.9.2 (`verification/records/analog-layout/records/20261120-191504-372cca1d.md`). The standalone DRC reports cited by `verification/records/analog-drc/records/20261120-191500-372cca1d.md` identify the rules checked and skipped on each current stream. The deck skipped 69 rules on the driver and pull-up and 68 on each receiver. The frozen T1 report grades `3.analog` **unmet** (`no_evidence`). After the receiver merge (#462), issue #246 will cite a report for each of the four resulting blocks in the manifest and publish its coverage. See §5. | Rail-independent |
-| M | LVS | — | match, 0 errors | — | spec §11: clean before signoff | n/a | `verification/records/digital-lvs/records/20261202-012431-5eebfbaa.md` | **Met for the digital half.** The routed GDS matches its as-built netlist. The deliberately broken control produces a topology error. **Met for the analog half too, as measured** — transistor-level `klt lvs` of all five committed streams against their `design/netlist/*.spice` references reads `status: "match"` with `error_count: 0` on every block, with every device, net and pin paired: `differential_driver` 40/40 devices, 22/22 nets, 7/7 pins; `differential_receiver` 11/11, 10/10, 5/5; `dplus_pullup` 78/78, 21/21, 9/9; `se_receiver_dm` and `se_receiver_dp` 13/13, 10/10, 4/4. `scripts/analog_lvs.py` exits 0, and no compare-relaxing option is set (`ignore_mos_bulk: false`, no `parameter_tolerance`, no `compare_parameters`, no flattening). The December 2 record, `verification/records/analog-lvs/records/20261202-011329-21a492a7.md`, repeats the comparison after the #518 harness change. Its five verdicts agree with the November 23 reports (`20261123-033612-661ffac1`) cited by T1 item `4.analog` in `manifests/t1-signoff-report.json`. **Two limits the record states and this row does not paper over:** the poly resistors paired on *topology alone* — `R` is excluded as a `placeholder_value` and `L`/`W`/`A`/`P` as `secondary`, so no resistor dimension was compared and the DR-0010 trim-length deviation would not have surfaced here either way — and `power_connectivity.status` is `unchecked` on all five, because that check applies to a `gate-level-verilog` reference and not to a `subckt-call` one, which is why the analog ERC obligation (issue #248) stands separately — it has since landed as a supply-structural check graded `met` (T1 item `11.analog`; envelopes carry `check_status: not_checked`), not as a clean ERC verdict. The earlier mismatches are kept as history rather than superseded by deletion: five on the pre-#346 streams (`verification/records/analog-lvs/records/20261113-151132-45afbeea4868.md`) and one on an older `differential_receiver` stream, 11 devices unmatched and 31 layout nets vs 10 reference (`verification/records/analog-layout/records/20261009-203500-7a8e831.md`). | Rail-independent |
-| N | Post-layout (extracted-parasitic) PVT simulation | — | — | — | spec §11 (implied by "verified by simulation" once a layout exists) | n/a | `verification/records/post-layout-pvt/records/20261015-011505-32db02a.md` (digital half only; three liberty corners, parasitics attached, regenerated layout of #131; supersedes the name-annotation-only `20260905-182000-80d4593.md`) | **Met** for post-layout verification of the committed digital and analog layouts. The digital STA record covers three liberty corners. The receiver rows (E, H), the pull-up row (F) and rise/fall matching (C) pass post-layout at the unchanged limits; Rows A, B and D — the driver §6 timing rows that pass on the schematic — **fail post-layout** (27.7–33.0 ns edges vs 4–20 ns; crossover outside 1.3–2.0 V at 29/45 corners), root-caused in the extraction record to the measured driver's output-path Metal1 series resistance (~250 Ω into the 50 pF load; an LVS-level extraction reproduces the schematic timing, so the devices are not the cause). Issue #484 tracks the routing fix. See `layout/README.md` § "Analog". | Same |
+| M | LVS | — | match, 0 errors | — | spec §11: clean before signoff | n/a | `verification/records/digital-lvs/records/20261202-012431-5eebfbaa.md` | **Met for the digital half.** The routed GDS matches its as-built netlist. The deliberately broken control produces a topology error. **Met for the analog half too, as measured** — transistor-level `klt lvs` of all five committed streams against their `design/netlist/*.spice` references reads `status: "match"` with `error_count: 0` on every block, with every device, net and pin paired: `differential_driver` 40/40 devices, 22/22 nets, 7/7 pins; `differential_receiver` 11/11, 10/10, 5/5; `dplus_pullup` 78/78, 21/21, 9/9; `se_receiver_dm` and `se_receiver_dp` 13/13, 10/10, 4/4. `scripts/analog_lvs.py` exits 0, and no compare-relaxing option is set (`ignore_mos_bulk: false`, no `parameter_tolerance`, no `compare_parameters`, no flattening). The December 2 record, `verification/records/analog-lvs/records/20261202-011329-21a492a7.md`, repeats the comparison after the #518 harness change. Its five verdicts agree with the November 23 reports (`20261123-033612-661ffac1`) cited by T1 item `4.analog` in `manifests/t1-signoff-report.json`. **Two limits the record states and this row does not paper over:** the poly resistors paired on *topology alone* — `R` is excluded as a `placeholder_value` and `L`/`W`/`A`/`P` as `secondary`, so no resistor dimension was compared and the DR-0010 trim-length deviation would not have surfaced here either way — and `power_connectivity.status` is `unchecked` on all five, because that check applies only to a `gate-level-verilog` reference. The separate supply ERC (#248) found zero issues on each block. T1 item `11.analog` grades structural power delivery using the driver’s ERC/LVS pair (§5). The earlier mismatches are kept as history rather than superseded by deletion: five on the pre-#346 streams (`verification/records/analog-lvs/records/20261113-151132-45afbeea4868.md`) and one on an older `differential_receiver` stream, 11 devices unmatched and 31 layout nets vs 10 reference (`verification/records/analog-layout/records/20261009-203500-7a8e831.md`). | Rail-independent |
+| N | Post-layout (extracted-parasitic) PVT simulation | — | — | — | spec §11 (implied by "verified by simulation" once a layout exists) | n/a | `verification/records/post-layout-pvt/records/20261015-011505-32db02a.md` (digital half only; three liberty corners, parasitics attached, regenerated layout of #131; supersedes the name-annotation-only `20260905-182000-80d4593.md`) | **Met** for post-layout verification of the committed digital and analog layouts. The digital STA record covers three liberty corners. The receiver rows (E, H), the pull-up row (F) and rise/fall matching (C) pass post-layout at the unchanged limits; Rows A, B and D — the driver §6 timing rows that pass on the schematic — **fail post-layout** (27.7–33.0 ns edges vs 4–20 ns; crossover outside 1.3–2.0 V at 29/45 corners), root-caused in the extraction record to the measured driver's output-path Metal1 series resistance (~250 Ω into the 50 pF load; an LVS-level extraction reproduces the schematic timing, so the devices are not the cause). Issue #484 tracks the routing fix. The December 6 extraction records below establish which streams these results cover. | Same |
 
 **Analog PVT (Row N).** Eight experiments ran at 45 corners on November 17
 using extractions of the klt 0.9.0 streams (`20261115-180500-5279711` for
@@ -360,8 +364,8 @@ netlist byte for byte from the committed GDS. Each block's simulated netlist
 differs from that extraction only in the `.SUBCKT` header pin order. The
 shared-pad experiment uses a composite of all five. The extraction records
 also confirm equal geometry on every layer
-(`verification/records/analog-extraction/records/20261206-082500-f234c33.md`
-and `20261206-082501-f234c33.md`, issue #53). This ties the November results
+([driver, pull-up and single-ended receivers](../../verification/records/analog-extraction/records/20261206-082500-f234c33.md)
+and [differential receiver](../../verification/records/analog-extraction/records/20261206-082501-f234c33.md), issue #53). This ties the November results
 to the committed streams without a second grid run. T1 item `7.analog`
 grades `unmet/no_evidence` pending a citable `klt pex` report for each block.
 
@@ -392,10 +396,8 @@ gave an apparent gain of 0.22–2.96 ns in worst setup slack. That run reported
 measured**: transistor-level LVS reads `status: "match"` with `error_count:
 0` on all five blocks, subject to the two limits Row M states (the poly
 resistors paired on topology alone, so no resistor dimension was compared;
-`power_connectivity` `unchecked` on all five, hence the separate ERC
-obligation, issue #248 — since landed as a supply-structural check graded
-`met` (T1 item `11.analog`), though its envelopes carry
-`check_status: not_checked`).
+`power_connectivity` `unchecked` on all five). Section 5 gives the measured
+supply ERC result for each block and the driver evidence for T1 item `11.analog`.
 **Unmet:** Row G and the analog half of L. The five current DRC reports
 disclose coverage. Issue #246 owns publication for the four blocks after #462.
 **Deliberately unjudged:** Row J.
@@ -445,10 +447,14 @@ The ERC column counts supply-connectivity findings. The December 2 record
 reports zero for each block, exercises both metal and substrate short checks,
 and detects the faults in every negative control
 (`verification/records/analog-erc/records/20261202-012000-7c9721eb.md`).
-The frozen T1 item `11.analog` cites the November 20 reports
-(`20261120-191502-372cca1d`) and grades structural power delivery as `met`
-with `check_status: not_checked` on the envelopes. The last column gives the
-November 17 simulation results. The December 6 extractions establish that
+The frozen T1 report grades structural power delivery (`11.analog`) as `met`.
+The grader accepts one ERC/LVS pair for the analog partition. Both parts cite
+`differential_driver`. The citation records `check_status: not_checked` for
+the November 20 supply ERC (`20261120-191502-372cca1d`) and `check_status: match`
+for the November 23 LVS (`20261123-033612-661ffac1`).
+[Frozen T1 report](../../manifests/t1-signoff-report.json) · [Manifest rationale](../../manifests/README.md)
+
+The last column gives the November 17 simulation results. The December 6 extractions establish that
 they apply to the committed streams (Row N).
 
 `layout/analog/provenance.json` carries, per block, the GDS / netlist / plan
@@ -532,10 +538,9 @@ document's earlier revisions that it was "the one analog block for which no
 layout is delivered" no longer holds.
 
 **LVS is matched; the rest of analog signoff is not.** All five blocks
-LVS-match (issue #247, closed), and supply-connectivity ERC landed with
-issue #248 as a structural claim graded `met` (T1 item `11.analog`; its
-envelopes carry `check_status: not_checked`, so it is not a clean ERC
-verdict). All five current DRC reports disclose rule coverage (Row L).
+LVS-match (issue #247, closed) and have zero supply ERC findings (#248).
+The driver’s ERC/LVS pair supplies the frozen `met` grade for structural
+power delivery (`11.analog`). All five current DRC reports disclose rule coverage (Row L).
 The frozen T1 report grades `3.analog` as `unmet` with reason `no_evidence`
 pending publication for the four-block inventory (#246, after #462).
 The November 17 extracted-netlist simulations apply to the committed streams
@@ -559,7 +564,7 @@ latch-up-margin argument: one pad per device group is sufficient for
 extraction and for the deck's tap-distance rule, both measured, and nothing
 beyond that is claimed.
 
-`layout/README.md` § "Analog" gives the per-block outcome, and
+`layout/README.md` § "Analog" describes the per-block routing, and
 `layout/analog/HISTORY.md` the dated klt-only attempt — which produced no
 committed layout — that preceded it.
 
@@ -654,9 +659,9 @@ Listed honestly, in the order it gates:
    `differential_receiver`, `se_receiver_dm`, `se_receiver_dp`,
    `dplus_pullup`) have a committed, fully routed, DRC-clean GDS (§5, issues
    #251 and #252), and all five **LVS-match** with `error_count: 0` (issue
-   #247, record `20261202-011329-21a492a7`). The analog **ERC supply** check (#248)
-   measures structural power delivery — graded `met` as T1 item `11.analog`, with envelopes
-   carrying `check_status: not_checked`, so not a clean ERC verdict. What
+   #247, record `20261202-011329-21a492a7`). Supply ERC (#248) found zero
+   issues on each block. The frozen `11.analog` grade is `met` for structural
+   power delivery on the evidence of the driver’s ERC/LVS pair (§5). What
    remains for `3.analog` is to publish DRC evidence for the four blocks
    after the receiver merge (#246, after #462). LVS pairs the poly resistors
    by topology. Issue #370 checked their drawn dimensions separately
