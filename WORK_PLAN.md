@@ -1,7 +1,7 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-06T09:46:42Z (snapshot; compare against live labels)_
+_Generated: 2026-12-06T14:09:59Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -18,7 +18,6 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#53**: Post-layout (extracted-parasitic) re-verification: digital STA now, analog PVT after #52
 - **#246**: T1 item 3 (DRC clean, analog partition): klt drc on the committed analog GDS with coverage disclosed *(held)*
 - **#249**: T1 item 5 (Full corner verification): propose a spec 8.2 driver-jitter decision record so 5.analog's declared gap can close *(held)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(held)*
@@ -40,14 +39,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#53**: Post-layout (extracted-parasitic) re-verification: digital STA now, analog PVT after #52
+_None._
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#519**: docs(chipalooza): re-point proposal citations to the klt 0.9.2 record heads and scope the post-layout verdicts to the streams they measured *(held)*
-- **#535**: docs: bind the analog post-layout records to the committed streams
+- **#519**: docs(chipalooza): re-point proposal citations to the klt 0.9.2 record heads and scope the post-layout verdicts to the streams they measured
 
 ## Approved (Awaiting Merge)
 
@@ -60,7 +58,6 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#51**: [Epic #542] 3A — gf180-usb2-phy maturation + Challenge #5 brief *(curated)* *(held)*
-- **#53**: Post-layout (extracted-parasitic) re-verification: digital STA now, analog PVT after #52 *(curated)*
 - **#126**: Resolve DR-0003: transition-resynchronized RX oversampling for independent host clocks *(curated)* *(held)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#484**: differential_driver fails spec section 6 timing post-layout: cut the output-path Metal1 series resistance in the committed routing *(curated)* *(held)*
@@ -86,13 +83,13 @@ Issues carrying `loom:curated`.
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 1 |
-| Important | 5 |
+| Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 8 |
-| PRs awaiting review | 2 |
+| In Progress (`loom:building`) | 0 |
+| Held, no other bucket | 7 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 6 |
+| Curated | 5 |
 | Architect / Hermit proposals | 7 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
