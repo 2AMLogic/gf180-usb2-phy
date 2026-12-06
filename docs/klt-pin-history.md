@@ -319,4 +319,84 @@ future bump appends the next move here and changes the table there.
    `manifests/t1-signoff-report.json` re-rendered at 0.9.2 with the
    manifest's 4.analog/11.analog citations re-pointed at the fresh records.
 
+12. Release `0.9.2` → release `0.10.0` by issue #538, on the operator's
+    assignment of the pin bump separately from #461 (the T1 item
+    7.digital slow-corner replay, which needs the functional-verification
+    source digest 0.10.0 carries; #461 owns that replay and its record).
+    0.10.0 declares `klayout_version_expected: 0.30.13`
+    (`klayout_tools._build_info`: `GIT_TAG v0.10.0`, `GIT_COMMIT
+    9152898a2cde...`), so `KLAYOUT_VERSION` moved `0.30.12` → `0.30.13` in
+    the same change — the first move since the engine-pin follow-up in
+    entry 10 that exercises its "bump together" rule. The `gf180mcu`
+    curated deck moved with the release: content hash `sha256:c3f2cce4...`
+    → `sha256:09232d1d...`.
+
+    **Signoff, zero verdict changes.** `signoff/check.py --regen`
+    re-pinned items 9 and 10 — the pin block, and the two inventoried
+    files this move edits (`ci.yml`, `environment-setup.md`) — and
+    `manifests/t1-signoff-report.json` was re-rendered at 0.10.0: the 22
+    T1 rows read **18 `met` + 1 `not_applicable` + 3 `unmet` before and
+    after, with no `status` or `reason` change on any row**, and the three
+    unsupported-tier rows (T2, T3, T4) read `unmet`/`tier_not_supported`
+    before and after. What moved in the report: the build stamp (version,
+    git commit and tag, and `grading_ruleset_id` `2b5ecfa0...` →
+    `7da027d1...`), the checklist source hash (`d9287ec9...` →
+    `6df22f04...`) and with it the checklist text of items 3, 4, 5, 6, 7
+    and 11, the citation hashes of the regenerated items 9 and 10, and
+    fields new in 0.10.0's renderer (`citations_graded[]`, `spec_rows[]`,
+    `unmet_reason_counts`, `yield_campaign`, `geometry_source`).
+
+    **One 0.10.0 source adaptation, in the generator.**
+    `layout_plan_execute` no longer imports `compose`: the terminal
+    compose goes through `layout_plan_ports.compose_with_ports()`
+    (klayout-tools#8617), which resolves `compose` in its own module and
+    passes the request directory positionally.
+    `scripts/gen_analog_layout.py` observes that module's `compose` now
+    and forwards positional arguments — the same class of adaptation
+    entry 11 made for `device_owned_port_names`. Unadapted, every run died
+    before writing a report (`AttributeError: module
+    'klayout_tools.layout_plan_execute' has no attribute 'compose'`).
+
+    **What the move did to the analog streams: nothing was re-delivered,
+    and nothing can be at this pin.** The committed streams stay the 0.9.2
+    delivery — all five `gds_sha256` unchanged, `klt_version: "0.9.2"` per
+    block in `provenance.json`. The replay gate
+    `gen_analog_layout.py --check` exits **3** at 0.10.0 + 0.30.13: all
+    five regenerated streams differ from the committed pins (record
+    `20261206-160504-616951b7`). The control passes — the unmodified
+    generator at 0.9.2 + 0.30.12, same host and same pinned PDK root,
+    reproduces all five (`CHECK OK`). The 0.10.0 regeneration is not
+    deliverable: 0/5 fully routed, 0/5 DRC-clean, a multi-net short on
+    every block, so `--deliver` would refuse all five. This is **not**
+    entry 11's byte-only instability: the break is upstream of the
+    scripted pass. klt 0.10.0's own plan stage differs geometrically from
+    0.9.2's on every block (`klt diff`: `equivalent: false`, 41 / 12 / 25 /
+    14 / 14 differing cells; written at dbu 0.001 instead of 0.0005;
+    klt-plan-routed nets 12 / 3 / 11 / 4 / 4 instead of 2 / 1 / 6 / 1 / 1)
+    and alone carries one `metal1.space.1` on each receiver under both
+    decks. Reworking the scripted router for the 0.10.0 plan stage and
+    re-delivering is not part of #538 and is not done.
+
+    What holds **on the committed bytes** at 0.10.0, re-measured:
+    standalone `klt drc` 5/5 clean under the new deck (record
+    `20261206-160510-616951b7`, which also discloses the deck's coverage
+    changes: one more skipped rule, `comp.width.moscap.1`, and a new
+    `approximated_rules` list); analog LVS 5/5 `match` with every
+    verdict-bearing field equal (`20261206-160500-616951b7`); analog ERC
+    all-pass with the controls firing (`20261206-160501-616951b7`);
+    `klt extract` reproducing all five committed extracted netlists byte
+    for byte (`20261206-160502-616951b7`, `20261206-160503-616951b7`).
+    The resistor-dimension check was run as a probe only (19 devices, 0
+    findings) and not recorded.
+
+    Ten live analog records pinned the hash of `scripts/setup-env.sh` and
+    went stale with this edit (five `analog-layout`, two
+    `analog-extraction`, one each `analog-erc`, `analog-lvs`,
+    `analog-pex`); each is superseded by a successor under the same
+    `20261206-1605xx-616951b7` stamp, not edited. `analog-drc` does not
+    pin the setup script but was re-minted too, because its deck moved.
+
+    As in entry 10, `npm run check:ci` does not exercise the analog
+    generator: the replay gate had to be run by hand to find this.
+
 `npm run check:ci` was re-run against each new pin before it was committed.

@@ -1,0 +1,9 @@
+A = layout/analog/se_receiver_dm.gds
+B = layout/analog/se_receiver_dp.gds
+klayout.db 0.30.13
+dbu: A=0.0005 B=0.0005 equal=True
+top cell: A=se_receiver_dm B=se_receiver_dp equal=False
+cells: A=27 B=27 name sets equal=False
+cells only in A: 1 ['se_receiver_dm']
+cells only in B: 1 ['se_receiver_dp']
+RESULT: DIFFERENT
