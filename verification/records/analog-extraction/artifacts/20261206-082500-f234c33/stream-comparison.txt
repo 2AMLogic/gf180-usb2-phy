@@ -166,9 +166,12 @@ Reading
   and an independent klayout.db comparison finds zero XOR area on every layer with
   no cell differing in shapes, instances or texts (section 3).
 * The pinned tool's parasitic extraction of the committed streams is byte-identical
-  to the committed extracted netlists (section 4). The netlists the eight post-layout
-  45-corner records ran are therefore what the repo pin produces from the committed
-  streams today, not only from the replaced 0.9.0-era streams.
+  to the committed as-written extracted netlists (section 4). The DUTs the eight
+  post-layout 45-corner records ran are those netlists with each .SUBCKT header
+  reordered into testbench pin order (one changed line per block; the shared-pad
+  record runs the composite of all five reordered subcircuits), so they are what the
+  repo pin produces from the committed streams today up to that header reorder, not
+  only from the replaced 0.9.0-era streams.
 * No 45-corner grid was re-run for this record, and none is needed to attach those
   records to the committed streams: each record pins its DUT bytes (section 5) and
   the pinned klt reproduces those bytes from B.

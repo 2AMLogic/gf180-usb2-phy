@@ -473,9 +473,12 @@ verification/records/
     `sim/shared-pad-bus/records/20261117-010802-45b284d`. The receiver rows,
     the pull-up row and rise/fall matching pass post-layout at the unchanged
     limits; the driver §6 rise, fall and crossover rows fail on the
-    committed routing (issue #484). The extracted netlists they ran are
-    shown to be what the pinned `klt` produces from the committed streams by
-    the two `analog-extraction` records below.
+    committed routing (issue #484). The pinned `klt` is shown by the two
+    `analog-extraction` records below to produce the as-written extracted
+    netlists from the committed streams byte for byte; the DUTs they ran are
+    those netlists with each `.SUBCKT` header reordered into testbench pin
+    order (the shared-pad test runs the composite of all five reordered
+    subcircuits).
   - `digital-erc` (issue #77) — the `klt erc` supply read against the routed
     GDS with the committed `layout/digital/erc-supply-spec.json`: the T1
     item 11 (power delivery, structural) artifact for the digital
@@ -547,7 +550,8 @@ verification/records/
     superseding `20261120-191509-372cca1d`) and `20261206-082501-f234c33`
     (`differential_receiver`, superseding `20261120-191510-372cca1d`) make
     the extraction on the committed streams at the pin: `klt extract
-    --parasitics` reproduces each committed extracted netlist byte for byte,
+    --parasitics` reproduces each committed as-written extracted netlist byte
+    for byte (the simulated DUTs are the reordered-header twins),
     and `klt diff` plus an independent `klayout.db` comparison (the script
     is frozen beside the records) show the committed streams are
     shape-equivalent to the 0.9.0-era streams that were measured — with

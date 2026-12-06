@@ -507,9 +507,11 @@ repo's rule that an envelope must actually support the item to be cited:
   chain heads,
   `verification/records/analog-extraction/records/20261206-082500-f234c33.md`
   and `20261206-082501-f234c33.md`, show the pinned klt 0.9.2 reproduces
-  those extracted netlists byte for byte from the committed streams
-  (`cmp`-identical; the committed streams are shape-equivalent to the ones
-  measured). What those records say: the receivers and the pull-up pass
+  the as-written extracted netlists byte for byte from the committed streams
+  (`cmp`-identical); the simulated DUTs are those netlists with each
+  `.SUBCKT` header reordered into testbench pin order (the shared-pad test
+  uses the composite of all five reordered subcircuits); the committed streams are shape-equivalent to the ones
+  measured. What those records say: the receivers and the pull-up pass
   post-layout, and the driver §6 rise, fall and crossover rows fail on the
   committed routing (issue #484). **The row still reads
   `unmet`/`no_evidence`, and that is the correct grade**: item 7 takes a

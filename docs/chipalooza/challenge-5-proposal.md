@@ -639,8 +639,11 @@ Listed honestly, in the order it gates:
    post-layout** on the committed routing (27.7–33.0 ns edges against
    4–20 ns; crossover outside 1.3–2.0 V at 29 of 45 corners). Those runs
    measured extractions of the klt 0.9.0-era streams; the pinned klt 0.9.2
-   reproduces the same extracted netlists byte for byte from the committed
-   streams, and the two sets of streams are shape-equivalent
+   reproduces the as-written extracted netlists byte for byte from the
+   committed streams (the simulated DUTs are those netlists with each
+   `.SUBCKT` header reordered into testbench pin order, the shared-pad test
+   using the composite of all five), and the two sets of streams are
+   shape-equivalent
    (`verification/records/analog-extraction/records/20261206-082500-f234c33.md`
    and `20261206-082501-f234c33.md`, issue #53), so the post-layout verdicts
    describe the committed layout. What remains is a layout fix, not a
