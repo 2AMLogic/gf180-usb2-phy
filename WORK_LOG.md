@@ -8,6 +8,11 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #535**: docs: bind the analog post-layout records to the committed streams
+- **Issue #53** (closed): Post-layout (extracted-parasitic) re-verification: digital STA now, analog PVT after #52
+
 ### 2026-12-02
 
 - **PR #526**: Bump Repo Skills 0.26.1 -> 0.27.3
