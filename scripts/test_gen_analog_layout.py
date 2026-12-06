@@ -335,7 +335,8 @@ def _klayout_available() -> bool:
 
 class _PlanExecutorStub:
     """Stand in for ``klayout_tools.layout_plan_execute`` (and
-    ``klayout_tools.layout_plan``) during ``_execute_plan``: a fake executor
+    ``klayout_tools.layout_plan_ports`` / ``klayout_tools.layout_plan``)
+    during ``_execute_plan``: a fake executor
     that writes the plan-stage stream itself -- at ``options.output``, where
     the real one writes -- and reports the envelope matching it, plus the
     error names and ``exit_code_for`` the caller imports at call time.
@@ -365,21 +366,25 @@ class _PlanExecutorStub:
         module.LayoutPlanExecuteError = type("LayoutPlanExecuteError", (Exception,), {})
         module.execute_layout_plan_document = fake_execute
         module.exit_code_for = lambda response: 0
-        module.compose = lambda *args, **kwargs: None
+        # klt >= 0.10.0 composes through layout_plan_ports (klayout-tools#8617),
+        # and _execute_plan observes that module's `compose`: stand in for it.
+        ports_module = types.ModuleType("klayout_tools.layout_plan_ports")
+        ports_module.compose = lambda *args, **kwargs: None
         plan_module = types.ModuleType("klayout_tools.layout_plan")
         plan_module.LayoutPlanError = type("LayoutPlanError", (Exception,), {})
-        self.saved = (
-            sys.modules.get("klayout_tools.layout_plan_execute"),
-            sys.modules.get("klayout_tools.layout_plan"),
+        self._names = (
+            "klayout_tools.layout_plan_execute",
+            "klayout_tools.layout_plan_ports",
+            "klayout_tools.layout_plan",
         )
-        sys.modules["klayout_tools.layout_plan_execute"] = module
-        sys.modules["klayout_tools.layout_plan"] = plan_module
+        self.saved = tuple(sys.modules.get(name) for name in self._names)
+        sys.modules[self._names[0]] = module
+        sys.modules[self._names[1]] = ports_module
+        sys.modules[self._names[2]] = plan_module
         return self
 
     def __exit__(self, *exc):
-        for name, saved in zip(
-            ("klayout_tools.layout_plan_execute", "klayout_tools.layout_plan"), self.saved
-        ):
+        for name, saved in zip(self._names, self.saved):
             if saved is None:
                 sys.modules.pop(name, None)
             else:
