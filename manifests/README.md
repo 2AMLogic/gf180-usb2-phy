@@ -525,6 +525,17 @@ repo's rule that an envelope must actually support the item to be cited:
   analog partition `met` (the first of those records, Result 6), so the
   citation lands only when all five reports exist. As of this update that
   citation path has no owner: #53, which owned it, closes with it.
+  **Update, issue #538 (2026-12-06).** The two `analog-extraction` chain
+  heads are now
+  `verification/records/analog-extraction/records/20261206-160502-616951b7.md`
+  and `20261206-160503-616951b7.md` (the klt 0.9.2 -> 0.10.0 pin move):
+  the pinned klt 0.10.0 reproduces the same five as-written netlists byte
+  for byte, the committed streams remain shape-equivalent to the measured
+  ones under the 0.10.0 instruments, and the binding to the post-layout
+  records is carried forward from the records named above (their DUT
+  bytes are unchanged). The `analog-pex` head is
+  `20261206-160509-616951b7.md`, still a closure pointer: nothing is
+  measured on the committed streams and the row stays `unmet`/`no_evidence`.
 - **Item 11.analog, power delivery (structural), analog partition — cited,
   `met`** (issue #248; it read `unmet`/`no_evidence` until this change,
   because no analog layout existed when the row was first frozen). Its
@@ -629,7 +640,7 @@ tree, and keep it outside the repository.
 ```bash
 # the grader pin is the klayout-tools release in .github/workflows/ci.yml
 # (`scripts/setup-env.sh` uses the same one, see docs/environment-setup.md), e.g.:
-python3 -m venv /tmp/klt-pin && /tmp/klt-pin/bin/pip install "klayout-tools==0.9.2" cocotb==2.0.1
+python3 -m venv /tmp/klt-pin && /tmp/klt-pin/bin/pip install "klayout-tools==0.10.0" "klayout==0.30.13" cocotb==2.0.1
 export PATH=/tmp/klt-pin/bin:$PATH
 python3 signoff/check.py --regen   # only if an inventoried file changed on purpose
 klt signoff --manifest manifests/gf180-usb2-phy.json --format json > /tmp/fresh.json

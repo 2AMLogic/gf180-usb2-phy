@@ -203,7 +203,7 @@ def _stream_bbox_um(gds_path: str) -> dict | None:
 def _execute_plan(
     plan_path: str, out_dir: str, keep_work: bool, final_dir: str | None
 ) -> dict:
-    import klayout_tools.layout_plan_execute as lpe
+    import klayout_tools.layout_plan_ports as lpp
     from klayout_tools.layout_plan import LayoutPlanError
     from klayout_tools.layout_plan_execute import (
         LayoutPlanExecuteError,
@@ -227,16 +227,20 @@ def _execute_plan(
 
     # The executor reports per-net pins by port *name* only; the absolute port
     # coordinates the scripted router needs live in the generator reports it
-    # hands to compose(), so observe that one call.
+    # hands to compose(), so observe that one call. Since klt 0.10.0 the
+    # executor hands the request to compose() through
+    # layout_plan_ports.compose_with_ports() (klayout-tools#8617), which
+    # resolves `compose` in its own module and passes the request directory
+    # positionally; layout_plan_execute no longer imports the name.
     captured: dict = {}
-    original_compose = lpe.compose
+    original_compose = lpp.compose
 
-    def _capturing_compose(compose_request, **kwargs):
+    def _capturing_compose(compose_request, *args, **kwargs):
         captured["request"] = compose_request
-        return original_compose(compose_request, **kwargs)
+        return original_compose(compose_request, *args, **kwargs)
 
     result: dict = {"block": block, "plan": os.path.relpath(plan_path, REPO_ROOT)}
-    lpe.compose = _capturing_compose
+    lpp.compose = _capturing_compose
     try:
         response = execute_layout_plan_document(
             request, request_dir=os.path.dirname(plan_path), work_dir=work_dir
@@ -248,7 +252,7 @@ def _execute_plan(
         result.update(status="ingest-failed", message=str(exc))
         return result
     finally:
-        lpe.compose = original_compose
+        lpp.compose = original_compose
 
     with open(os.path.join(out_dir, f"{block}-layout-plan.json"), "w") as handle:
         json.dump(response, handle, indent=2)

@@ -104,10 +104,14 @@ All five analog blocks (`differential_driver`, `differential_receiver`,
 driver re-size (#166/#167) landed. See "Outcome per block" immediately below.
 The streams committed today are the klt 0.9.2 regeneration of 2026-11-20
 (issue #483): delivery record
-`verification/records/analog-layout/records/20261120-191504-372cca1d.md`,
-the head — 5/5 executed, 5/5 fully routed, 5/5 DRC-clean, every `gds_sha256`
+`verification/records/analog-layout/records/20261120-191504-372cca1d.md`
+— 5/5 executed, 5/5 fully routed, 5/5 DRC-clean, every `gds_sha256`
 moved from its klt 0.9.0-era value and `--check` reproducing every committed
-hash; it supersedes, through the intervening klt 0.9.0-era re-mints
+hash **at klt 0.9.2**. Its head is
+`verification/records/analog-layout/records/20261206-160504-616951b7.md`
+(issue #538: the same bytes carried forward, `--check` re-measured at the
+klt 0.10.0 pin, where it fails — see the 2026-12-06 note under "Replay"
+below). The delivery supersedes, through the intervening klt 0.9.0-era re-mints
 (byte-identical re-deliveries, then source-only provenance-hash refreshes),
 `20261116-000742-8dff986` (the #406 re-run on those streams) as dated
 history. The set is cited by T1 item `2.analog` through
@@ -165,7 +169,21 @@ scratch directory and compares each `gds_sha256` (and the netlist and plan
 hashes) against that sidecar; GDS output is written without timestamps so the
 hashes reproduce.
 
-> **`--check` reproduces all five committed streams (measured 2026-11-13,
+> **At the klt 0.10.0 pin `--check` does not reproduce them (measured
+> 2026-12-06, issue #538).** Every committed `gds_sha256` still reproduces
+> at klt 0.9.2 + klayout 0.30.12 (`CHECK OK`, the control in the record),
+> but at klt 0.10.0 + klayout 0.30.13 `--check` exits 3 on all five blocks
+> and the regeneration is not deliverable: 0/5 fully routed, 0/5 DRC-clean,
+> a multi-net short on every block, so `--deliver` refuses every block. The
+> break is klt 0.10.0's own plan stage, which routes differently from
+> 0.9.2's (and writes at dbu 0.001 instead of 0.0005) before the scripted
+> pass runs. The committed streams are unchanged and every gate run on them
+> at 0.10.0 is green (LVS, ERC, DRC, extraction); reworking the scripted
+> pass for the 0.10.0 plan stage is open. Measured in
+> `verification/records/analog-layout/records/20261206-160504-616951b7.md`.
+
+> **`--check` reproduced all five committed streams at every pin through
+> klt 0.9.2 (measured 2026-11-13,
 > issue #335).** It did not until then: `dplus_pullup` regenerated stably to
 > `3729bd19…` against the committed `c4080adb…` while every pinned input
 > (plan, netlist, klt 0.9.0, PDK `c6d73a35`) hashed as recorded, and klayout

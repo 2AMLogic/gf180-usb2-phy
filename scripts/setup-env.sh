@@ -44,16 +44,16 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}" || exit 1
 
 # --- pinned versions -- keep in sync with docs/environment-setup.md -------
-KLT_VERSION="0.9.2"
+KLT_VERSION="0.10.0"
 # The klayout ENGINE (the C++ binary the `klayout` wheel ships) is pinned
 # separately: `klayout-tools` only requires `klayout>=0.30`, so leaving it
 # unpinned floats with PyPI. GDS bytes are engine-sensitive (the analog
 # `--check` gate compares sha256 over whole streams -- issue #472), and klt
-# 0.9.2 itself reports `klayout_version_expected: 0.30.12`, so the venv holds
+# 0.10.0 itself reports `klayout_version_expected: 0.30.13`, so the venv holds
 # exactly that build and fresh envelopes carry `klayout_version_mismatch:
 # false`. Bump together with KLT_VERSION (a klt release declares the engine
 # it was tested against) and keep in sync with .github/workflows/ci.yml.
-KLAYOUT_VERSION="0.30.12"
+KLAYOUT_VERSION="0.30.13"
 VOLARE_PDK_FAMILY="gf180mcu"
 VOLARE_GF180MCU_VERSION="c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 # ----------------------------------------------------------------------------

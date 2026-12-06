@@ -1,0 +1,31 @@
+A = /tmp/issue538-eq/old/differential_receiver.gds
+B = layout/analog/differential_receiver.gds
+klayout.db 0.30.13
+dbu: A=0.0005 B=0.0005 equal=True
+top cell: A=differential_receiver B=differential_receiver equal=True
+cells: A=23 B=23 name sets equal=True
+cells whose dbbox differs: 0 []
+layers present (layer/datatype): 15
+2. top-cell-flattened per-layer comparison
+   layer      shapes A   shapes B         area A         area B       XOR area
+    21/0             8          8      2134387200      2134387200              0
+    22/0            64         64      1021462400      1021462400              0
+    30/0            31         31      3453232000      3453232000              0
+    31/0            32         32       986931200       986931200              0
+    32/0            32         32       531190400       531190400              0
+    33/0            86         86        16649600        16649600              0
+    34/0           157        157      1796601600      1796601600              0
+    34/10            0          0               0               0              0
+    35/0            42         42        11356800        11356800              0
+    36/0            46         46       797760600       797760600              0
+    38/0            48         48        12979200        12979200              0
+    42/0            12         12       831667200       831667200              0
+    49/0             1          1      3904000000      3904000000              0
+    62/0             1          1      3200000000      3200000000              0
+   110/5             1          1      3200000000      3200000000              0
+   total XOR area over all layers (dbu^2): 0
+3. per-cell, non-recursive comparison (own shapes, instances, texts)
+   instances compared: 22   texts compared (per side): 5
+   cells whose shape/instance/text CONTENT differs: 0 []
+   cells identical in content but differing in instance emission order: 0
+RESULT: EQUAL

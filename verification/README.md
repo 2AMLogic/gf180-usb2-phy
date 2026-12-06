@@ -427,6 +427,20 @@ verification/records/
     issues filed upstream. Current state is the committed streams
     (`layout/analog/provenance.json`, all five routed), measured by the
     later `analog-layout` records (e.g. `20261115-175500-5279711`).
+    **Update, issue #538 (2026-12-06, klt pin 0.9.2 -> 0.10.0).** The
+    committed streams are unchanged — still the 0.9.2 delivery, whose head
+    is `20261206-160504-616951b7` — but the replay gate
+    `gen_analog_layout.py --check` fails at the 0.10.0 pin: 0/5 committed
+    streams reproduce, and the 0.10.0 regeneration is not deliverable
+    (0/5 fully routed, 0/5 DRC-clean; klt 0.10.0's own plan stage routes
+    differently from 0.9.2's). The control reproduces all five at klt
+    0.9.2. Every gate run **on the committed bytes** was re-measured
+    green at 0.10.0 and re-minted: `analog-drc` `20261206-160510-616951b7`,
+    `analog-lvs` `20261206-160500-616951b7`, `analog-erc`
+    `20261206-160501-616951b7`, `analog-extraction`
+    `20261206-160502-616951b7` and `20261206-160503-616951b7`; `analog-pex`
+    `20261206-160509-616951b7` remains a closure pointer (7.analog stays
+    `unmet`/`no_evidence`).
   - `post-layout-functional` (issue #93) — the gate-level, SDF-annotated
     regression behind T1 item `7.digital`. The early records are **negative
     results** (the then-pinned `klt` rejected the SDF annotation,
