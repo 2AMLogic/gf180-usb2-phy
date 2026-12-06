@@ -18,12 +18,18 @@ broker admits can resolve its ``uri``s.
 
 **Fail closed.** Every failure here raises :class:`StoreError`: no broker
 configured, no ``klt`` with the ``artifact`` verb, a ``klt`` older than
-klayout-tools ``7e3561f`` (caught by :func:`_entry_problem` after ``artifact
+klayout-tools ``7e3561f`` (caught by :func:`manifest_problems` after ``artifact
 put``, not before it), a broker that cannot be reached or refuses, a put that fails part-way, a
 manifest that does not match the bytes it claims. Nothing is then installed
 under ``manifests/`` or ``sim/``; the staged bytes stay in the git-ignored
 scratch tree so the run is not lost, and the caller reports the failure.
 There is no fallback that commits the bytes instead.
+
+This module owns the stored-evidence manifest schema (:func:`manifest_problems`):
+``put_files`` applies it to what ``klt artifact put`` wrote, and
+``scripts/check_artifact_manifests.py`` imports the same functions for its
+offline check of committed manifests, so the writer refuses exactly what
+that check refuses.
 
 Configuration comes from the environment only (``KLT_ARTIFACT_BROKER``,
 optionally ``KLT_ARTIFACT_REPO``), read by ``klt`` itself. There is no bucket
@@ -40,6 +46,7 @@ import hashlib
 import http.client
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -53,19 +60,39 @@ MANIFEST_DIR = Path("manifests") / "artifacts"
 #: klayout-tools merge commit (PR #4070) from which ``klt artifact`` writes
 #: logical ``artifact:<key>`` uris and has no bucket setting. The writer needs
 #: a ``klt`` at or after it. An older one is not probed for up front: it writes
-#: a manifest :func:`_entry_problem` refuses after ``artifact put``, and
-#: ``scripts/check_artifact_manifests.py`` refuses it in lint.
+#: a manifest :func:`manifest_problems` refuses after ``artifact put``, the
+#: same check ``scripts/check_artifact_manifests.py`` runs in lint.
 KLT_ARTIFACT_MIN_COMMIT = "7e3561f932145870b6fad917b487b468be12f3c3"
 PROBE_TIMEOUT_S = 30
 PUT_TIMEOUT_S = 900
 
-_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
-#: Same grammar as ``klayout_tools.artifact_store``: ``artifact:<key>``, no
-#: other scheme.
-_URI_RE = re.compile(r"^artifact:([^/\s]\S*)$")
 _RID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _REMOTE_RE = re.compile(r"[:/]([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$")
 _EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
+
+# --------------------------------------------------------------------------
+# Stored-evidence manifest schema: the one authority, shared by the writer
+# (put_files) and the offline CI check (scripts/check_artifact_manifests.py)
+# --------------------------------------------------------------------------
+
+SCHEMA_VERSION = 1
+KIND = "evidence"
+REQUIRED = ("sha256", "size", "kind", "producer", "uri")
+OPTIONAL = ("name", "media_type")
+PRODUCER_FIELDS = ("tool", "version", "loom.repo", "commit")
+
+#: The evidence roots a manifest entry's logical ``name`` may sit under. Both
+#: trees keep their bytes in the fleet artifact store and only a manifest in
+#: git: ``sim/`` since DR-0008, ``verification/records/`` as the follow-up that
+#: decision names (issue #366). A name under any other root is refused -- the
+#: roots are a closed list, not a prefix free-for-all.
+EVIDENCE_ROOTS = ("sim/", "verification/records/")
+
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+#: The manifest ``uri`` is a logical name only the broker resolves,
+#: ``artifact:<key>`` (operator ruling H1; klayout-tools
+#: ``7e3561f``). It names no storage location; any other scheme is refused.
+URI_RE = re.compile(r"^artifact:([^/\s]\S*)$")
 
 
 class StoreError(RuntimeError):
@@ -87,6 +114,104 @@ def sha256_file(path: Path) -> tuple[str, int]:
             h.update(chunk)
             n += len(chunk)
     return h.hexdigest(), n
+
+
+# --------------------------------------------------------------------------
+# Manifest schema (mirrors klayout_tools.artifact_store.entry_problems, plus
+# this repo's own rules: evidence kind only, a canonical name under an
+# evidence root, unique names, and a uri key that names the producer's repo)
+# --------------------------------------------------------------------------
+
+
+def uri_key(uri: str) -> str | None:
+    """The broker key of an ``artifact:<key>`` uri, else ``None``."""
+    m = URI_RE.match(uri) if isinstance(uri, str) else None
+    return m.group(1) if m else None
+
+
+def repo_from_key(key: str) -> str | None:
+    """``owner/name`` from an ``evidence/<owner>__<name>/...`` key."""
+    parts = key.split("/")
+    if len(parts) < 3 or parts[0] != "evidence" or parts[1].count("__") != 1:
+        return None
+    return parts[1].replace("__", "/")
+
+
+def canonical_name(name) -> bool:
+    """True for a canonical relative path under one of :data:`EVIDENCE_ROOTS`."""
+    return (isinstance(name, str) and name.startswith(EVIDENCE_ROOTS)
+            and "\\" not in name and "\0" not in name
+            and posixpath.normpath(name) == name
+            and not {"", ".", ".."} & set(name.split("/")))
+
+
+def entry_problems(entry) -> list[str]:
+    if not isinstance(entry, dict):
+        return ["entry is not an object"]
+    problems = []
+    missing = [f for f in REQUIRED if f not in entry]
+    extra = sorted(set(entry) - set(REQUIRED) - set(OPTIONAL))
+    if missing:
+        problems.append(f"missing {', '.join(missing)}")
+    if extra:
+        problems.append(f"unknown field(s) {', '.join(extra)}")
+    sha = entry.get("sha256")
+    if not isinstance(sha, str) or not SHA256_RE.match(sha):
+        problems.append("sha256 must be 64 lowercase hex digits")
+    size = entry.get("size")
+    if not isinstance(size, int) or isinstance(size, bool) or size < 1:
+        problems.append("size must be a positive integer")
+    if entry.get("kind") != KIND:
+        problems.append(f"kind must be {KIND!r}")
+    producer = entry.get("producer")
+    if not isinstance(producer, dict) or set(producer) != set(PRODUCER_FIELDS):
+        problems.append(f"producer must carry exactly {', '.join(PRODUCER_FIELDS)}")
+    else:
+        for f in ("tool", "version", "loom.repo"):
+            if not isinstance(producer.get(f), str) or not producer[f]:
+                problems.append(f"producer.{f} must be a non-empty string")
+        if producer.get("commit") is not None and not isinstance(producer["commit"], str):
+            problems.append("producer.commit must be a string or null")
+    key = uri_key(entry.get("uri"))
+    if key is None:
+        problems.append("uri must be artifact:<key> (no other scheme)")
+    else:
+        if key.rsplit("/", 1)[-1] != sha:
+            problems.append("uri key does not end in the entry's sha256")
+        key_repo = repo_from_key(key)
+        if key_repo is None:
+            problems.append("uri key is not evidence/<owner>__<name>/...")
+        elif isinstance(producer, dict) and producer.get("loom.repo") not in (None, key_repo):
+            problems.append("uri key names a different repo than producer.loom.repo")
+    if "name" not in entry:
+        problems.append("name is required here (the logical path the bytes "
+                        "would have had in the tree)")
+    elif not canonical_name(entry["name"]):
+        problems.append("name must be a canonical relative path under one of "
+                        + ", ".join(EVIDENCE_ROOTS))
+    if "media_type" in entry and not isinstance(entry["media_type"], str):
+        problems.append("media_type must be a string")
+    return problems
+
+
+def manifest_problems(manifest) -> list[str]:
+    if not isinstance(manifest, dict) or set(manifest) != {"schema_version", "entries"} \
+            or manifest.get("schema_version") != SCHEMA_VERSION \
+            or not isinstance(manifest.get("entries"), list):
+        return [f"not {{schema_version: {SCHEMA_VERSION}, entries: [...]}}"]
+    if not manifest["entries"]:
+        return ["has no entries"]
+    problems = []
+    seen = set()
+    for i, entry in enumerate(manifest["entries"]):
+        for p in entry_problems(entry):
+            problems.append(f"entry {i}: {p}")
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if isinstance(name, str):
+            if name in seen:
+                problems.append(f"entry {i}: duplicate name {name!r}")
+            seen.add(name)
+    return problems
 
 
 # --------------------------------------------------------------------------
@@ -203,24 +328,6 @@ def _klt_error(stderr: str) -> str:
         return lines[-1][:300] if lines else "no diagnostic"
 
 
-def _entry_problem(entry) -> str | None:
-    if not isinstance(entry, dict):
-        return "entry is not an object"
-    if not (isinstance(entry.get("sha256"), str) and _SHA_RE.match(entry["sha256"])):
-        return "bad sha256"
-    if entry.get("kind") != "evidence":
-        return "kind is not evidence"
-    uri = entry.get("uri")
-    m = _URI_RE.match(uri) if isinstance(uri, str) else None
-    if m is None:
-        return "uri is not artifact:<key> (klt older than klayout-tools 7e3561f?)"
-    if m.group(1).rsplit("/", 1)[-1] != entry["sha256"]:
-        return "uri key does not name the sha256"
-    if not isinstance(entry.get("producer"), dict):
-        return "no producer"
-    return None
-
-
 def put_files(files: list[tuple[Path, str]], repo_root: Path, *,
               klt: str = "klt", run=subprocess.run) -> tuple[dict, list[str]]:
     """Store every ``(path, name)`` and return ``(manifest, empty_names)``.
@@ -229,8 +336,10 @@ def put_files(files: list[tuple[Path, str]], repo_root: Path, *,
     private temporary directory (never in the repo). Zero-byte files cannot be
     stored (the store's minimum object is one byte); their names are returned
     so the summary can list them -- their content is fully known. After the
-    puts, every entry is cross-checked against a local re-hash of its file.
-    Any failure raises :class:`StoreError`; the manifest is then discarded.
+    puts, the manifest is checked against the schema (:func:`manifest_problems`,
+    the same rules the CI lint applies to committed manifests) and every entry
+    is cross-checked against a local re-hash of its file. Any failure raises
+    :class:`StoreError`; the manifest is then discarded.
     """
     names = [n for _, n in files]
     if len(set(names)) != len(names):
@@ -262,22 +371,17 @@ def put_files(files: list[tuple[Path, str]], repo_root: Path, *,
                 manifest = json.load(fh)
         except (OSError, ValueError) as exc:
             raise StoreError(f"klt wrote no readable manifest: {exc}") from None
-    entries = manifest.get("entries") if isinstance(manifest, dict) else None
-    if not isinstance(entries, list) or manifest.get("schema_version") != 1:
-        raise StoreError("klt manifest is not {schema_version: 1, entries: [...]}")
-    by_name = {}
-    for e in entries:
-        problem = _entry_problem(e)
-        if problem:
-            raise StoreError(f"klt manifest entry invalid: {problem}")
-        by_name[e.get("name")] = e
+    problems = manifest_problems(manifest)
+    if problems:
+        raise StoreError(f"klt wrote an invalid manifest: {problems[0]}")
+    by_name = {e["name"]: e for e in manifest["entries"]}
     if set(by_name) != set(expected):
         raise StoreError("klt manifest entries do not match the staged files")
     for name, (sha, size) in expected.items():
         if (by_name[name]["sha256"], by_name[name]["size"]) != (sha, size):
             raise StoreError(f"klt manifest entry for {name} does not match the file's "
                              "local sha256/size")
-    manifest["entries"] = sorted(entries, key=lambda e: e["name"])
+    manifest["entries"] = sorted(manifest["entries"], key=lambda e: e["name"])
     return manifest, sorted(empty)
 
 

@@ -459,6 +459,26 @@ verification/records/
     covers is the extracted-netlist PVT matrix across the partition: no
     analog `post-layout-pvt` record exists for any block, and #53 owns
     that re-verification.
+    **Update, issue #53 (2026-12-06).** That re-verification is recorded —
+    under `sim/`, not here, because the analog runs are corner-matrix `sim/`
+    records rather than `klt sta` envelopes. Every analog experiment was
+    re-run over the full 45-corner matrix against an extracted netlist on
+    2026-11-17 (issue #51): `sim/diff-receiver-sensitivity/records/20261117-013614-7cd74e7`,
+    `sim/se-receiver-dp-thresholds/records/20261117-004923-45b284d`,
+    `sim/se-receiver-dm-thresholds/records/20261117-005048-45b284d`,
+    `sim/dplus-pullup-tolerance/records/20261117-005250-45b284d`,
+    `sim/driver-signal-quality/records/20261117-005434-45b284d`,
+    `sim/driver-jitter/records/20261117-010413-45b284d`,
+    `sim/driver-disabled-leakage/records/20261117-005846-45b284d` and
+    `sim/shared-pad-bus/records/20261117-010802-45b284d`. The receiver rows,
+    the pull-up row and rise/fall matching pass post-layout at the unchanged
+    limits; the driver §6 rise, fall and crossover rows fail on the
+    committed routing (issue #484). The pinned `klt` is shown by the two
+    `analog-extraction` records below to produce the as-written extracted
+    netlists from the committed streams byte for byte; the DUTs they ran are
+    those netlists with each `.SUBCKT` header reordered into testbench pin
+    order (the shared-pad test runs the composite of all five reordered
+    subcircuits).
   - `digital-erc` (issue #77) — the `klt erc` supply read against the routed
     GDS with the committed `layout/digital/erc-supply-spec.json`: the T1
     item 11 (power delivery, structural) artifact for the digital
@@ -521,6 +541,25 @@ verification/records/
     coupling, no distributed RC, no substrate spreading, no inductance, and —
     since the experiment's only analysis is a DC sweep — the matching
     thresholds are **not** evidence that parasitics are immaterial.
+    **Update, issue #53 (2026-12-06).** This experiment now carries two
+    chains and both heads are measurements again. `20261117-011552-45b284d`
+    (issue #51) had extended the extraction to the other four blocks at klt
+    0.9.0, finding the port-order trap on all four; the klt 0.9.2 pin move
+    (issue #483) then replaced every stream and both chains were closed by
+    no-run pointers. `20261206-082500-f234c33` (those four blocks,
+    superseding `20261120-191509-372cca1d`) and `20261206-082501-f234c33`
+    (`differential_receiver`, superseding `20261120-191510-372cca1d`) make
+    the extraction on the committed streams at the pin: `klt extract
+    --parasitics` reproduces each committed as-written extracted netlist byte
+    for byte (the simulated DUTs are the reordered-header twins),
+    and `klt diff` plus an independent `klayout.db` comparison (the script
+    is frozen beside the records) show the committed streams are
+    shape-equivalent to the 0.9.0-era streams that were measured — with
+    controls proving both instruments detect a 5 nm instance shift. The
+    extracted PVT matrix those caveats were holding out for is recorded (see
+    `post-layout-pvt` above). What this experiment does not hold is a
+    `klt pex` report; that is the `analog-pex` chain, and T1 item
+    `7.analog` stays `unmet`.
   - `analog-resistor-dims` (issue #370) — the drawn resistor dimension check
     that LVS cannot do: `scripts/check_analog_resistor_dims.py` reads every
     resistor's drawn `L`/`W` off the GDS resistor-marker layer (`110/5` poly,

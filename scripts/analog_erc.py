@@ -131,9 +131,9 @@ import sys
 from analog_common import DECK, REPO_ROOT, discover_blocks, sh, sha256
 from klt_resolve import (
     KltVersionError,
+    gate_klt_version,
     klt_argv,
     pinned_klt_version,
-    require_pinned_klt_version,
 )
 
 GDS_DIR = "layout/analog"
@@ -702,15 +702,6 @@ def resolve_klt_command(explicit: str | None) -> list[str]:
     return [explicit] if explicit else klt_argv()
 
 
-def gate_klt_version(block: str, report: dict, pinned: str) -> str:
-    """Refuse a `klt erc` report rendered by anything but the pinned klt
-    (issue #431). Returns the report's normalized klt version."""
-    try:
-        return require_pinned_klt_version(report, pinned, f"{block}")
-    except KltVersionError as exc:
-        raise HarnessError(str(exc)) from exc
-
-
 def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float]) -> int:
     """Why `CLUSTER_GAP_UM` is 0.7 um, re-measurable rather than asserted.
 
@@ -757,7 +748,7 @@ def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float
                     print(f"error: klt erc failed for {block} at gap {gap}", file=sys.stderr)
                     return 1
                 report = json.loads(proc.stdout)
-                gate_klt_version(block, report, pinned)
+                gate_klt_version(report, pinned, block)
                 missing = sum(
                     1
                     for f in report.get("erc_findings") or []
@@ -831,7 +822,7 @@ def run_block(
     if not proc.stdout.strip():
         raise HarnessError(f"{block}: klt erc produced no report (exit {proc.returncode})\n{proc.stderr}")
     report = json.loads(proc.stdout)
-    klt_version = gate_klt_version(block, report, pinned)
+    klt_version = gate_klt_version(report, pinned, block)
     with open(os.path.join(root, report_rel), "w") as fh:
         json.dump(report, fh, indent=2)
         fh.write("\n")
@@ -871,7 +862,7 @@ def run_block(
                 f"{block}: control klt erc produced no report (exit {cproc.returncode})\n{cproc.stderr}"
             )
         creport = json.loads(cproc.stdout)
-        gate_klt_version(f"{block} (control)", creport, pinned)
+        gate_klt_version(creport, pinned, f"{block} (control)")
         with open(os.path.join(root, control_report_rel), "w") as fh:
             json.dump(creport, fh, indent=2)
             fh.write("\n")
