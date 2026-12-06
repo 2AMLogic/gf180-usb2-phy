@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "top": null,
+  "status": "equivalent",
+  "equivalent": true,
+  "stream_identical": false,
+  "a": {
+    "file": "/tmp/issue53-scratch/old/dplus_pullup.gds",
+    "stream_sha256": "69a6310d5fbf2b29ba39e3ec4c581b29860f6df2ba8794afc46973b5d42d5ed9",
+    "canonical_hash": "473463e99d36145a04a90f97851b08c2fab6a95029f387061b9b9b7d7ad74860",
+    "dbu_um": 0.0005,
+    "cell_count": 49
+  },
+  "b": {
+    "file": "layout/analog/dplus_pullup.gds",
+    "stream_sha256": "8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c",
+    "canonical_hash": "473463e99d36145a04a90f97851b08c2fab6a95029f387061b9b9b7d7ad74860",
+    "dbu_um": 0.0005,
+    "cell_count": 49
+  },
+  "dbu_equal": true,
+  "cells_only_in_a": [],
+  "cells_only_in_b": [],
+  "different_cell_count": 0,
+  "differences": [],
+  "truncated": false,
+  "max_items": 50
+}
