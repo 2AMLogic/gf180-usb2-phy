@@ -624,17 +624,30 @@ Listed honestly, in the order it gates:
    gaps — with scripted routes and with a post-plan body-tie pass — rather
    than by waiting on the tool.
 2. **Post-layout (extracted-parasitic) PVT re-verification** of every Row
-   A–H measurement (blocked on item 1). The digital section's timing (Row
+   A–H measurement — **done**. The digital section's timing (Row
    N) has been re-verified against extracted parasitics —
    `verification/records/post-layout-pvt/records/20261015-011505-32db02a.md`
    — three liberty corners with extracted capacitance attached (earlier
    name-annotation counts such as 364 of 366 nets did not prove attachment
    and are superseded; disclosed limits: lumped capacitance, ideal clock,
-   3 corners not the 45-corner matrix). The remaining item here is
-   entirely the analog half. It is no longer blocked on having something to
-   extract, on any block — all five have committed, DRC-clean, LVS-matched
-   GDS (§5) — so Rows A–H's extracted-netlist re-run can start on all five.
-   It is tracked by issue #53 and no longer waits on item 1.
+   3 corners not the 45-corner matrix). The analog half was re-run on
+   2026-11-17 (issue #51): all five blocks extracted with `klt extract
+   --parasitics` and every `sim/` experiment re-run over the full 45-corner
+   matrix against the extracted netlists (Row N). The receiver rows (E, H),
+   the pull-up row (F) and rise/fall matching (C) pass post-layout at the
+   unchanged limits; Rows A, B and D — the driver §6 timing rows — **fail
+   post-layout** on the committed routing (27.7–33.0 ns edges against
+   4–20 ns; crossover outside 1.3–2.0 V at 29 of 45 corners). Those runs
+   measured extractions of the klt 0.9.0-era streams; the pinned klt 0.9.2
+   reproduces the same extracted netlists byte for byte from the committed
+   streams, and the two sets of streams are shape-equivalent
+   (`verification/records/analog-extraction/records/20261206-082500-f234c33.md`
+   and `20261206-082501-f234c33.md`, issue #53), so the post-layout verdicts
+   describe the committed layout. What remains is a layout fix, not a
+   re-run: cutting the driver's output-path series resistance (issue #484),
+   then re-running the driver rows on the new stream. T1 item `7.analog`
+   stays `unmet` until a citable `klt pex` report exists for every block
+   (`manifests/README.md`, item 7).
 3. **Row C — driver rise/fall matching.** Closed by issue #96: an
    output-stage and predriver re-size takes it from 36/45 failing corners to
    45/45 passing (ratio 0.944–1.086).

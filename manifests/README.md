@@ -499,6 +499,30 @@ repo's rule that an envelope must actually support the item to be cited:
   parked on klayout-tools#1962, a `gen-compose` routing gap — dated
   history; the streams and `layout/analog/provenance.json` are the
   current state.)
+  **Update, issue #53 (2026-12-06).** The reason just given is dated. The
+  extracted-netlist PVT matrix now exists for all five blocks: every analog
+  `sim/` experiment was re-run over the full 45-corner matrix against an
+  extracted netlist on 2026-11-17 (issue #51 — the eight
+  `sim/*/records/20261117-*` records), and the two `analog-extraction`
+  chain heads,
+  `verification/records/analog-extraction/records/20261206-082500-f234c33.md`
+  and `20261206-082501-f234c33.md`, show the pinned klt 0.9.2 reproduces
+  those extracted netlists byte for byte from the committed streams
+  (`cmp`-identical; the committed streams are shape-equivalent to the ones
+  measured). What those records say: the receivers and the pull-up pass
+  post-layout, and the driver §6 rise, fall and crossover rows fail on the
+  committed routing (issue #484). **The row still reads
+  `unmet`/`no_evidence`, and that is the correct grade**: item 7 takes a
+  `klt pex` report per block and none is citable. The one measured pass is
+  at klt 0.9.0 on the replaced receiver stream, with a pin-order copy as its
+  `reference_netlist`
+  (`verification/records/analog-pex/records/20261120-221327-4f4824f.md`);
+  end-to-end success on a newer release is unverified
+  (`20261121-005055-1afbc21.md`); nothing is measured on the committed
+  streams (`20261122-015024-d5785fcf.md`). A partial list grades the whole
+  analog partition `met` (the first of those records, Result 6), so the
+  citation lands only when all five reports exist. As of this update that
+  citation path has no owner: #53, which owned it, closes with it.
 - **Item 11.analog, power delivery (structural), analog partition — cited,
   `met`** (issue #248; it read `unmet`/`no_evidence` until this change,
   because no analog layout existed when the row was first frozen). Its
