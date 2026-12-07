@@ -292,11 +292,35 @@ DR-0004 amendment.
 
 ## Interfaces and clock-domain transfer (proposed)
 
-- **Fast domain (`clk_fast`).** Synchronize `rxdp` and `rxdm` with two
-  flops per line (the structure #123 evaluated). Qualify line state before
-  detecting EOP. A J/K transition re-centers the phase counter (0..3 at
-  4x), and the bit strobe at phase `d` feeds the NRZI decoder, SYNC
-  detector and destuffer.
+- **Differential data input (carries DR-0004 decision 4).** The two
+  single-ended receivers cannot supply J/K data. At D+/D- = 2.4/2.1 V and
+  2.1/2.4 V the differential polarity reverses (+300 mV to -300 mV) while
+  both pins sit above the 2.0 V single-ended high threshold, so
+  `rxdp`/`rxdm` read 1/1 for either polarity even at zero skew; USB 2.0
+  §7.1.4.1 requires differential data reception across that range. The
+  proposal therefore **uses `RXD` (the differential receiver output) as the
+  sole source of J/K data** for the SYNC detector, NRZI decoder and
+  destuffer, and keeps `rxdp`/`rxdm` for SE0/SE1 qualification only (EOP,
+  bus reset, `LineState`). That reverses DR-0004 decision 4: `rxd` becomes
+  a digital input and its pin-table row changes from `-` to a `current`
+  digital port, a DR-0004 amendment that needs the operator ruling that
+  decision already flags (spec §4 vs. `RXD` unused). Relationship to the
+  SE0 path: a sampled bit is data only while the qualified SE state is not
+  SE0; while `rxdp` and `rxdm` are both low the `RXD` value is ignored,
+  and the qualified SE0 run (not `RXD`) ends the packet. Gate 1 bounds the
+  `RXD`-to-SE edge skew in both directions, since the data strobe and the
+  EOP qualifier now sit on different receivers. Verification at this
+  boundary: drive `RXD` and the SE pair from a model that reproduces the
+  2.4/2.1 V and 2.1/2.4 V reversal (SE pair 1/1 throughout), and check J/K
+  polarity, edge timing and the J-to-SE0 and SE0-to-J transitions under
+  the validation plan's skew sweep.
+- **Fast domain (`clk_fast`).** Synchronize `rxd`, `rxdp` and `rxdm` with
+  two flops per line (the structure #123 evaluated, which covered two
+  lines; the `rxd` chain is added to its late-event accounting in gate 1).
+  Qualify line state before detecting EOP. A J/K transition on the
+  synchronized `rxd` re-centers the phase counter (0..3 at 4x), and the
+  bit strobe at phase `d` feeds the NRZI decoder, SYNC detector and
+  destuffer.
 - **Byte transfer.** The destuffer consumes stuffed zeros before byte
   assembly. Consecutive bytes can be 8–10 wire bits apart. Only the
   unstuffed 8-bit interval spans 7.96–8.04 UTMI `clk` periods on the
@@ -312,10 +336,19 @@ DR-0004 amendment.
   processing edge. At 4x the whole pulse can fall between UTMI edges.
   Latch an in-packet violation in the fast domain until the UTMI side
   acknowledges it. On first observing the pending error, UTMI asserts
-  `RxError` for one `clk` cycle while `RxActive` is high. Order packet end
-  after delivery of any pending byte or error, including a violation just
-  before EOP. Re-arm for the next violation and clear transfer state on
-  reset in both domains.
+  `RxError` for one `clk` cycle while `RxActive` is high. The error edge
+  may coincide with `RxValid` (UTMI 1.05 §4.4), but `RxValid` must be low
+  on every UTMI rising edge after it (§4.4). Treat the error as a packet
+  abort (§§5.8-5.8.1): the same fast-domain latch that holds the
+  violation also sets an `abort` state that discards, rather than
+  delivers, any byte still pending in the transfer register and every byte
+  completed afterwards, until the end of that packet. The destuffer may
+  keep decoding, but no toggle is sent and no `RxValid` is produced while
+  `abort` is set. Order packet end after delivery of any pending error,
+  including a violation just before EOP; `abort` clears (together with
+  `RxActive`) only at that packet's EOP or reset, so the next clean packet
+  starts with no inherited error or abort. Re-arm for the next violation
+  and clear transfer state on reset in both domains.
 - **RxActive, EOP and bus reset.** For a persistence qualifier, let
   `F` be the longest false SE0 run and `G` the shortest genuine EOP SE0
   run, in consecutive samples at the qualifier input. Bound both at the
@@ -446,7 +479,11 @@ undecided and are settled with gate 3.
    paired edges at the input and in the receiver time base using the
    Table 7-4 accounting above. Check initial SYNC acquisition separately.
    Bound RX DP/DM skew from USB transition limits and GF180 receiver
-   characterization. Include the S1 frequency tolerance and both jitter
+   characterization. Bound the `RXD`-to-SE-pair skew the same way, show
+   that `RXD` resolves the correct J/K polarity across the §7.1.4.1
+   differential range (including 2.4/2.1 V and 2.1/2.4 V, where the SE
+   pair reads 1/1), and settle the DR-0004 decision 4 amendment that makes
+   `rxd` a digital input. Include the S1 frequency tolerance and both jitter
    limits. Select the rate and S1 divider only if the combined budget
    closes for the relevant transition patterns.
 
@@ -517,7 +554,19 @@ Its plan is preserved here so the acceptance grid is not lost:
 - [ ] At every fast-clock phase relative to UTMI, inject a single
   stuffing violation mid-byte and immediately before EOP. Observe exactly
   one `RxError` on a rising UTMI edge during `RxActive` in each case.
-  Check the next clean packet for correct bytes and no inherited error.
+  Check that `RxValid` is low on every UTMI rising edge after the
+  `RxError` edge through the end of that packet (the `RxError` edge itself
+  may coincide with `RxValid`). Include a mid-byte violation followed by
+  enough trailing data to complete several more bytes, so a later
+  strobe would be exposed, and a violation with a byte pending in the
+  transfer register. Check the next clean packet for correct bytes and no
+  inherited error or abort.
+- [ ] Differential data input: drive `RXD` and the SE pair from a model
+  with the 2.4/2.1 V and 2.1/2.4 V polarity reversal (SE pair reading 1/1
+  for both), and sweep `RXD`-to-SE skew in both directions up to the gate 1
+  bound. Require correct J/K polarity, SYNC acquisition, bit-edge timing
+  and a single EOP; a model that feeds J/K from `rxdp`/`rxdm` alone must
+  fail this check (negative control).
 - [ ] The existing codec, UTMI, stuffing-error/recovery, EOP and reset
   regressions pass; the vendored hashes are unchanged
   (`python3 scripts/reuse-check.py .`).
@@ -551,3 +600,8 @@ and the zero-delay and SDF gate-level runs (#93, #53).
   the phase-error budget, the clock/interface/budget proposals, the #123
   evidence, the six gates and the validation plan are added. The status
   stays Proposed.
+- **2026-12-07 (Doctor, PR #546 review)**: names `RXD` as the J/K data
+  source (DR-0004 decision 4 reversal proposed, not ratified) and adds its
+  gate 1 and validation checks; specifies packet abort at the UTMI
+  boundary (`RxValid` low after `RxError` until end of packet) with a
+  matching validation check. Status stays Proposed.
