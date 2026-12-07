@@ -1,0 +1,10 @@
+# superseded delivery (origin/main 616951b7) vs this record: gds_sha256 per block
+# regeneration: PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --check
+# klt 0.9.2, klayout 0.30.12 on both sides; only differential_driver's plan changed
+block                  superseded gds_sha256                                            this record gds_sha256                                           moved   bytes
+differential_driver    77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877 moved   137452
+differential_receiver  d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be same    38428
+dplus_pullup           8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c 8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c same    189318
+se_receiver_dm         282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc 282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc same    40268
+se_receiver_dp         132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15 132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15 same    40268
+# post-delivery replay gate: gen_analog_layout.py --check exits 0 (every committed pin reproduces)
