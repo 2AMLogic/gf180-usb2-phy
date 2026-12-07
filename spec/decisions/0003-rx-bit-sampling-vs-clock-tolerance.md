@@ -318,9 +318,13 @@ validation plan below.
 
 Measured, in zero-delay RTL:
 
-- **Latency.** The candidate is a pure +2-clock delay: the `RxActive`
-  rise, every `RxValid` and the `RxActive` fall are exactly baseline + 2
-  clocks in all 588 cases that pass in both designs.
+- **Latency.** Across the grid, the `RxActive` rise, the first `RxValid`
+  and the `RxActive` fall are each exactly baseline + 2 clocks in all 588
+  cases that pass in both designs; the grid summary compares those three
+  edges only. A separate zero-offset, half-cycle-phase control checked
+  every `RxValid` strobe in three eight-byte packets (`ones`, `zeros`,
+  `mixed`) as baseline + 2. The grid therefore does not by itself show
+  the per-byte strobes at other offsets or phases.
 - **Frequency slip is not corrected.** Baseline and candidate both pass
   588 of 1080 grid cases and fail 492; 349 of the failures never raised
   `RxError`; pass/fail is identical case for case. The wrapper's baseline
@@ -332,9 +336,18 @@ Measured, in zero-delay RTL:
   SE0/SE1 run never exceeds one sample, so no premature `eop` (it needs
   two SE0 samples) and no `bus_reset` occurred in any skew-only case.
 - **Unequal capture.** With one extra capture flop on one line (a
-  one-clock skew on every transition), 21 SE0 and 22 SE1 samples are
-  manufactured on DP alone, and every packet is dropped at SYNC. With both
-  lines injected, or neither, none are manufactured.
+  one-clock skew on every transition), the injection self-check (one
+  mixed eight-byte packet, zero input skew, half-cycle phase) manufactured
+  21 SE0 and 22 SE1 samples on DP alone, and none with both lines
+  injected or neither. Those zero counts hold only at zero input skew. In
+  the skew sweep, DP-only injection dropped all 750 packets at SYNC. The
+  sweep also shows that input skew alone can manufacture SE0 or SE1
+  without injection: for `ones` at phase `-1tick` with skew
+  `all:J->K:dp-leads:T/8`, both `candidate` and `candidate+inj_both` had 9
+  manufactured SE0 samples and no coincident host edge, and each of those
+  variants had 120 noncoincident rows with manufactured SE0 or SE1. The
+  SE0 filter that feeds EOP detection therefore cannot assume that
+  matched capture removes manufactured SE0.
 
 Limits of that experiment:
 
