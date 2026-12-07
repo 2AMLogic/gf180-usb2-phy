@@ -10,6 +10,11 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-12-07
 
+- **PR #519**: docs(chipalooza): re-point proposal citations to the klt 0.9.2 record heads and scope the post-layout verdicts to the streams they measured
+- **PR #545**: fix(sim): dispatch stored-evidence manifests by entry name root in the sim/ evidence lint
+- **Issue #51** (closed): [Epic #542] 3A — gf180-usb2-phy maturation + Challenge #5 brief
+- **Issue #543** (closed): sim/check_records.py flags a stored-evidence manifest for a verification record as an orphan
+- **Issue #484** (closed): differential_driver fails spec section 6 timing post-layout: cut the output-path Metal1 series resistance in the committed routing
 - **PR #542**: fix(layout): reroute the driver output path for section 6
 
 ### 2026-12-06
