@@ -483,7 +483,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:aa378fa7755a6e49bad5275060f9fb76bfee11bf3633cefbc3e0eb597880c29f"
+      "sha256": "sha256:77783db3fe8f573bee530d6d09b0190f096dc374056c9720a3797e646dc8a751"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",

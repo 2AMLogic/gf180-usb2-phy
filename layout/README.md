@@ -219,7 +219,9 @@ for `differential_driver`, `dplus_pullup`, `se_receiver_dm` and
 both close the gap the klt 0.9.2 pin move of 2026-11-20 left when its two
 records were superseded without a re-run). The `differential_driver` pair is
 new with issue #484 — an extraction of the re-routed stream — and the three
-driver `sim/` records were re-run on it; the other four blocks' netlists and
+driver `sim/` records were re-run on it, as was the shared-pad-bus record on
+the regenerated composite (`layout/analog/extracted/shared_pad_dut_extracted.spice`,
+`20261207-014325-684912b`); the other four blocks' netlists and
 records are those of the 2026-11-17 run (issue #51), whose klt 0.9.0-era
 streams the pinned klt is shown to extract identically and `klt diff` shows
 are shape-equivalent to the committed streams. T1 item `7.analog` still
