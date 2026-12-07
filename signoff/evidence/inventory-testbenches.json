@@ -2,8 +2,8 @@
   "inventory": "testbenches",
   "t1_item": 9,
   "pins": {
-    "klayout_tools_ci_and_grader": "0.9.0",
-    "klayout_tools_setup_env": "0.9.0",
+    "klayout_tools_ci_and_grader": "0.9.2",
+    "klayout_tools_setup_env": "0.9.2",
     "klayout_engine": "0.30.12",
     "cocotb": "2.0.1",
     "gf180mcu_open_pdks": "c6d73a35f524070e85faff4a6a9eef49553ebc2b",
@@ -419,7 +419,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:23ef38c2420ab575a105d23f64f4e650f1eebfc1a1058d59c7c7bc15e2524796"
+      "sha256": "sha256:a163448747ae772eb2ad11491c3ee00da37b92993b360511533108338792d25d"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -435,11 +435,11 @@
     },
     {
       "path": "sim/harness/evidence_lint.py",
-      "sha256": "sha256:7b3a448de9cbb78129fb615b394ca0f5ffadb128e133bccc70ba2e225ea34384"
+      "sha256": "sha256:0218b9f841883c5126fb99cdd26d0683b1c154cc9cc67844cff905fd98c1197d"
     },
     {
       "path": "sim/harness/evidence_store.py",
-      "sha256": "sha256:8dea210f8609f7d49b33ce0ec16ad415f7e05b1ee9e4bc05c2defdbc775d75cc"
+      "sha256": "sha256:53db7ca0a017d52b2c9cd7330c40773321a80f0305106a8bf83f5794f258d84b"
     },
     {
       "path": "sim/harness/klt_backend.py",
@@ -483,15 +483,15 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:d852bf041792e067bedb209d75306314fc3f94909da0d85ccc8e665bad919334"
+      "sha256": "sha256:03967eb1b7cf898366db358771d40851293fa0d7204d8b9467c7799c1ecffec9"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",
-      "sha256": "sha256:210030a49bb4cd8d02c490811ad4a86dae17ba1c6467ff80b41e53040df9efec"
+      "sha256": "sha256:77928904cfabc24cf3aeec76e76c6456b989f7b9d75f1d7e56519eb170f6000c"
     },
     {
       "path": "sim/tests/test_evidence_store.py",
-      "sha256": "sha256:dbec00360479c59f137559530559c035c58383bea67e12afca423deae9abe8a4"
+      "sha256": "sha256:402fc8f0a166cd0947347e49ae8244278e416928c12453e4d41fd27f6e01301b"
     },
     {
       "path": "sim/tests/test_fixed_trim.py",
@@ -499,7 +499,11 @@
     },
     {
       "path": "sim/tests/test_harness.py",
-      "sha256": "sha256:f00b2769241bea8e5f529138c98bebfa0ca90fd36185741fdd5bc32a012ccbff"
+      "sha256": "sha256:fe1e9cd9ec50afd3c2756a27e8864fb5508436d872f81d0afabe2166b054540d"
+    },
+    {
+      "path": "sim/tests/test_klt_backend.py",
+      "sha256": "sha256:eab428a79c29312484693cb8da1d5a6e5b47934047b9154f3f4fb0c419834b43"
     },
     {
       "path": "sim/tests/test_port_lint.py",

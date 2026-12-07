@@ -90,15 +90,13 @@ the same harness and the same stream.
 
 The tap-wiring census
 ---------------------
-`klt erc` joins conductors only through the declared `stackup`/`vias`; it has
-no device recognition and does not model substrate conduction (its own
-`erc_coverage.inapplicable` says so). So "the substrate is tied" from this
-run means *each asserted patch holds a tap wired up to the ground rail in
-metal*, not *every drawn tap pad is wired up*. Those differ in this layout,
-measurably, so the census counts it rather than leaving it to prose: per
-block, how many drawn substrate tap pads are contacted, and how many of
-those reach the ground rail through `Contact`/`Metal1`/`Via*`/`Metal2-3`.
-The record quotes those numbers as the stated limit of this evidence.
+At klt 0.9.2 all five supply reports list `erc.supply_short` and
+`erc.supply_short.substrate` in `erc_coverage.checked`, with no inapplicable
+checks. Item 11.analog records substrate continuity as checked without an
+assertion. The separate missing-tie check uses the asserted `well_boxes`.
+The census counts the drawn substrate tap pads contacted and wired to the
+ground rail through `Contact`/`Metal1`/`Via*`/`Metal2-3`, both per block
+and per asserted polygon.
 
 Usage
 -----
@@ -133,9 +131,9 @@ import sys
 from analog_common import DECK, REPO_ROOT, discover_blocks, sh, sha256
 from klt_resolve import (
     KltVersionError,
+    gate_klt_version,
     klt_argv,
     pinned_klt_version,
-    require_pinned_klt_version,
 )
 
 GDS_DIR = "layout/analog"
@@ -354,9 +352,8 @@ def tap_wiring_census(kdb, layout, top, ground: str, boxes: list[list[float]]) -
     Two things come out of that, and both matter to the verdict:
 
     * the **census**: how many drawn pads are contacted and how many of those
-      reach the rail in metal. `klt erc`'s clean verdict does not state this
-      (it has no device recognition and does not model substrate conduction),
-      so the record states it instead;
+      reach the rail in metal. This counts each pad individually, including
+      pads that share an asserted polygon;
     * the **per-asserted-polygon distribution**: how many metal-wired pads
       sit in each asserted substrate polygon. This is what makes the chosen
       granularity checkable rather than tuned -- a partition finer than the
@@ -700,15 +697,6 @@ def resolve_klt_command(explicit: str | None) -> list[str]:
     return [explicit] if explicit else klt_argv()
 
 
-def gate_klt_version(block: str, report: dict, pinned: str) -> str:
-    """Refuse a `klt erc` report rendered by anything but the pinned klt
-    (issue #431). Returns the report's normalized klt version."""
-    try:
-        return require_pinned_klt_version(report, pinned, f"{block}")
-    except KltVersionError as exc:
-        raise HarnessError(str(exc)) from exc
-
-
 def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float]) -> int:
     """Why `CLUSTER_GAP_UM` is 0.7 um, re-measurable rather than asserted.
 
@@ -755,7 +743,7 @@ def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float
                     print(f"error: klt erc failed for {block} at gap {gap}", file=sys.stderr)
                     return 1
                 report = json.loads(proc.stdout)
-                gate_klt_version(block, report, pinned)
+                gate_klt_version(report, pinned, block)
                 missing = sum(
                     1
                     for f in report.get("erc_findings") or []
@@ -829,7 +817,7 @@ def run_block(
     if not proc.stdout.strip():
         raise HarnessError(f"{block}: klt erc produced no report (exit {proc.returncode})\n{proc.stderr}")
     report = json.loads(proc.stdout)
-    klt_version = gate_klt_version(block, report, pinned)
+    klt_version = gate_klt_version(report, pinned, block)
     with open(os.path.join(root, report_rel), "w") as fh:
         json.dump(report, fh, indent=2)
         fh.write("\n")
@@ -869,7 +857,7 @@ def run_block(
                 f"{block}: control klt erc produced no report (exit {cproc.returncode})\n{cproc.stderr}"
             )
         creport = json.loads(cproc.stdout)
-        gate_klt_version(f"{block} (control)", creport, pinned)
+        gate_klt_version(creport, pinned, f"{block} (control)")
         with open(os.path.join(root, control_report_rel), "w") as fh:
             json.dump(creport, fh, indent=2)
             fh.write("\n")

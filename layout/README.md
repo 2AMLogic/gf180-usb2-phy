@@ -102,15 +102,41 @@ All five analog blocks (`differential_driver`, `differential_receiver`,
 `layout/analog/`: the four receiver/pull-up blocks from issue #251 (child A of
 #245) and `differential_driver` from issue #252 (child B), delivered once the
 driver re-size (#166/#167) landed. See "Outcome per block" immediately below.
-T1 item `2.analog` binds the five streams through
-`signoff/evidence/inventory-analog-layout.json`. The driver in issue #484
-has its own transistor-level LVS envelope (`20261120-204032-b75e9f2`) and
-supply-connectivity ERC envelope (`20261120-204037-b75e9f2`). Item
-`4.analog` cites this LVS result and the four other blocks’ envelopes from
-`20261115-175000-5279711`. Item `11.analog` cites the driver's ERC/LVS
-pair. The driver matched 40 devices, 22 nets and seven pins. ERC found one
-island per supply and zero findings across 51 asserted substrate regions.
-Standalone DRC signoff for the partition is tracked in issue #246. The dated history of the klt-only
+The streams committed today are the klt 0.9.2 regeneration of 2026-11-20
+(issue #483): delivery record
+`verification/records/analog-layout/records/20261120-191504-372cca1d.md`,
+the head — 5/5 executed, 5/5 fully routed, 5/5 DRC-clean, every `gds_sha256`
+moved from its klt 0.9.0-era value and `--check` reproducing every committed
+hash; it supersedes, through the intervening klt 0.9.0-era re-mints
+(byte-identical re-deliveries, then source-only provenance-hash refreshes),
+`20261116-000742-8dff986` (the #406 re-run on those streams) as dated
+history. The set is cited by T1 item `2.analog` through
+`signoff/evidence/inventory-analog-layout.json`, and transistor-level LVS of
+all five is cited by T1 item `4.analog` (issue #247) from record
+`verification/records/analog-lvs/records/20261123-033612-661ffac1.md` —
+the head: re-measured at klt 0.9.2 on the committed bytes in
+`20261120-191501-372cca1d` (5/5 `match`, `error_count: 0`, nothing relaxed),
+then re-minted twice for harness scratch-directory changes (issues #493,
+#495) with byte-identical verdicts; it supersedes, as dated history, the klt
+0.9.0-era chain through `20261115-175000-5279711` (the #361 re-run on the
+regenerated streams) to the first all-match record
+`20261113-163000-35e9b6e5ab87` (#346, which measured the pre-#361 streams).
+Supply-connectivity ERC of all five is *recorded* in
+`verification/records/analog-erc/records/20261120-191502-372cca1d.md`
+(issue #248's check, re-measured at klt 0.9.2 on the committed streams by
+issue #483: all five `erc_status: clean`, `findings: 0`, every negative
+control still firing; dated history: `20261116-000746-8dff986`, the #406
+re-run on byte-identical re-delivered streams with the clean verdict
+unchanged at the same finer asserted partition, which superseded
+`20261115-174000-5279711`, the #361 re-run on the regenerated streams, which
+superseded `20261114-003000-db05b5e`, which measured the pre-#361 streams);
+T1 item `11.analog` cites one `(erc, lvs)` pair — `differential_driver` —
+with the ERC half pinned from `20261120-191502-372cca1d`'s artifacts and the
+LVS half from `20261123-033612-661ffac1`'s, because item 11 takes a single
+pair, not a list (klayout-tools#5597). See
+`manifests/README.md`, "Why this row cites one stream when the partition has
+five". DRC of these streams is still unsigned —
+issue #246. The dated history of the klt-only
 attempt that led here is kept verbatim in
 [`analog/HISTORY.md`](analog/HISTORY.md); where it says "not delivered" or
 lists 6/21 and 1/8/9/9 routed nets, it describes that run, not the committed
@@ -175,8 +201,24 @@ hashes reproduce.
 
 ### Extracted netlists (2026-11-17, issue #51)
 
+**These netlists, and every 45-corner result in this section, describe the
+klt 0.9.0-era streams — not the streams committed today.** Every stream's
+bytes moved with the klt 0.9.2 regeneration of 2026-11-20 (issue #483;
+delivery record
+`verification/records/analog-layout/records/20261120-191504-372cca1d.md`).
+DRC, LVS, ERC and the resistor dimensions were re-measured on the new bytes;
+the extraction was **not** — its two records were superseded without a re-run
+(`verification/records/analog-extraction/records/20261120-191509-372cca1d.md`
+for the four-block probe and
+`verification/records/analog-extraction/records/20261120-191510-372cca1d.md`
+for the `differential_receiver` probe: "not a claim about the committed bytes
+any more"). The netlists under `layout/analog/extracted/` are kept as history
+of that 0.9.0-era probe, a fresh extraction on the 0.9.2 bytes is still open
+(#53), and T1 item `7.analog` reads `unmet`/`no_evidence` in
+`manifests/t1-signoff-report.json`.
+
 `layout/analog/extracted/` holds a parasitic-annotated extraction of every
-committed stream (`klt extract --parasitics`, klt 0.9.0, deck `gf180mcu`),
+analog block (`klt extract --parasitics`, klt 0.9.0, deck `gf180mcu`),
 each as written plus a **port-reordered twin**: klt's `.SUBCKT` port order
 differs from `design/netlist/`'s, and every `sim/` testbench instantiates
 the DUT positionally, so the as-written file either errors the harness leg
@@ -189,43 +231,18 @@ findings, 0 open nets); the four-block extraction is recorded in
 `20261115-180500-5279711.md`), and
 `layout/analog/extracted/shared_pad_dut_extracted.spice` is the composite
 post-layout DUT for the shared-pad-bus testbench, mirroring the schematic
-composite at issue #51.
-
-#### Differential driver output paths (issue #484)
-
-Each 800 × 2 µm Metal1 series resistor occupies its own row below the
-transistors. The plan aligns the internal resistor head with the gap beside
-the first PMOS output finger of the corresponding bank. This shortens the
-scripted output routes while preserving the transistor placement order.
-The extraction assigns the following resistances in Ω to the output paths.
-Each drain or supply range covers the four fingers of one bank.
-
-| Extracted arm | DP, previous | DP, new | DM, previous | DM, new |
-|---|---:|---:|---:|---:|
-| Pad to series device | 0.412 | 0.412 | 0.412 | 0.412 |
-| Series device to internal hub | 211.13 | 79.99 | 337.52 | 74.70 |
-| PMOS drain to internal hub | 7.09–11.11 | 20.04–24.20 | 25.86–30.82 | 18.91–22.82 |
-| NMOS drain to internal hub | 44.32–52.07 | 2.12–4.48 | 53.95–58.97 | 2.07–4.43 |
-| PMOS source to VDD | 11.73–16.51 | 13.24–18.64 | 22.61–33.10 | 25.52–37.37 |
-| NMOS source to VSS | 6.00–7.62 | 6.27–11.45 | 1.92–3.48 | 3.59–8.42 |
-
-The routing target is 96 Ω per driven edge. The allocation is 1 Ω for
-the pad, 80 Ω for the resistor-side arm, and 15 Ω for the four parallel
-drain/source paths together. Each finger has a 25 Ω drain allocation and
-a 38 Ω supply allocation, with a 60 Ω combined ceiling. The extracted
-routing contributions, treating each drain/source pair in series and the
-four fingers in parallel, are 89.78/83.21 Ω on DP and 88.01/77.34 Ω on
-DM (pull-up/pull-down). With a 50 pF load the first-order 10–90%
-increment is `ln(9) × 96 Ω × 50 pF = 10.55 ns`. Adding the 8.77 ns
-slow schematic edge gives a 19.32 ns screening estimate. The intentional
-`rm1` is already in the schematic measurement. The extracted transistor
-simulation checks the actual edge and crossover.
-
-At TT, 27 °C, 3.30 V the extracted driver measured 15.48/14.70 ns
-(rise/fall) and 1.578/1.610 V (rising/falling crossover). At SS, 125 °C,
-2.97 V it measured 18.27/17.53 ns and 1.433/1.457 V. The three 45-corner
-driver campaigns are pending for this stream. The November 17 signal-quality,
-jitter, leakage and shared-pad records describe the earlier driver.
+composite. Every analog `sim/` row was re-run at the full 45-corner matrix
+on these netlists (issue #51): the receiver and pull-up rows pass at the
+unchanged limits, and the **driver §6 rows fail post-layout** — 27.7–33.0 ns
+edges against the 4–20 ns limits, crossover outside 1.3–2.0 V at 29/45
+corners — root-caused by netlist bisection (same record) to the measured
+routing's output-path Metal1 series resistance: the star-hub arm feeding
+the `rm1` series resistor on `DP_OUTINT` alone is 211 Ω (~0.5 mm of
+minimum-width Metal1 between the output stage and the resistor), ~250 Ω
+added in series into the 50 pF test load. An LVS-level extraction of the
+same stream reproduces the schematic timing, so the devices are not the
+cause; a faster driver route (or wider output-path metal) is the fix the
+next layout iteration owes this block.
 
 CI (`scripts/check_analog_provenance.py`, via `npm run lint`) re-hashes the committed GDS, netlist and plan against the sidecar offline, with no PDK; `--check` stays the full regeneration test. A net counts as routed only when a flat conductivity
 extraction over metal1/via1/metal2/via2/metal3 puts all of its pins in one
@@ -245,12 +262,15 @@ other five still do not). This is the multi-net layer/track-assignment gap
 recorded as `2AMLogic/klayout-tools#1962` (open). The pin has moved twice since
 that run: to klt 0.8.0 on 2026-10-27 (`f10baec`), under which all four GDS were
 recorded as reproducing (`fdff78c`), and to klt 0.9.0 on 2026-11-06 (issue #263,
-`102faa6`), which regenerated all four streams under new hashes — so the streams
-committed today are the 0.9.0 ones, and `layout/analog/provenance.json` records
-the klt each was written by. The remaining nets are
+`102faa6`), which regenerated all four streams under new hashes — and to klt
+0.9.2 on 2026-11-20 (issue #483), which again moved every stream's bytes with
+the engine held at 0.30.12 (same class of klt-version byte-instability as the
+0.9.0 move; DRC/LVS/ERC/resistor-dims re-measured green on the new bytes) — so
+the streams committed today are the 0.9.2 ones, and `layout/analog/provenance.json`
+records the klt each was written by. The remaining nets are
 completed by scripted routes in `scripts/gen_analog_layout.py`:
 
-- every plan places its transistors in one row, so gate pins (a metal-1 pad
+- every plan places one row of tall vertical devices, so gate pins (a metal-1 pad
   on top) escape **up** and everything else (full-height source/drain strips,
   resistor heads) escapes **down**; each pin gets a via1 on its own metal-1 and a
   0.28 um metal-2 stub, and each net a metal-3 track (0.70 um pitch, never shared)
@@ -310,22 +330,27 @@ what klt leaves behind is one label per net its router drew a leg for, which is
 neither the port set nor a subset of it.
 
 **LVS has now been run on all five committed streams and all five match** —
-record `verification/records/analog-lvs/records/20261115-175000-5279711.md`
-(issue #361's re-run on the regenerated streams, nothing relaxed), which
-supersedes the first all-match record
+record `verification/records/analog-lvs/records/20261123-033612-661ffac1.md`
+(the head: re-measured at klt 0.9.2 on the committed bytes in
+`20261120-191501-372cca1d`, nothing relaxed, then re-minted for issues #493
+and #495 with byte-identical verdicts), which supersedes, as dated history,
+the klt 0.9.0-era chain through `20261115-175000-5279711` (issue #361's
+re-run on the regenerated streams) to the first all-match record
 `20261113-163000-35e9b6e5ab87.md` (issue #346), which in turn superseded the
-five-mismatch measurement of `20261113-151132-45afbeea4868.md` (issue #345) —
-the chain is three deep. `body_verification.status`
+five-mismatch measurement of `20261113-151132-45afbeea4868.md` (issue #345).
+`body_verification.status`
 reads `verified` on every block, `vsubs` appears in none of the five extracted
 netlists, and the layout pin set equals the reference port set on every block.
-The layout measurement for those regenerated streams — 5/5 fully routed, 5/5
-DRC-clean, every device cell unchanged — is
-`verification/records/analog-layout/records/20261115-175500-5279711.md`,
-re-run with every stream byte-identical by the current head
-`verification/records/analog-layout/records/20261116-000742-8dff986.md`
-after issue #406's generator change; the first 5/5 measurement
-`20261113-162700-35e9b6e5ab87.md` measured the pre-#361 streams and stands
-as dated history.
+The layout measurement for the committed streams — 5/5 executed, 5/5 fully
+routed, 5/5 DRC-clean, `--check` reproducing every hash — is
+`verification/records/analog-layout/records/20261120-191504-372cca1d.md`
+(the klt 0.9.2 delivery of issue #483, the head). Its dated history is the
+klt 0.9.0-era chain:
+`20261116-000742-8dff986.md` (the #406 re-run, every stream byte-identical
+to its predecessor), which superseded
+`20261115-175500-5279711.md` (the #361 re-measurement on the regenerated
+streams, every device cell unchanged), which superseded the first 5/5
+measurement `20261113-162700-35e9b6e5ab87.md` (the pre-#361 streams).
 The earlier `differential_receiver` LVS mismatch (`20261009-203500-7a8e831`)
 is history: that stream no longer exists in the tree.
 
@@ -340,19 +365,22 @@ off the GDS marker layer, compares it exactly against the netlist
 per-resistor record is
 `verification/records/analog-resistor-dims/` (issue #370). MOS `L`/`W` *were*
 compared
-and agreed. Extracted re-simulation of these streams has since landed
-(2026-11-17, issue #51 — every analog `sim/` row re-run on the committed
-extractions at that revision; see "Differential driver output paths" above for the reroute), but nothing here is an
+and agreed. Extracted re-simulation has since landed for the klt 0.9.0-era
+streams that preceded the committed 0.9.2 ones (2026-11-17, issue #51 — every
+analog `sim/` row re-run on extractions of those streams; the driver §6 rows
+fail post-layout on the output-path Metal1 resistance; not repeated on the
+committed bytes, see "Extracted netlists" below), but nothing here is an
 IR-drop or latch-up-margin claim about the tie geometry.
 Supply-connectivity ERC has since been run and cited separately (#248, item
 `11.analog`) — since issue #361 the record measures a strictly stronger
-verdict, re-measured unchanged after issue #406's generator change on
-byte-identical re-delivered streams: **every** drawn body-tie pad (84 / 28 /
-24 / 28 / 28 substrate pads per stream, and the n-well pads beside them)
+verdict, re-measured unchanged at klt 0.9.2 on the committed streams (issue
+#483) after the #406 re-run on byte-identical re-delivered streams: **every**
+drawn body-tie pad (84 / 28 / 24 / 28 / 28 substrate pads per stream, and
+the n-well pads beside them)
 reaches ground through metal — the generator straps each group's pads — and
 the asserted substrate partition moved to pad granularity (`CLUSTER_GAP_UM`
 0.7 µm, 51 / 18 / 18 / 18 / 18 polygons, zero `erc.missing_tie`). See
-`verification/records/analog-erc/records/20261116-000746-8dff986.md` for
+`verification/records/analog-erc/records/20261120-191502-372cca1d.md` for
 what that verdict does and does not establish.
 Metal-3 is used for the first time in this repo; nothing yet checks it beyond the
 deck's `metal3.*` and `via2.*` rules.
@@ -364,7 +392,7 @@ five blocks have a committed **plan** (`layout/analog/plans/*.json`), and four
 of them — `differential_receiver`, `se_receiver_dm`, `se_receiver_dp` and
 `dplus_pullup` — now also have a **committed GDS** under `layout/analog/`
 (issue #251): each is fully routed (8/8, 9/9, 9/9 and 21/21 nets) and
-DRC-clean (0 violations) at the `gf180mcu` deck under the pinned klt 0.9.0.
+DRC-clean (0 violations) at the `gf180mcu` deck under the pinned klt 0.9.2.
 Those nets are completed by two paths, as the table under "Outcome for the
 four child-A blocks" above and `layout/analog/provenance.json` record per
 block: the klt plan path routes 0, 0, 0 and 6 of them, and scripted routes in
@@ -373,11 +401,16 @@ block: the klt plan path routes 0, 0, 0 and 6 of them, and scripted routes in
 plan executes 40 device groups for the 40 netlist devices and all **20 of its
 20** nets are routed — the plan path routes 2 and scripted routes in
 `scripts/gen_analog_layout.py` complete the remaining 18 — DRC-clean at the
-`gf180mcu` deck, top-cell extent 904.68 × 111.205 µm after #484
-(KLayout `dbbox()`). The prior run record
-`verification/records/analog-layout/records/20261116-000742-8dff986.md`
-measured the five earlier streams after issue #406's
-generator change with every stream byte-identical; it supersedes
+`gf180mcu` deck, committed-stream top-cell extent 1831.2 x 103.205 um
+(klayout `dbbox()`); run record
+`verification/records/analog-layout/records/20261120-191504-372cca1d.md`,
+the current measurement of all five streams — the klt 0.9.2 delivery of
+issue #483: 5/5 executed, fully routed and DRC-clean with every hash moved
+and `--check` reproducing every committed one; it supersedes, through the
+intervening klt 0.9.0-era re-mints (byte-identical re-deliveries, then
+source-only provenance-hash refreshes),
+`20261116-000742-8dff986.md` (the #406 re-run, every stream byte-identical
+to its predecessor), which superseded
 `20261115-175500-5279711.md` (the #361 re-measurement on the regenerated
 streams), which superseded `20261113-162700-35e9b6e5ab87.md` (the first
 5/5 measurement, on the pre-#361 streams) — and the lineage runs back
@@ -391,9 +424,12 @@ columns of the per-run table in `analog/HISTORY.md` is history. There is still
 merely measured: `scripts/analog_lvs.py` runs transistor-level LVS on **all
 five** committed streams against `design/netlist/<block>.spice`, and **all
 five match** — record
-`verification/records/analog-lvs/records/20261115-175000-5279711.md`
-(issue #361, klt 0.9.0; the re-run on the regenerated streams, nothing
-relaxed), which supersedes the first all-match record
+`verification/records/analog-lvs/records/20261123-033612-661ffac1.md`
+(the head, klt 0.9.2: re-measured on the committed bytes in
+`20261120-191501-372cca1d`, nothing relaxed, then re-minted for issues #493
+and #495 with byte-identical verdicts), which supersedes, as dated history,
+the klt 0.9.0-era chain through `20261115-175000-5279711` (issue #361's
+re-run on the regenerated streams) to the first all-match record
 `20261113-163000-35e9b6e5ab87.md` (issue #346), which superseded the
 five-mismatch measurement of `20261113-151132-45afbeea4868.md` (issue #345).
 Every device, net and pin
@@ -412,18 +448,31 @@ What is still missing is electrical: LVS compared no resistor dimension (see
 drawn resistor dimensions are since checked by
 `scripts/check_analog_resistor_dims.py`, recorded in
 `verification/records/analog-resistor-dims/`, but that is a drawn-geometry
-check, not an electrical one). The extracted-netlist gap itself has since
-closed: every analog `sim/` row was re-run against the committed extractions
-on 2026-11-17 (issue #51) — see "Extracted netlists" below.
+check, not an electrical one). The extracted-netlist gap has since been
+measured, but on the klt 0.9.0-era streams: every analog `sim/` row was
+re-run against extractions of those streams on 2026-11-17 (issue #51), the
+extraction was not repeated on the committed 0.9.2 bytes, and T1 item
+`7.analog` reads `unmet` — see "Extracted netlists" below.
 Supply-connectivity ERC of all five streams landed with issue #248 and is
-recorded in `20261116-000746-8dff986` — re-run after issue #406's generator
-change on byte-identical re-delivered streams with the clean verdict
-unchanged at the finer asserted partition; it supersedes
-`20261115-174000-5279711`, the #361 re-run on the regenerated streams, which
-superseded `20261114-003000-db05b5e`, which measured the pre-#361 streams,
-as dated history. The updated driver ERC/LVS pair for item
-`11.analog` and the five LVS citations for `4.analog` are listed in
-`manifests/gf180-usb2-phy.json`. Both items grade `met`. The
+recorded in `20261120-191502-372cca1d` — re-measured at klt 0.9.2 on the
+committed streams (issue #483) with the clean verdict unchanged at the finer
+asserted partition; its dated history is the klt 0.9.0-era chain through
+`20261116-000746-8dff986` (the #406 re-run on byte-identical re-delivered
+streams) and `20261115-174000-5279711` (the #361 re-run on the regenerated
+streams) back to `20261114-003000-db05b5e`, which measured the pre-#361
+streams — with T1 item `11.analog` citing one `(erc, lvs)` pair
+(`differential_driver`, ERC half pinned from `20261120-191502-372cca1d`'s
+artifacts, LVS half from `20261123-033612-661ffac1`'s) rather than
+all five; DRC signoff
+of the committed streams is still issue #246. The match is cited as T1 item `4.analog` (issue #247): all five
+envelopes of record `20261123-033612-661ffac1` — the head, re-measured at
+klt 0.9.2 in `20261120-191501-372cca1d` and since re-minted with
+byte-identical verdicts; the klt 0.9.0-era chain through
+`20261115-175000-5279711` to the first all-match record
+`20261113-163000-35e9b6e5ab87` stands as dated history — are pinned in
+`manifests/gf180-usb2-phy.json`, the frozen report grades the row `met`, and
+`manifests/README.md` carries the per-block counts and what the match does not
+cover. The
 per-run table in `analog/HISTORY.md` is dated history.
 
 ### Dated history
@@ -467,8 +516,8 @@ PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver  
 PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --check     # reproduce every gds_sha256 in a scratch dir
 
 # --- analog signoff: transistor-level LVS of every committed stream (all five
-#     mismatch today -- exit 1 is the current, recorded result, not a failure
-#     of the harness; see verification/records/analog-lvs/)
+#     match today -- the harness exits 0; a non-zero exit is a real mismatch
+#     or a harness failure; see verification/records/analog-lvs/)
 PDK=gf180mcuD python3 scripts/analog_lvs.py
 PDK=gf180mcuD python3 scripts/analog_lvs.py --blocks differential_receiver   # one block
 
@@ -485,8 +534,11 @@ PDK=gf180mcuD python3 scripts/analog_erc.py --gap-scan 1.0,1.1,1.2   # granulari
 a hard-coded list), compares each against `design/netlist/<block>.spice` with
 `klt lvs` (inline extraction, `form: "subckt-call"`, `keep_extracted` so the
 compare's own layout-side netlist is written out), and writes its artifacts to
-`layout/analog/lvs/` (gitignored scratch). It **exits 0 only when every block
-reads `status: "match"`**; a block whose reference netlist is missing fails
+a scratch directory outside the repository (a fresh
+`<tempdir>/gf180-usb2-phy/analog-lvs-*` dir per run by default, so concurrent
+runs on one host never share a work dir; `--out-dir` to pin it — issues #493
+and #495). It **exits 0 only when every
+block reads `status: "match"`**; a block whose reference netlist is missing fails
 loudly rather than being skipped. Frozen evidence lives under
 `verification/records/analog-lvs/`. `scripts/test_analog_lvs.py` is its
 self-test and needs neither klt nor the PDK.

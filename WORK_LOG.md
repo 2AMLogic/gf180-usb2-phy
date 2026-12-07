@@ -6,6 +6,57 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-12-06
+
+- **PR #535**: docs: bind the analog post-layout records to the committed streams
+- **Issue #53** (closed): Post-layout (extracted-parasitic) re-verification: digital STA now, analog PVT after #52
+
+### 2026-12-02
+
+- **PR #526**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **PR #531**: refactor: share one manifest-schema validator between the evidence writer and CI check
+- **PR #530**: refactor: move geometry tests into test_gen_analog_geometry.py
+- **Issue #528** (closed): Deduplicate stored-evidence manifest validation into sim/harness/evidence_store.py
+- **Issue #527** (closed): Split scripts/test_gen_analog_layout.py: extract the 565-line body-tie and geometry test suite and drop dead _Stubs
+- **PR #524**: refactor: share one gate_klt_version wrapper; re-mint LVS/ERC records
+- **Issue #518** (closed): Deduplicate the three per-script gate_klt_version wrappers (analog_erc / analog_lvs / digital_lvs) into klt_resolve.py
+
+### 2026-12-01
+
+- **PR #521**: docs: re-point analog citations to klt 0.9.2 heads; scope extracted verdicts
+- **Issue #520** (closed): docs: re-point layout/README.md and sim/spec-coverage.md analog citations to the klt 0.9.2 record heads and scope the extracted-netlist claims to the 0.9.0-era streams
+
+### 2026-11-29
+
+- **PR #516**: refactor: move klt backend tests into sim/tests/test_klt_backend.py
+- **Issue #515** (closed): Split sim/tests/test_harness.py: extract the 994-line klt_backend test suite and drop dead locals
+- **PR #511**: chore: drop retired one-time deletion bypass from the append-only check
+- **Issue #510** (closed): Remove spent ONE_TIME_CARVE_OUTS deletion bypass in sim/harness/evidence_lint.py
+- **PR #506**: chore: resync installed Loom surfaces
+
+### 2026-11-28
+
+- **PR #509**: chore: drop dead worktree:return script and duplicate lint step
+- **Issue #508** (closed): Remove dead worktree:return script and duplicate test_check_signoff_report.py lint step from package.json
+
+### 2026-11-23
+
+- **PR #499**: re-point 4/11.analog citations at the analog-LVS chain head 20261123-033612-661ffac1
+- **PR #496**: fix: mint analog_lvs.py's default scratch dir per run
+- **PR #494**: fix: move analog_lvs.py scratch default out of the repo, re-mint LVS envelopes
+- **PR #490**: chore: pin klayout-tools 0.9.2 and re-measure analog evidence at the new pin
+- **Issue #497** (closed): docs: manifests still cite 20261123-022949-eaa62070 as the live analog-LVS record after #496 supersedes it
+- **Issue #495** (closed): analog_lvs.py: the new out-of-repo scratch default is a fixed shared path, so concurrent runs on one host share a work dir
+- **Issue #493** (closed): analog_lvs.py's default --out-dir inside the repo makes the signoff render environment-dependent
+- **Issue #483** (closed): Move the klayout-tools pin 0.9.0 -> 0.9.2 and re-render the signoff report (pin precondition of #246, T1 item 3.analog)
+
+### 2026-11-21
+
+- **PR #491**: Record the differential_receiver pin-order refusal and 45-corner run with reordered pins at klt 0.9.0
+- **Issue #485** (closed): T1 item 7.analog: probe klt pex on differential_receiver and record whether it yields a citable report
+
 ### 2026-11-19
 
 - **PR #479**: signoff: sync-check the klayout engine pin across setup-env, CI and docs
@@ -365,22 +416,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 - **Issue #92** (closed): T1 item 5 (digital): mint one multi-corner klt sta envelope on the routed layout and cite it
 - **PR #102**: Analog: differential_receiver resolves 200 mV over 0.8-2.5 V common mode (spec §4)
 - **Issue #97** (closed): Analog: re-size differential_receiver to meet spec §4 sensitivity across full common-mode range
-
-### 2026-09-22
-
-- **PR #89**: feat: re-run usb_utmi_phy P&R and post-layout PVT against vendored sources
-- **PR #88**: feat: vendor shared USB protocol RTL and adapt the UTMI wrapper
-- **Issue #87** (closed): Re-run usb_utmi_phy place-and-route and post-layout PVT against the vendored rtl/common sources (post-#84)
-- **Issue #84** (closed): 2am: reuse rule 9 — reconcile the shared USB protocol RTL with sky130-usb2-phy — vendor the master's modules under rtl/common with reuse.lock.json
-
-### 2026-09-21
-
-- **PR #85**: feat(erc): declare well/substrate ties, re-grade item 11.digital
-- **PR #82**: feat: check power/ground connectivity in the digital LVS harness
-- **PR #81**: feat(signoff): machine-grade the block's T1 state via a klt block manifest
-- **PR #80**: feat: add klt erc supply spec and evidence record for T1 item 11
-- **Issue #83** (closed): T1 item 11 (digital): declare well/substrate ties[] in layout/digital/erc-supply-spec.json and re-run klt erc — upstream klayout-tools#2169 fix is already in the pinned klt
-- **Issue #79** (closed): T1 item 11 digital leg: committed LVS report predates power_connectivity - re-run digital LVS on a klt that computes it
-- **Issue #78** (closed): Commit a klt signoff block manifest so this block's T1 state is graded, not hand-read
-- **Issue #77** (closed): T1 item 11 (power delivery, structural): no klt erc supply spec or report in this repo
 

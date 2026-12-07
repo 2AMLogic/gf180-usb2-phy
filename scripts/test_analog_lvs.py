@@ -9,6 +9,11 @@ running klt or the PDK, so they run in CI:
     characterised once, in ``scripts/test_analog_common.py``;
   * **a missing reference netlist fails loudly** before any tool runs,
     rather than silently skipping the block;
+  * **the default ``--out-dir`` is a fresh dir outside the repository, one
+    per run** (issues #493 and #495): in-repo scratch made the signoff
+    render's ``input_verified`` depend on whether the gitignored tree
+    happened to exist (#493), and a fixed external default let two
+    concurrent runs on one host resolve to the same work dir (#495);
   * **the request shape** is the one the 2026-10-09 analog record
     established -- inline layout extraction with the ``gf180mcu`` deck
     against a ``subckt-call`` reference -- with bare relative filenames, and
@@ -32,10 +37,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -98,6 +105,70 @@ class MissingReferenceFailsLoudly(unittest.TestCase):
             self.assertIn("lonely", msg)
             self.assertIn("missing reference netlist", msg)
             # Nothing was skipped silently: no artifacts were produced.
+            self.assertEqual(list(out_dir.iterdir()), [])
+
+
+class DefaultOutDir(unittest.TestCase):
+    def test_default_scratch_dir_is_outside_the_repository(self):
+        """The per-run scratch default must not sit inside the repo (#493).
+
+        `klt lvs` cites the run's layout copy in the envelope's `layout`
+        field; a copy inside a git checkout is cited `scope: "repo"` and
+        re-hashed by `klt signoff` at render time, so an in-repo default
+        made `input_verified` flip with the ignored tree's existence.
+        """
+        resolved = Path(alvs.default_out_dir()).resolve()
+        self.addCleanup(shutil.rmtree, resolved, ignore_errors=True)
+        self.assertTrue(resolved.is_absolute(), str(resolved))
+        self.assertEqual(resolved.parent,
+                         Path(tempfile.gettempdir()).resolve()
+                         / "gf180-usb2-phy")
+        self.assertFalse(resolved.is_relative_to(ROOT.resolve()), str(resolved))
+
+    def test_two_default_runs_resolve_to_distinct_dirs(self):
+        """Concurrent replays on one host must not share a work dir (#495).
+
+        `run_block()` byte-copies its inputs into `<out-dir>/<block>`
+        without clearing or locking it, so a fixed default let overlapping
+        runs from different trees copy over each other's inputs mid-run --
+        an envelope could then cite a verdict foreign to its own tree.
+        """
+        dirs = []
+        for _ in range(2):
+            d = Path(alvs.default_out_dir())
+            self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+            dirs.append(d)
+        self.assertNotEqual(dirs[0], dirs[1])
+        for d in dirs:
+            self.assertTrue(d.is_dir(), str(d))
+
+    def test_explicit_out_dir_mints_no_per_run_default(self):
+        """An explicit `--out-dir` keeps its pre-#495 behaviour.
+
+        The run must resolve to the dir given, not relocate to (or litter)
+        a per-run `analog-lvs-*` leaf behind an explicit dir's back. The
+        parent is pointed at a private sandbox, so any default minted by
+        the explicit run would materialize there and fail the assert; the
+        loud missing-netlist failure runs the same early path as any run.
+        """
+        with tempfile.TemporaryDirectory() as sandbox:
+            parent = Path(sandbox, "gf180-usb2-phy")
+            gds_dir, net_dir, out_dir = (Path(sandbox, x)
+                                         for x in ("g", "n", "o"))
+            for p in (gds_dir, net_dir, out_dir):
+                p.mkdir()
+            Path(gds_dir, "lonely.gds").write_bytes(b"")
+            argv = ["analog_lvs.py", "--gds-dir", str(gds_dir),
+                    "--netlist-dir", str(net_dir), "--out-dir", str(out_dir)]
+            old = sys.argv
+            sys.argv = argv
+            try:
+                with mock.patch.object(alvs, "DEFAULT_OUT_PARENT", str(parent)):
+                    with self.assertRaises(SystemExit):
+                        alvs.main()  # missing reference netlist: loud failure
+            finally:
+                sys.argv = old
+            self.assertFalse(parent.exists(), str(parent))
             self.assertEqual(list(out_dir.iterdir()), [])
 
 
@@ -266,43 +337,6 @@ class AnalyzeCause(unittest.TestCase):
         c = self._cause()
         for side in ("layout", "reference"):
             self.assertNotIn("other", c["bulk_nets"][side])
-
-
-class TestKltResolutionAndVersionGate(unittest.TestCase):
-    """Issue #438: the harness's frozen reports must be refused unless the
-    klt that rendered them is the repo's pin. The gate lives in
-    ``klt_resolve`` (unit-tested in ``test_klt_resolve.py``); what is
-    checked here is this harness's wrapper of it -- a per-report gate that
-    fails loudly (this script's ``SystemExit`` idiom) on mismatch or a
-    missing version, without needing klt, klayout or the PDK.
-    """
-
-    PIN = "0.9.0"
-
-    @staticmethod
-    def _report(klt_version):
-        report = {"status": "match"}
-        if klt_version is not None:
-            report["provenance"] = {"klt_version": klt_version}
-        return report
-
-    def test_gate_accepts_a_pinned_report_and_returns_the_version(self):
-        version = alvs.gate_klt_version(
-            self._report("0.9.0+g5dbbad0"), self.PIN, "demo lvs"
-        )
-        self.assertEqual(version, "0.9.0")
-
-    def test_gate_rejects_an_unpinned_klt_naming_both_versions(self):
-        report = self._report("0.9.3.dev394+gf0ecf3ca0ebf")
-        with self.assertRaises(SystemExit) as ctx:
-            alvs.gate_klt_version(report, self.PIN, "demo lvs")
-        self.assertIn("0.9.3.dev394", str(ctx.exception))
-        self.assertIn(self.PIN, str(ctx.exception))
-
-    def test_gate_rejects_a_report_with_no_provenance_version(self):
-        with self.assertRaises(SystemExit) as ctx:
-            alvs.gate_klt_version(self._report(None), self.PIN, "demo extract")
-        self.assertIn(self.PIN, str(ctx.exception))
 
 
 if __name__ == "__main__":
