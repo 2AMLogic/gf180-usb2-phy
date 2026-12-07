@@ -231,12 +231,17 @@ def _route_scripted(
     bbox = top.bbox()
     y_low = bbox.bottom * geo.dbu - CHANNEL_MARGIN_UM
     y_high = bbox.top * geo.dbu + CHANNEL_MARGIN_UM
-    widths = _track_widths(widths)
 
     force = force or set()
     todo = [
         net for net in nets if not net.get("routed") or net["net"] in force
     ]
+    # Only a net this pass draws needs a width this router can honour: a hint
+    # on a net klt already routed is klt's, not drawn here.
+    drawn_names = {net["net"] for net in todo}
+    widths = _track_widths(
+        {k: v for k, v in (widths or {}).items() if k in drawn_names}
+    )
     todo.sort(
         key=lambda net: (
             0 if net["net"] in widths else 1,
@@ -250,6 +255,8 @@ def _route_scripted(
     drawn: dict[str, dict] = {}
     low_k = 0
     high_k = 0
+    # Top edge of the last declared-width top track, None until one is drawn.
+    high_edge: float | None = None
     # A declared-width track is placed off the fixed pitch: this is the bottom
     # edge of the last such track, and None until the first one is drawn.
     low_edge: float | None = None
@@ -344,7 +351,16 @@ def _route_scripted(
                     )
             low_k += 1
         if pins["top"]:
-            ys["top"] = _snap(y_high + high_k * TRACK_PITCH_UM)
+            if high_edge is None and width is None:
+                ys["top"] = _snap(y_high + high_k * TRACK_PITCH_UM)
+            elif high_edge is None:
+                # First declared-width top track: its lower edge sits where
+                # the fixed-pitch track's would, so the width grows upward.
+                ys["top"] = _snap(y_high + (track_width - WIRE_UM) / 2)
+            else:
+                ys["top"] = _snap(high_edge + TRACK_CLEARANCE_UM + track_width / 2)
+            if high_edge is not None or width is not None:
+                high_edge = ys["top"] + track_width / 2
             high_k += 1
 
         corridor_x = None
@@ -392,7 +408,7 @@ def _route_scripted(
             if corridor_x is not None:
                 xs.append(corridor_x)
                 shapes[VIA2].append(geo.centred(corridor_x, track_y, VIA_UM))
-            half = (track_width if kind == "bottom" else WIRE_UM) / 2
+            half = track_width / 2
             shapes[M3].append(
                 geo.box(
                     min(xs) - END_EXT_UM, track_y - half,

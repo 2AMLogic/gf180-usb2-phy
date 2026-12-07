@@ -425,8 +425,15 @@ of its floor there and within 0.148 V of its ceiling at `sf_125c_3.63v`.
 **The wired path itself** is geometry, read off the committed stream: from
 each output drain, one via-1, a 2.28 µm by 0.28 µm metal-2 stub, one via-2,
 then at most 20.1 µm of 3.0 µm metal-3 to the resistor head — about 1.3 Ω
-of metal per device at the deck's 0.09 Ω/square before the vias — and eight
-such paths feed the head in parallel. The star's 51 Ω / 48 Ω is the model's
+of metal per device at the deck's 0.09 Ω/square before the vias; that is the
+**drain-side branch** only, and eight such branches feed the head in parallel.
+The **shared descent** from the metal-3 track to the resistor head is in
+series with all of them: a 0.28 µm metal-2 leg between via-2 (y = 7.53 µm)
+and via-1 (DP: y = 0.30 µm at x = 65.07, 7.23 µm long; DM: y = 4.30 µm at
+x = 110.99, 3.23 µm long), plus one via-2 and one via-1 at each head. The
+farthest drain via-2 is 20.55 µm horizontally from the head via-2 on both
+tracks. Record `20261207-063000-4ddf787e` supersedes the extraction record's
+physical-path paragraph. The star's 51 Ω / 48 Ω is the model's
 number, quoted as such; neither figure is a wire resistance. The physical
 verification of this stream is in the sibling records of the same change:
 DRC `20261207-015600-bd717d07` (clean, the coverage blocks quoted, the

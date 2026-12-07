@@ -884,6 +884,65 @@ class ScriptedTrackTests(unittest.TestCase):
                         geo, top, copy, ports, dev_m1=dev_m1, widths={"Z_OUTINT": bad}
                     )
 
+    def _gate_fixture(self, kdb):
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, ["A_GATE", "B_GATE"], bar=False)
+        for index, net in enumerate(nets):
+            block = net["pins"][0]["block"]
+            ports[(block, "U0_G")] = ports[(block, "U0_D")]
+            net["pins"] = [{"block": block, "port": "U0_G"}]
+        return geo, top, nets, ports, dev_m1
+
+    def test_a_declared_width_top_track_is_drawn_that_wide_with_clearance(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = self._gate_fixture(kdb)
+        y_high = top.bbox().top * geo.dbu + gar.CHANNEL_MARGIN_UM
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"A_GATE": 3.0}
+        )
+        self.assertEqual(routed["problems"], [])
+        wide = routed["nets"]["A_GATE"]
+        narrow = routed["nets"]["B_GATE"]
+        self.assertEqual(wide["track_width_um"], 3.0)
+        # Read the delivered metal-3 back: the declared track is 3.0 um tall.
+        m3 = geo.region(top, gar.M3).merged()
+        heights = sorted(p.bbox().height() * geo.dbu for p in m3.each())
+        self.assertAlmostEqual(heights[-1], 3.0, places=9)
+        centre = wide["tracks_um"]["top"]
+        tall = [p for p in m3.each() if abs(p.bbox().height() * geo.dbu - 3.0) < 1e-9]
+        self.assertEqual(len(tall), 1)
+        self.assertAlmostEqual(tall[0].bbox().center().y * geo.dbu, centre, places=3)
+        # It grows upward from the fixed track's lower edge, and the next
+        # track clears its top edge by the legacy spacing.
+        self.assertAlmostEqual(centre - 1.5, y_high - gar.WIRE_UM / 2, places=3)
+        self.assertGreaterEqual(
+            narrow["tracks_um"]["top"] - gar.WIRE_UM / 2,
+            centre + 1.5 + gar.TRACK_CLEARANCE_UM - 1e-3,
+        )
+        check = gar._connectivity(geo, top, nets, ports)
+        self.assertEqual(check["shorts"], [])
+
+    def test_a_width_hint_on_an_already_routed_net_is_not_validated(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, ["A_FIRST", "Z_OUTINT"])
+        nets[0]["routed"] = True
+        # 0.23 um is below the metal-3 minimum, but klt drew this net.
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"A_FIRST": 0.23}
+        )
+        self.assertNotIn("A_FIRST", routed["nets"])
+        with self.assertRaises(ValueError):
+            gar._route_scripted(
+                geo, top, nets, ports, dev_m1=dev_m1,
+                widths={"A_FIRST": 0.23, "Z_OUTINT": 0.23},
+            )
+        with self.assertRaises(ValueError):
+            gar._route_scripted(
+                geo, top, nets, ports, dev_m1=dev_m1,
+                widths={"A_FIRST": 0.23}, force={"A_FIRST"},
+            )
+
 
 class RoutingHintTests(unittest.TestCase):
     """The plan's ``routing.nets`` entries split into what a scripted route
