@@ -693,19 +693,26 @@
     },
     {
       "order": [
-        "mn_oeb",
-        "mn_1adp",
-        "mn_1bdp",
-        "mn_3adp",
-        "mn_3bdp",
-        "mn_2dp_1",
-        "mn_2dp_2",
-        "mn_2dp_3",
-        "mn_2dp_4",
         "mn_1adm",
         "mn_1bdm",
         "mn_3adm",
         "mn_3bdm",
+        "mp_1adm",
+        "mp_1bdm",
+        "mp_3adm",
+        "mp_3bdm",
+        "mn_2dp_1",
+        "mn_2dp_2",
+        "mn_2dp_3",
+        "mn_2dp_4",
+        "mp_2dp_1",
+        "mp_2dp_2",
+        "mp_2dp_3",
+        "mp_2dp_4",
+        "mp_2dm_1",
+        "mp_2dm_2",
+        "mp_2dm_3",
+        "mp_2dm_4",
         "mn_2dm_1",
         "mn_2dm_2",
         "mn_2dm_3",
@@ -715,18 +722,11 @@
         "mp_1bdp",
         "mp_3adp",
         "mp_3bdp",
-        "mp_2dp_1",
-        "mp_2dp_2",
-        "mp_2dp_3",
-        "mp_2dp_4",
-        "mp_1adm",
-        "mp_1bdm",
-        "mp_3adm",
-        "mp_3bdm",
-        "mp_2dm_1",
-        "mp_2dm_2",
-        "mp_2dm_3",
-        "mp_2dm_4",
+        "mn_oeb",
+        "mn_1adp",
+        "mn_1bdp",
+        "mn_3adp",
+        "mn_3bdp",
         "r_slewpdp",
         "r_slewndp",
         "r_slewpdm",
@@ -739,7 +739,15 @@
   ],
   "routing": {
     "layer_role": "metal",
-    "width_um": 0.23
+    "width_um": 0.23,
+    "nets": {
+      "DP_OUTINT": {
+        "width_um": 3.0
+      },
+      "DM_OUTINT": {
+        "width_um": 3.0
+      }
+    }
   },
   "options": {
     "cell_name": "differential_driver",
@@ -753,7 +761,7 @@
       "gap_um": 0.8
     },
     {
-      "a": "mp_2dm_1",
+      "a": "mn_2dm_1",
       "b": "r_serdm",
       "edge": "left",
       "gap_um": 0.8

@@ -21,11 +21,26 @@ share a y, so the only same-layer interactions are stub-vs-stub at distinct
 pin x. No device is moved or re-sized. klt 0.9.0 places instance origins on the
 0.005 um manufacturing grid (klayout-tools#4202, PR #4244); the generator
 
+Per-net track width (issue #484). A plan may declare
+``routing.nets.<net>.width_um`` (klt 0.9.2, klayout-tools#5094) for a net
+klt's own router leaves unrouted; the scripted route honours it on that
+net's metal-3 track, drawn first so it sits in the gap between the device
+row and whatever lies below it and its stubs are the shortest. Two such
+tracks that clear each other in x share that row instead of stacking. The
+stubs stay at ``WIRE_UM``: they leave 0.42 um strips 0.86 um from a
+neighbour's stub. Every other field of a ``routing.nets`` entry steers klt's
+own router only, so :func:`scripted_width_hints` reports it rather than
+letting a plan believe it took effect. A plan that declares no width routes
+exactly as before -- origin, pitch and order -- which is what keeps the
+other committed streams reproducing.
+
 The layer-pair and geometry constants at the top are defined here; the
 orchestration script imports the ones it also reads back from this module.
 """
 
 from __future__ import annotations
+
+import math
 
 # gf180mcuD layers (klt deck): metal1 34/0, via1 35/0, metal2 36/0,
 # via2 38/0, metal3 42/0.
@@ -34,6 +49,7 @@ GRID_UM = 0.005  # manufacturing grid
 WIRE_UM = 0.28  # metal2 / metal3 minimum width and spacing
 VIA_UM = 0.26  # via1 / via2 fixed size
 TRACK_PITCH_UM = 0.70  # metal-3 track pitch (min is 0.56; headroom for the grid)
+TRACK_CLEARANCE_UM = TRACK_PITCH_UM - WIRE_UM  # the gap two neighbouring tracks keep
 CHANNEL_MARGIN_UM = 2.0  # clear distance between the row and its first track
 PIN_VIA_INSET_UM = 0.30  # via centre above the bottom of a source/drain strip
 # A wire end reaches this far past a via centre: half the 0.26 um cut plus the
@@ -148,6 +164,49 @@ def _slot_candidates(geo: _Geometry, top) -> list[float]:
     return sorted(set(slots))
 
 
+def scripted_width_hints(routing: object) -> tuple[dict[str, float], dict[str, list[str]]]:
+    """Split a plan's ``routing`` block into what a scripted route can honour.
+
+    Returns ``(widths, unsupported)``. ``widths`` maps each net that declares
+    ``routing.nets[<net>].width_um`` to that width; ``unsupported`` maps each
+    net declaring any other field (``layer_role``, ``waypoints_um``, ``legs``
+    -- klt's own router reads those) to the fields, sorted. A block with no
+    ``nets`` object, or none at all, yields two empty maps.
+    """
+    nets = (routing or {}).get("nets") if isinstance(routing, dict) else None
+    if not nets:
+        return {}, {}
+    widths: dict[str, float] = {}
+    unsupported: dict[str, list[str]] = {}
+    for net, entry in nets.items():
+        others = sorted(key for key in entry if key != "width_um")
+        if others:
+            unsupported[net] = others
+        if "width_um" in entry:
+            widths[net] = entry["width_um"]
+    return widths, unsupported
+
+
+def _track_widths(widths: dict[str, float] | None) -> dict[str, float]:
+    """Validated per-net track widths: a real number at least ``WIRE_UM``."""
+    if not widths:
+        return {}
+    checked: dict[str, float] = {}
+    for net, width in widths.items():
+        if (
+            isinstance(width, bool)
+            or not isinstance(width, (int, float))
+            or not math.isfinite(width)
+            or width < WIRE_UM
+        ):
+            raise ValueError(
+                f"{net}: routing.nets width_um must be a number >= {WIRE_UM} um "
+                f"(the metal-3 minimum width), got {width!r}"
+            )
+        checked[net] = float(width)
+    return checked
+
+
 def _route_scripted(
     geo: _Geometry,
     top,
@@ -155,12 +214,16 @@ def _route_scripted(
     ports: dict,
     force: set[str] | None = None,
     dev_m1=None,
+    widths: dict[str, float] | None = None,
 ) -> dict:
     """Complete every net klt left unrouted, plus every net in ``force``.
 
     ``ports`` maps ``(block, port)`` to an absolute ``(x_um, y_um)``.
     ``force`` names the nets that must be re-drawn even though klt reports
     them routed -- a body tie adds a tap pad klt's own route never reached.
+    ``widths`` maps a net to the metal-3 track width its plan declares
+    (``routing.nets``); those nets are drawn first, widest first, on a track
+    in the gap between the device row and what lies below it.
     """
     if dev_m1 is None:
         dev_m1 = _device_region(geo, top, M1)
@@ -168,19 +231,71 @@ def _route_scripted(
     bbox = top.bbox()
     y_low = bbox.bottom * geo.dbu - CHANNEL_MARGIN_UM
     y_high = bbox.top * geo.dbu + CHANNEL_MARGIN_UM
+    widths = _track_widths(widths)
 
     force = force or set()
     todo = [
         net for net in nets if not net.get("routed") or net["net"] in force
     ]
-    todo.sort(key=lambda net: net["net"])
+    todo.sort(
+        key=lambda net: (
+            0 if net["net"] in widths else 1,
+            -widths.get(net["net"], 0.0),
+            net["net"],
+        )
+    )
     slots = _slot_candidates(geo, top)
     reserved = geo.db.Region()  # new metal-2, to keep corridors apart
     reserved += existing_m2
     drawn: dict[str, dict] = {}
     low_k = 0
     high_k = 0
+    # A declared-width track is placed off the fixed pitch: this is the bottom
+    # edge of the last such track, and None until the first one is drawn.
+    low_edge: float | None = None
+    # The first bottom track's centre. A plan declaring no width keeps the
+    # top-cell envelope's margin. One that does starts its declared-width
+    # tracks a margin under the row most of their source/drain pins leave
+    # from -- the upper median of those landings, so a lone head on a bar
+    # in a row of its own further down does not drag the track, and every
+    # stub with it, below that bar -- whenever that leaves more room than
+    # the envelope does.
+    low_origin = y_low
+    own_origin: dict[str, float] = {}
+    for net in todo:
+        if net["net"] not in widths:
+            continue
+        landings = sorted(
+            at[1]
+            for pin in net["pins"]
+            if _pin_anchor(pin["port"])[1] == "inset"
+            and (pin["block"], pin["port"]) in ports
+            for at in [_pin_geometry(geo, dev_m1, *ports[(pin["block"], pin["port"])], "inset")]
+            if at is not None
+        )
+        if landings:
+            own_origin[net["net"]] = _snap(
+                max(y_low, landings[len(landings) // 2] - CHANNEL_MARGIN_UM)
+            )
+            low_origin = max(low_origin, own_origin[net["net"]])
     problems: list[str] = []
+    # Declared-width tracks drawn so far, top row first, with the x-span of
+    # every track each row carries: a later declared-width net whose track
+    # clears them all in x reuses that row instead of stacking a new one.
+    wide_rows: list[dict] = []
+
+    def _shared_row(net: str, xs: list[float], width: float) -> dict | None:
+        x_lo = min(xs) - END_EXT_UM
+        x_hi = max(xs) + END_EXT_UM
+        for row in wide_rows:
+            if row["width"] != width or row["y"] > own_origin.get(net, y_low) + 1e-9:
+                continue
+            if all(
+                x_hi + TRACK_CLEARANCE_UM <= lo or x_lo - TRACK_CLEARANCE_UM >= hi
+                for lo, hi in row["spans"]
+            ):
+                return row
+        return None
 
     for net in todo:
         name = net["net"]
@@ -200,9 +315,33 @@ def _route_scripted(
             drawn[name] = {"scripted": False, "problems": problems}
             continue
 
+        width = widths.get(name)
+        track_width = WIRE_UM if width is None else width
         ys: dict[str, float] = {}
+        shared = None
         if pins["bottom"]:
-            ys["bottom"] = _snap(y_low - low_k * TRACK_PITCH_UM)
+            span = (
+                min(p[0] for p in pins["bottom"]) - END_EXT_UM,
+                max(p[0] for p in pins["bottom"]) + END_EXT_UM,
+            )
+            if width is not None and not pins["top"]:
+                shared = _shared_row(name, [p[0] for p in pins["bottom"]], width)
+            if shared is not None:
+                ys["bottom"] = shared["y"]
+                shared["spans"].append(span)
+            else:
+                if low_edge is None:
+                    # The legacy recurrence, unchanged while every track is
+                    # on the fixed pitch.
+                    ys["bottom"] = _snap(low_origin - low_k * TRACK_PITCH_UM)
+                else:
+                    ys["bottom"] = _snap(low_edge - TRACK_CLEARANCE_UM - track_width / 2)
+                if low_edge is not None or width is not None:
+                    low_edge = ys["bottom"] - track_width / 2
+                if width is not None and not pins["top"]:
+                    wide_rows.append(
+                        {"y": ys["bottom"], "width": width, "spans": [span]}
+                    )
             low_k += 1
         if pins["top"]:
             ys["top"] = _snap(y_high + high_k * TRACK_PITCH_UM)
@@ -253,7 +392,7 @@ def _route_scripted(
             if corridor_x is not None:
                 xs.append(corridor_x)
                 shapes[VIA2].append(geo.centred(corridor_x, track_y, VIA_UM))
-            half = WIRE_UM / 2
+            half = (track_width if kind == "bottom" else WIRE_UM) / 2
             shapes[M3].append(
                 geo.box(
                     min(xs) - END_EXT_UM, track_y - half,
@@ -273,12 +412,15 @@ def _route_scripted(
             target = top.shapes(geo.layout.layer(*layer))
             for box in boxes:
                 target.insert(box)
-        drawn[name] = {
+        entry = {
             "scripted": True,
             "scripted_pins": len(pins["top"]) + len(pins["bottom"]),
             "tracks_um": ys,
             "corridor_x_um": corridor_x,
         }
+        if width is not None:
+            entry["track_width_um"] = width
+        drawn[name] = entry
     return {"nets": drawn, "problems": problems}
 
 
