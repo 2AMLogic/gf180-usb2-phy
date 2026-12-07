@@ -147,9 +147,12 @@ guarantee a transition at least every 7 bit times, which bounds the
 free-running interval between resyncs, so the slip budget no longer scales
 with packet length.
 
-**Leading candidate, not a decision: 4x sampling with an
-integrator-supplied 48 MHz clock**, the 12 MHz UTMI clock being a
-phase-aligned divide-by-four of it (source S1 below). For this 12 Mbps
+**Direction, not a decision: transition-resynchronized oversampling
+with an integrator-supplied fast clock** (source S1 below). The rate is
+**not selected**; gate 1 determines it. 4x at 48 MHz, with the 12 MHz UTMI
+clock a phase-aligned divide-by-four, is carried as the *reference case*
+because it is the cheapest and matches OpenTitan, not because it clears
+the budget (see below). For this 12 Mbps
 full-speed-only receiver, re-centering at every J/K transition limits the
 drift interval to 7 UI. In the phase model below, 4x is the first ratio
 with positive margin when detection can be one tick late. It also lets
@@ -167,14 +170,23 @@ on line transitions, establishing a precedent for that architecture.
 Gate 1 determines whether the GF180 receiver, with its own skew and
 detection uncertainty, has enough margin at 4x.
 
-4x is therefore one candidate, not a result. The record's own Table 7-4
+4x is therefore a reference case, not a result. The record's own Table 7-4
 accounting (below) leaves 20.83 - 1.0 = 19.83 ns against the ±20 ns
 consecutive-transition budget even before DP/DM and `RXD`-to-SE skew, a
-0.17 ns shortfall, and 16.9 ns against the ±25 ns first-bit SYNC
-distortion. If gate 1 confirms the shortfall, the rate and the S1
-frequency move up (for example 6x at 72 MHz or higher) or the direction is
-revisited; the 4x/48 MHz figures elsewhere in this record are conditional
-on that outcome.
+0.17 ns shortfall, and the same 19.83 ns against the ±25 ns first-bit
+SYNC distortion, a shortfall of about 5.2 ns. No simulation or
+measurement supports any rate, and the sibling's real sampler lost about
+16% of its ideal margin (first failure at 6% against 7.14% ideal). The
+lowest ratio in the table below that clears both hand budgets with
+`u = 2` is 6x at 72 MHz (2 ticks, 27.78 - 1.0 = 26.78 ns). The stated
+rate must therefore be the lowest rate gate 1 shows to close, which the
+hand analysis puts at 6x or above, or none. The S1 frequency is coupled
+to that choice: it moves with the rate. Every figure costed at 4x in this
+record (the 20.83 ns timing target, the area and power estimates, the
+2-bit phase counter, the 8-tick EOP and 120-tick reset counts) is a
+reference-case placeholder and must be re-costed at the selected rate: a
+higher rate shortens the period, widens the phase counter and scales the
+tick-count thresholds by N/4.
 [Sky130 PHY §4](https://github.com/2AMLogic/sky130-usb2-phy/blob/e0018f3498f3f586ae6df059da4da3f6d6f48f90/spec/usb2-phy.md#L62-L84),
 [Sky130 sampler](https://github.com/2AMLogic/sky130-usb2-phy/blob/e0018f3498f3f586ae6df059da4da3f6d6f48f90/rtl/usb_bit_sync.v),
 [measured offset sweep](https://github.com/2AMLogic/sky130-usb2-phy/blob/e0018f3498f3f586ae6df059da4da3f6d6f48f90/docs/bit-sync-budget.md),
@@ -195,9 +207,11 @@ the transition.
   a full-speed host could run at ±2500 ppm and the endpoint ratios below
   would understate the relative offset by about 1.7x. Gate 1 therefore
   keeps the ±5000 ppm relative-offset case regardless of what the primary
-  text says. Using
-  the §7 device reference for RX, the opposing host/device rate ratios are
-  `1.0005/0.9975` and `0.9995/1.0025` (about +3008 and −2993 ppm).
+  text says. Until it is verified, the endpoints take the ratified
+  full-speed ±2500 ppm (§7, and the sibling's §4) on **both** sides, the
+  conservative reading: the opposing host/device rate ratios are
+  `1.0025/0.9975` and `0.9975/1.0025` (about +5013 and −4988 ppm relative
+  offset, the rounded ±5000 ppm case below).
   [USB 2.0 specification, chapter 7](https://www.usb.org/document-library/usb-20-specification)
 - **Engineering stress grid.** The historical grid takes *both* clocks to
   ±2500 ppm. The ratio table below retains the rounded ±5000 ppm relative
@@ -277,7 +291,9 @@ The phase budget also includes these terms.
 At 4x the modeled window before frequency deductions is 0.25 UI. The
 1.0 ns S1 interval allocation leaves 19.83 ns, already short of the 20 ns
 consecutive budget before DP/DM skew. The 16.9 ns figure belongs to the
-separate stress calculation. Gate 1 must evaluate both jitter patterns
+separate stress calculation, which already includes the clock offsets, and is
+not compared with Table 7-4 or the SYNC limit. Against the ±25 ns SYNC
+distortion the comparison is the same 19.83 ns, short by about 5.2 ns at 4x. Gate 1 must evaluate both jitter patterns
 and compare higher rates or a different sampling rule. Check initial SYNC
 acquisition separately by varying the first K bit by ±25 ns and acquiring
 from subsequent transitions
@@ -291,7 +307,7 @@ the 12 MHz input. Its source has to be chosen and owned.
 
 | Source | Owner | Cost | Disposition |
 |---|---|---|---|
-| **S1. External 48 MHz clock input** with a phase-aligned divide-by-four for the 12 MHz `clk` | Integrator supplies both inputs and meets the clock limits at the PHY pins. Proposed `clk_fast` tolerance is ±2500 ppm, the device contribution in both endpoint calculations. Division preserves this fractional tolerance at `clk`. Gate 1 selects the rate and corresponding divider. The 48 MHz frequency and 20.83 ns period apply at 4x | §7 clock amendment specifying frequency and jitter, and DR-0004 pin-table amendment | **Proposed default** with no new analog macro |
+| **S1. External 48 MHz clock input** with a phase-aligned divide-by-four for the 12 MHz `clk` | Integrator supplies both inputs and meets the clock limits at the PHY pins. Proposed `clk_fast` tolerance is ±2500 ppm, the device contribution in both endpoint calculations. Division preserves this fractional tolerance at `clk`. Gate 1 selects the rate and corresponding divider. The 48 MHz frequency and 20.83 ns period apply at 4x | §7 clock amendment specifying frequency and jitter, and DR-0004 pin-table amendment | **Proposed default** with no new analog macro. Its frequency follows the rate gate 1 selects |
 | S2. 12 MHz input plus an on-chip x4 PLL | Block (needs an analog macro) | A PLL is a separate, large analog deliverable. No PLL design exists in this repo: `git grep -il pll -- design spec README.md` finds only this record and the spec's prose. The ratified spec (§8.1, §13) names `gf180-pll` as a sibling gf180mcu canary repo; whether it could supply a 48 MHz clock locked to the 12 MHz reference inside this block's budgets was not assessed here | Separately scoped dependency; do not fold it into an RX edit |
 | S3. 12 MHz input plus 4-phase DLL/delay-line sampling | Block (analog, PVT-dependent) | Avoids a fast clock but needs PVT-stable delay taps | Not proposed |
 | S4. Unlocked on-chip oscillator | -- | Fails the phase-error budget | Rejected |
@@ -470,7 +486,7 @@ follows, without deciding them:
 |---|---|---|---|
 | Timing | Close fast-domain paths at 20.83 ns (48 MHz) at every spec §8.1 corner with the S1 clock uncertainty. Constrain `clk` and `clk_fast` as related clocks | Period from S1 | Effective setup and hold margins including clock uncertainty and pin-to-pin skew |
 | Area | Proposed ceiling of +25% mapped cell area (about 3,196 µm²), excluding a clock generator | Estimate of about 2,942 µm² for 26 flops and 30 combinational cells, derived below | Synthesize the chosen sampler, including any additional byte buffering and reset logic |
-| Power | Proposed active digital dynamic-power ceiling of 1.25 times the current PHY. Compare at matched PVT, voltage and sustained full-speed RX traffic, including the internal clock tree and excluding the external clock source | Planning allocation pending the integrator's power limit. Fast-domain registers see four times as many clock edges per unit time | Establish the baseline in mW and estimate the added clock-tree and cell activity. Verify against post-layout power in the implementation follow-up |
+| Power | **Unsized.** No ceiling is proposed. Compare at matched PVT, voltage and sustained full-speed RX traffic, including the internal clock tree and excluding the external clock source | No baseline mW exists in `verification/records/`. Edge-rate arithmetic at the 4x reference case: about 22 of the 26 added flops sit in the 48 MHz domain (4 clock edges per UTMI cycle), against the 69 baseline flops at 12 MHz, so sequential clock edges rise by about 2.3x (about 2.5x if all 26 were fast), before the new fast clock tree. A 1.25x ceiling is inconsistent with that | Establish the baseline in mW and its clock-power fraction, then set an integrator-approved ceiling at the selected rate (gate 4). Verify against post-layout power in the implementation follow-up |
 
 The [mapped baseline](../../verification/records/synthesis-smoke/records/20261015-011500-32db02a.md)
 has 330 cells and 12,782.6496 µm² of area. The
@@ -534,8 +550,8 @@ undecided and are settled with gate 3.
    targets for the chosen rate. Set an integrator-approved active digital
    power ceiling in mW. Report baseline active digital mW and its
    clock-power fraction, then estimate candidate mW for the same voltage,
-   corner and sustained RX traffic. Use both to assess the proposed 1.25×
-   ceiling. Report external clock-source power separately.
+   corner and sustained RX traffic. Use both to set the ceiling, which is
+   unsized until then. Report external clock-source power separately.
 5. **Reviews.** Engineering and market review, through the `ratification/`
    review lane's EE and market keys.
 6. **Ratification and scope.** Final DR/spec ratification, and a separate
@@ -550,7 +566,7 @@ Its plan is preserved here so the acceptance grid is not lost:
 
 - [ ] Re-run the historical 864- and 1080-case grids, preserving their
   opposing ±2500 ppm clocks, ±1-tick phases in #123 and 1024-byte stress length.
-  Add both §7.1.11 host/device ratios (`1.0005/0.9975`, `0.9995/1.0025`)
+  Add both host/device ratios (`1.0025/0.9975`, `0.9975/1.0025`)
   across the lengths, patterns and start phases. For each clean packet,
   require exact UTMI data and byte count, one `RxValid` per byte (including
   unstuffed and densely stuffed traffic), no `RxError`, and one
