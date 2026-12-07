@@ -429,8 +429,9 @@ of metal per device at the deck's 0.09 Ω/square before the vias — and eight
 such paths feed the head in parallel. The star's 51 Ω / 48 Ω is the model's
 number, quoted as such; neither figure is a wire resistance. The physical
 verification of this stream is in the sibling records of the same change:
-DRC `20261207-005029-0c9c9ef5` (clean, the same checked and inapplicable
-rule sets as before), LVS `20261207-005002-0c9c9ef5`, ERC
+DRC `20261207-015600-bd717d07` (clean, the coverage blocks quoted, the
+same checked and inapplicable rule sets as before), LVS
+`20261207-005002-0c9c9ef5`, ERC
 `20261207-005028-0c9c9ef5`, resistor dimensions `20261207-005030-0c9c9ef5`.
 
 **LVS has now been run on all five committed streams and all five match** —
