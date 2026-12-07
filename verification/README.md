@@ -472,8 +472,9 @@ verification/records/
     `sim/driver-disabled-leakage/records/20261117-005846-45b284d` and
     `sim/shared-pad-bus/records/20261117-010802-45b284d`. The receiver rows,
     the pull-up row and rise/fall matching pass post-layout at the unchanged
-    limits; the driver §6 rise, fall and crossover rows fail on the
-    committed routing (issue #484). The pinned `klt` is shown by the two
+    limits; the driver §6 rise, fall and crossover rows failed on the
+    committed routing of the time (issue #51's records) and pass on the re-routed driver stream
+    (issue #484, records `sim/driver-*/records/20261207-010219-330eed6.md`). The pinned `klt` is shown by the two
     `analog-extraction` records below to produce the as-written extracted
     netlists from the committed streams byte for byte; the DUTs they ran are
     those netlists with each `.SUBCKT` header reordered into testbench pin
@@ -547,8 +548,9 @@ verification/records/
     0.9.0, finding the port-order trap on all four; the klt 0.9.2 pin move
     (issue #483) then replaced every stream and both chains were closed by
     no-run pointers. `20261206-082500-f234c33` (those four blocks,
-    superseding `20261120-191509-372cca1d`) and `20261206-082501-f234c33`
-    (`differential_receiver`, superseding `20261120-191510-372cca1d`) make
+    superseding `20261120-191509-372cca1d`) and `20261206-082501-f234c33` (`differential_receiver`, superseding `20261120-191510-372cca1d`; both since
+    superseded by `20261207-005100-0c9c9ef5` and `20261207-005101-0c9c9ef5`, which re-extract the re-routed
+    `differential_driver` of issue #484 and reproduce the other three blocks' committed netlists byte for byte) make
     the extraction on the committed streams at the pin: `klt extract
     --parasitics` reproduces each committed as-written extracted netlist byte
     for byte (the simulated DUTs are the reordered-header twins),

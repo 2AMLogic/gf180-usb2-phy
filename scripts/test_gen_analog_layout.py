@@ -43,6 +43,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -443,7 +444,7 @@ class BlockBboxSourceTests(unittest.TestCase):
             kdb = self.kdb
 
             def fake_routing(klt_gds, out_gds, response, compose_request,
-                             klt_routed, digest):
+                             klt_routed, digest, hints=None):
                 layout = kdb.Layout()
                 layout.read(klt_gds)
                 top = layout.top_cell()
@@ -508,6 +509,123 @@ class BlockBboxSourceTests(unittest.TestCase):
         self.assertEqual(
             self._measure(os.path.join(gal.REPO_ROOT, result["gds_path"])), expected
         )
+
+
+@unittest.skipUnless(
+    _klayout_available(),
+    "needs the real klayout.db (the fake executor writes a stream)",
+)
+class RoutingHintPlumbingTests(unittest.TestCase):
+    """A plan's ``routing.nets`` reaches the scripted pass, split (issue #484).
+
+    klt 0.9.2 reads ``routing.nets`` for its own router; the scripted pass
+    that completes what klt left unrouted reads the same block, and must be
+    told about it: ``_execute_plan`` hands ``_complete_routing`` the
+    ``(widths, unsupported)`` pair, so a declared ``width_um`` widens the
+    scripted track and any other field is reported rather than silently
+    dropped.
+    """
+
+    def test_declared_widths_and_the_rest_are_split_before_the_scripted_pass(self):
+        with tempfile.TemporaryDirectory(prefix="gal-hints-") as tmp:
+            out_dir = os.path.join(tmp, "out")
+            os.makedirs(out_dir, exist_ok=True)
+            plan_path = os.path.join(tmp, "differential_driver.json")
+            with open(plan_path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "options": {},
+                        "routing": {
+                            "layer_role": "metal",
+                            "width_um": 0.23,
+                            "nets": {
+                                "DP_OUTINT": {"width_um": 3.0},
+                                "VDD": {"layer_role": "metal3"},
+                            },
+                        },
+                    },
+                    handle,
+                )
+            seen = {}
+
+            def fake_routing(
+                klt_gds, out_gds, response, compose_request, klt_routed, digest,
+                hints=None,
+            ):
+                seen["hints"] = hints
+                shutil.copyfile(klt_gds, out_gds)
+                return {
+                    "routed": {},
+                    "l2n_net_count": 0,
+                    "shorts": [],
+                    "problems": [],
+                    "methods": {"klt-plan": 0, "scripted": 0},
+                    "body_ties": {"nets": {}},
+                    "pin_labels": {},
+                }
+
+            saved = (gal._complete_routing, gal._run_drc, gal._netlist_digest)
+            gal._complete_routing = fake_routing
+            gal._run_drc = lambda gds_path: {
+                "status": "clean",
+                "violation_count": 0,
+                "by_rule": {},
+            }
+            gal._netlist_digest = lambda plan_path, request: {}
+            try:
+                with _PlanExecutorStub("differential_driver", (0.0, 0.0, 4.0, 3.0)):
+                    result = gal._execute_plan(
+                        plan_path, out_dir, keep_work=False, final_dir=out_dir
+                    )
+            finally:
+                gal._complete_routing, gal._run_drc, gal._netlist_digest = saved
+            self.assertEqual(result["status"], "executed")
+            self.assertEqual(
+                seen["hints"], ({"DP_OUTINT": 3.0}, {"VDD": ["layer_role"]})
+            )
+
+    def test_a_plan_without_routing_nets_hands_over_two_empty_maps(self):
+        with tempfile.TemporaryDirectory(prefix="gal-hints-") as tmp:
+            out_dir = os.path.join(tmp, "out")
+            os.makedirs(out_dir, exist_ok=True)
+            plan_path = os.path.join(tmp, "differential_driver.json")
+            with open(plan_path, "w", encoding="utf-8") as handle:
+                json.dump({"options": {}, "routing": {"width_um": 0.23}}, handle)
+            seen = {}
+
+            def fake_routing(
+                klt_gds, out_gds, response, compose_request, klt_routed, digest,
+                hints=None,
+            ):
+                seen["hints"] = hints
+                shutil.copyfile(klt_gds, out_gds)
+                return {
+                    "routed": {},
+                    "l2n_net_count": 0,
+                    "shorts": [],
+                    "problems": [],
+                    "methods": {"klt-plan": 0, "scripted": 0},
+                    "body_ties": {"nets": {}},
+                    "pin_labels": {},
+                }
+
+            saved = (gal._complete_routing, gal._run_drc, gal._netlist_digest)
+            gal._complete_routing = fake_routing
+            gal._run_drc = lambda gds_path: {
+                "status": "clean",
+                "violation_count": 0,
+                "by_rule": {},
+            }
+            gal._netlist_digest = lambda plan_path, request: {}
+            try:
+                with _PlanExecutorStub("differential_driver", (0.0, 0.0, 4.0, 3.0)):
+                    result = gal._execute_plan(
+                        plan_path, out_dir, keep_work=False, final_dir=out_dir
+                    )
+            finally:
+                gal._complete_routing, gal._run_drc, gal._netlist_digest = saved
+            self.assertEqual(result["status"], "executed")
+            self.assertEqual(seen["hints"], ({}, {}))
 
 
 if __name__ == "__main__":
