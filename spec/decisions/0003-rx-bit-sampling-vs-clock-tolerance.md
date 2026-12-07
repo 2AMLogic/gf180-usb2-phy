@@ -10,11 +10,12 @@
 - **Raised by**: Builder agent, issue #108; revised by Builder agent,
   issue #126
 - **Evidence**:
-  - `verification/records/utmi-framing-functional/records/20261008-210900-2875d57.md`
-    (issue #108; full matrix:
-    `.../artifacts/20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json`)
-  - `verification/records/utmi-framing-functional/records/20261009-123738-05087d5.md`
-    (issue #123, the input-synchronization experiment)
+  - [Independent-host rerun `20261017-030001-10a29e9`](../../verification/records/utmi-framing-functional/records/20261017-030001-10a29e9.md)
+    (issue #108). The original [864-case matrix](../../verification/records/utmi-framing-functional/artifacts/20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json)
+    is the reference copy.
+  - [Input-synchronization rerun `20261017-030002-10a29e9`](../../verification/records/utmi-framing-functional/records/20261017-030002-10a29e9.md)
+    (issue #123). [`20261009-123738-05087d5`](../../verification/records/utmi-framing-functional/records/20261009-123738-05087d5.md)
+    is the original experiment.
 - **Affects (once ratified and implemented)**: `spec/usb2-device-phy.md`
   §3 (single 12 MHz clock) and §7 (reference clock), the pin table in
   DR-0004, `rtl/usb_utmi_phy.v`, `rtl/usb_sync_detector.v` (header
@@ -56,8 +57,9 @@ nonzero value implies a finite tolerated packet length for this sampler.
 
 ### What the evidence is, and is not
 
-The 864-case matrix is historical evidence. This record preserves it and
-does not re-characterize it.
+The rerun `20261017-030001-10a29e9` matches all 12 input hashes at this
+revision and reproduces the original 864-case matrix byte for byte. The
+harness passed and the measured PHY tolerance failure carries forward.
 
 - **Result.** 456 of 864 cases pass and 408 fail (398 `corrupt_byte`, 6
   `extra_bytes`, 4 `truncated`); 295 of the 408 failures never asserted
@@ -147,11 +149,22 @@ with packet length.
 
 **Leading candidate, not a decision: 4x sampling with an
 integrator-supplied 48 MHz clock**, the 12 MHz UTMI clock being a
-phase-aligned divide-by-four of it (source S1 below). 4x leads because it
-is the lowest ratio that keeps margin when a transition may be detected
-one fast tick late (next section). It is not shown to be sufficient until
-the analog inputs of the budget have numbers and the validation plan below
-passes.
+phase-aligned divide-by-four of it (source S1 below). For this 12 Mbps
+full-speed-only receiver, re-centering at every J/K transition limits the
+drift interval to 7 UI. In the phase model below, 4x is the first ratio
+with positive margin when detection can be one tick late. It also lets
+S1 use a lower-frequency external clock and a simple divide-by-four.
+
+The full-speed-only `sky130-usb2-phy` ratifies a 12x minimum (144 MHz)
+and a cycle-to-cycle jitter budget below 5% of one bit time (4.17 ns)
+for its on-chip PLL and bit/edge synchronizer. Here the lower rate is
+specific to the transition-reset sampler and externally supplied clock.
+OpenTitan's full-speed usbdev uses a 48 MHz input and adjusts sampling
+on line transitions, establishing a precedent for that architecture.
+Gate 1 determines whether the GF180 receiver, with its own skew and
+detection uncertainty, has enough margin at 4x.
+[Sky130 PHY §4](https://github.com/2AMLogic/sky130-usb2-phy/blob/e0018f3498f3f586ae6df059da4da3f6d6f48f90/spec/usb2-phy.md#L62-L84),
+[OpenTitan usbdev clocking](https://github.com/lowRISC/opentitan/blob/545460fd47010f37474c9911aa05645850e02ecc/hw/ip/usbdev/README.md#L49-L70).
 
 No RTL, clock-generator or spec change follows from this record by itself.
 
@@ -170,10 +183,11 @@ the transition.
   resolves cleanly; `u = 2` if a flop that samples a transition near its
   clock edge may resolve one tick late. Digital simulation cannot measure
   the second case, so the budget keeps both.
-- The sample point lands in `(d/N, (d+u)/N]` UI after the true edge, where
-  N is the oversampling ratio. Margin is the distance from that interval
-  to the nearer bit boundary, minus the 0.035 UI drift; `d` is chosen to
-  maximize it.
+- For a uniform fast clock, the sample point lands in `(d/N, (d+u)/N]` UI
+  after the true edge, where N is the oversampling ratio. Choose `d` to
+  maximize the distance from that interval to the nearer bit boundary.
+  The table subtracts 0.035 UI of drift. Deduct the bounds on fast-clock
+  jitter and effective line timing error from the result.
 
 | Ratio N | `u = 1` margin | `u = 2` margin | Note |
 |---|---|---|---|
@@ -181,30 +195,55 @@ the transition.
 | 3x | 0.298 UI (24.8 ns) | none | fails if late resolution is credited |
 | **4x** | **0.215 UI (17.9 ns)** | **0.215 UI (17.9 ns)** | lowest ratio centered for `u = 2` (`d = 1`); same margin for `u = 1` (`d = 2`) |
 | 5x | 0.365 UI (30.4 ns) | 0.165 UI (13.7 ns) | more margin only if `u = 1` holds; 60 MHz is awkward to derive |
+| 6x | 0.298 UI (24.9 ns) | 0.298 UI (24.9 ns) | comparison at 72 MHz, before jitter and skew |
 
-The margin must still absorb inputs this record does not yet size:
+The phase budget also includes these terms.
 
-- **DP/DM skew in the analog receiver.** Spec §8.2 flags the paired-skew
-  numbers as unverified, and #119's analog transient characterization does
-  not feed this budget.
+- **DP/DM skew at the analog receiver outputs.** This needs a new RX
+  requirement. Spec §8.2 covers paired and consecutive source-driver
+  jitter on TX. Gate 1 must bound the DP-to-DM timing difference across
+  the supported PVT and input conditions, then account for its effect on
+  J/K detection and false SE0/SE1. #119's analog transient characterization
+  supplies no such bound.
 - **Host driver jitter and duty distortion.** DR-0009 (itself Proposed)
   quotes the USB 2.0 §7.1.13.1.1 full-speed source-jitter limits, +/-2.0 ns
-  consecutive and +/-1.0 ns paired, about 0.024 UI and 0.012 UI. Those are
-  the source driver's own allotment; the receiver-side rows of the
-  Table 7-4 budget are not quoted there. Folding them into this budget is
-  gate 1.
-- **Fast-clock error.** A fast clock that is not locked to the 12 MHz
+  consecutive and +/-1.0 ns paired, about 0.024 UI and 0.012 UI. Gate 1
+  also needs the receive requirements, including the source and channel
+  contributions they already cover.
+- **Fast-clock frequency error.** A fast clock that is not locked to the 12 MHz
   reference adds about `7e` UI per free run (e = the clock's relative
   error), so e must stay below roughly 1 % to leave margin. An unlocked
   ring/RC oscillator is rejected: its PVT spread is far larger (typically
   +/-10–30 %, from general knowledge, not measured here). Under S1 `clk`
-  is divided from `clk_fast`, so the two cannot drift against each other
-  and this term does not apply.
+  is divided from `clk_fast`, removing this extra term. The host-to-device
+  drift term still applies.
+- **Fast-clock jitter under S1.** Propose a peak 1.0 ns cycle-to-cycle
+  limit (absolute change between adjacent periods) and a peak 1.0 ns
+  interval-error limit. For rising-edge times `t[i]` at the PHY pin and
+  `T_fast` the mean fast-clock period at the operating condition, require
+  `abs(t[i+k] - t[i] - k*T_fast) <= 1.0 ns` for every window of 1 to 28
+  ticks at 4x (up to 7 UI). The interval bound covers phase error accumulated
+  since the last phase reset. The divider alone cannot bound either form
+  of jitter. Deducting 1.0 ns (0.012 UI) leaves 16.9 ns at 4x before line
+  timing error. A 4.17 ns interval error would consume about 23% of the
+  original 17.9 ns. These proposed limits are an allocation for S1, with
+  OpenTitan's +/-1 ns jitter over 1 to 7 bit periods as a reference point.
+  Gate 1 must confirm them against the combined budget.
 
-Conclusion: **4x is the leading candidate and remains a candidate.** It is
-not shown to be sufficient until the analog inputs above have numbers and
-the validation plan passes. The arithmetic above was re-derived by hand
-when this revision was written; no simulation has checked it.
+**Receiver requirements can change the ratio.** The market review points
+to TI's *USB Compliance Checklist* (SPRAAT5A, FS17/FS18) for +/-20 ns
+consecutive and +/-12 ns paired full-speed receiver jitter, citing USB 2.0
+§7.1.15. FS15 cites +/-25 ns first-bit distortion at SYNC (§7.1.14).
+These are provisional validation inputs pending the primary-source check.
+At 4x the 17.9 ns margin after drift is already smaller than 20 ns and
+25 ns.
+Re-centering follows a J/K edge once the receiver observes it. It does
+not recover time lost at initial SYNC or establish how much differential
+edge-to-edge distortion can be tolerated between observations. Gate 1
+must map each requirement onto detection and sample timing, account for
+overlap with the source-jitter allotment, and compare 4x with higher rates
+or a different sampling rule. Even 6x gives only 24.9 ns before clock
+jitter and skew under the `u = 2` model.
 
 ## Faster-clock source, owner and UTMI relationship (proposed)
 
@@ -213,19 +252,19 @@ the 12 MHz input. Its source has to be chosen and owned.
 
 | Source | Owner | Cost | Disposition |
 |---|---|---|---|
-| **S1. External 48 MHz clock input**; the 12 MHz `clk` is a phase-aligned divide-by-four of it | Integrator/board supplies it; the block consumes it | Amends §7 (the reference becomes 48 MHz, or a second pin); DR-0004 pin-table amendment; no analog development | **Proposed default**: smallest change, no new analog macro |
+| **S1. External 48 MHz clock input** with a phase-aligned divide-by-four for the 12 MHz `clk` | Integrator supplies both inputs and meets the proposed frequency and jitter budget at the PHY pins | §7 clock amendment and DR-0004 pin-table amendment | **Proposed default** with no new analog macro |
 | S2. 12 MHz input plus an on-chip x4 PLL | Block (needs an analog macro) | A PLL is a separate, large analog deliverable. No PLL design exists in this repo: `git grep -il pll -- design spec README.md` finds only this record and the spec's prose. The ratified spec (§8.1, §13) names `gf180-pll` as a sibling gf180mcu canary repo; whether it could supply a 48 MHz clock locked to the 12 MHz reference inside this block's budgets was not assessed here | Separately scoped dependency; do not fold it into an RX edit |
 | S3. 12 MHz input plus 4-phase DLL/delay-line sampling | Block (analog, PVT-dependent) | Avoids a fast clock but needs PVT-stable delay taps | Not proposed |
 | S4. Unlocked on-chip oscillator | -- | Fails the phase-error budget | Rejected |
 | S5. Both edges of 12 MHz (2x) | -- | Fails the phase-error budget | Rejected |
 
-**Proposed UTMI relationship (S1).** `clk` stays the UTMI interface clock
-and remains an input; the block adds `clk_fast`. The integration
-constraint is that `clk` is `clk_fast`/4, phase-aligned, so the crossings
-between the two are synchronous multi-cycle paths, not asynchronous CDC.
-Whether the block instead generates `clk` as a divided output is an **open
-interface choice**: it changes the UTMI clock direction. Either way the
-pin contract changes. DR-0004's table carries `clk` as a current,
+**Proposed UTMI relationship (S1).** The integrator supplies `clk_fast`
+and derives the UTMI input `clk` from that same clock by dividing by four
+with a fixed rising-edge relationship at the PHY pins. Gate 3 specifies
+the aligned edge, permissible skew and reset alignment so timing analysis
+can constrain the crossings as synchronous paths. The alternative is
+a PHY-generated divided output. Either choice requires a pin-contract
+amendment. DR-0004's table carries `clk` as a current,
 integrator-owned row, and `scripts/check_pin_contract.py` requires every
 module port to have a row, so a new clock port or a changed `clk` row is a
 DR-0004 amendment.
@@ -247,12 +286,16 @@ DR-0004 amendment.
   the implementation scope must check this and keep the vendored files
   byte-identical where their strobe interfaces suffice (`reuse.lock.json`).
 - **RxActive, EOP and bus reset.** SE0 qualification moves to the fast
-  domain. EOP is nominally 2 UI = 8 ticks, and bus reset is >= 2.5 µs =
-  30 `clk` = 120 ticks (`rtl/usb_eop_detector.v`: `EOP_CYCLES = 2`,
-  `RESET_CYCLES = 30`). The EOP/reset thresholds and whether
-  `usb_eop_detector` keeps its `clk`-rate input are open choices. The
-  validation plan requires a real EOP at every grid phase and no false EOP
-  from a manufactured SE0.
+  domain. For gate 3, the device-receive minimum to verify is 82 ns of SE0
+  followed by J (USB 2.0 §7.1.13.2, cited in TI SPRAAT5A FS14). An 82 ns
+  pulse spans 3.94 nominal fast ticks, so ideal pin sampling can observe
+  only three SE0 samples at some phases. The nominal 2 UI (8 ticks) does
+  not set the acceptance threshold. Account for the synchronizer and filter
+  when choosing that threshold and test that a manufactured one-tick SE0
+  still does not end the packet. The current bus-reset threshold is
+  2.5 µs (30 `clk` periods, nominally 120 fast ticks,
+  `rtl/usb_eop_detector.v`). The new EOP/reset thresholds and whether
+  `usb_eop_detector` keeps its `clk`-rate input are open choices.
 - **Reset.** UTMI `Reset` and `rst_n` need a fast-domain reset path that
   keeps the synchronous contract of DR-0005 and DR-0006 (UTMI `Reset`
   reaches the transforms on the sampling edge, never an asynchronous
@@ -262,13 +305,16 @@ DR-0004 amendment.
 
 ## Input synchronization: what #123 measured, and what it cannot show
 
-Issue #123 (closed) ran a verification-only experiment, record
-`20261009-123738-05087d5`: two independent flops on `rxdp` and two on
-`rxdm`, in a test-only wrapper in front of the unchanged RTL, compared
-with the unwrapped baseline. It is not a production change, a
-synchronizer decision or a fix. It claims no USB compliance, no
-clock-tolerance envelope, and no analog metastability, resolution-time or
-MTBF coverage.
+Issue #123 compared two independent flops on `rxdp` and two on `rxdm` in
+a test-only wrapper with the unwrapped baseline. The original record
+`20261009-123738-05087d5` has four stale inputs: the PHY top, the wrapper
+testbench, the clock-tolerance test and its shared helper. The supersession
+chain includes reruns after the RX reset-path change and wrapper changes.
+The latest measured rerun, `20261017-030002-10a29e9`, matches all 15
+input hashes at this revision and carries the original characterization
+outputs forward byte for byte. Its scope is a digital experiment with the
+existing 12 MHz sampler, so evaluating 4x reception still requires the
+validation plan below.
 
 Measured, in zero-delay RTL:
 
@@ -319,28 +365,49 @@ follows, without deciding them:
 
 | Budget | Proposal | Basis | Unresolved |
 |---|---|---|---|
-| Timing | Fast-domain paths close at 20.83 ns (48 MHz) at every spec §8.1 corner; `clk`-to-`clk_fast` paths are constrained as synchronous | Arithmetic from S1 | Slack at 12 MHz in the existing place-and-route/STA records was not read into this budget; the fast-domain logic depth is a few gates (not measured) |
-| Area | Cap at about +15 % of the current PHY, excluding any clock generator; about 1,917 um2 on the baseline | Baseline 330 mapped instances / 12782.6496 um2 (`synthesis-smoke` record `20261015-011500-32db02a`, synthesis only; re-confirmed unchanged by `20261020-033001-4be8f5b`). The increment is an enumerated structure (about 30–50 flops/gates), **not synthesized** | Real cost after synthesis |
-| Power | Report a fast-domain toggle-rate estimate; no spec limit exists | The spec has no power budget; fast-domain flops toggle at about 4x the 12 MHz rate | The integrator's power ceiling; whether to gate `clk_fast` when idle (glitch risk) |
+| Timing | Close fast-domain paths at 20.83 ns (48 MHz) at every spec §8.1 corner with the S1 clock uncertainty. Constrain `clk` and `clk_fast` as related clocks | Period from S1 | Effective setup and hold margins including clock uncertainty and pin-to-pin skew |
+| Area | Proposed ceiling of +25% mapped cell area (about 3,196 µm²), excluding a clock generator | Estimate of about 2,779 µm² for 24 flops and 30 combinational cells, derived below | Synthesize the chosen sampler, including any additional byte buffering and reset logic |
+| Power | Proposed active digital dynamic-power ceiling of 1.25 times the current PHY. Compare at matched PVT, voltage and sustained full-speed RX traffic, including the internal clock tree and excluding the external clock source | Planning allocation pending the integrator's power limit. Fast-domain registers see four times as many clock edges per unit time | Establish the baseline in mW and estimate the added clock-tree and cell activity. Verify against post-layout power in the implementation follow-up |
+
+The [mapped baseline](../../verification/records/synthesis-smoke/records/20261015-011500-32db02a.md)
+has 330 cells and 12,782.6496 µm² of area. The
+[`20261020-033001-4be8f5b` bookkeeping record](../../verification/records/synthesis-smoke/records/20261020-033001-4be8f5b.md)
+pins that synthesis result. The measured baseline averages 81.48 µm² per
+sequential cell (5,622.2208 µm² / 69) and 27.43 µm² per remaining cell.
+For planning, allow 12 fast-control flops (4 input synchronizers, 3 for
+line qualification and edge history, 2 for the phase counter, and 3 for
+strobes and reset state), 8 byte-staging flops, 4 transfer-control flops
+and 30 combinational cells. At the baseline averages those cost about
+1,956 µm² and 823 µm², respectively. The earlier +15% allowance
+(1,917 µm²) would already be exceeded by the flops. The +25% ceiling
+allows about 417 µm² of headroom over the estimate. Gate 4 reviews the
+estimate using the mapped baseline. The implementation must verify the
+chosen ceiling with its own mapped results.
 
 ## Gates before any RTL
 
 No RTL work starts before all six close. The EOP/reset thresholds are also
 undecided and are settled with gate 3.
 
-1. **Primary-source USB limits and the updated phase budget.** Pull the
-   USB 2.0 primary-source limits for data-rate tolerance (commonly cited
-   as §7.1.11), receiver jitter and DP/DM skew, and re-run the phase-error
-   budget with them. DR-0009 quotes the source-driver jitter limits; the
-   receiver-side rows are still to pull. Spec §7 and §13 already flag the
-   citations as unverified.
+1. **Primary-source USB limits and the updated phase budget.** Verify USB
+   2.0 §7.1.11 (data-rate tolerance), §7.1.14 (initial SYNC) and §7.1.15
+   / Table 7-4 (full-speed receiver jitter), including the conditions
+   identified by FS15/FS17/FS18. Define a new RX DP/DM skew requirement from
+   applicable USB limits and GF180 receiver characterization. Re-run the
+   phase budget with these terms and the S1 clock limits. Show how
+   re-centering handles each relevant transition pattern and select a
+   rate only after it meets the combined budget.
 2. **Clock source.** Operator choice between S1 and S2, with the §7 and
    DR-0004 amendments it implies.
-3. **UTMI clock direction and reset path.** Whether `clk` stays an input
-   or becomes a divided output, and the fast-domain reset path for UTMI
-   `Reset` and `rst_n`.
-4. **Budgets.** Timing, area and power ratified once synthesis gives real
-   numbers.
+3. **UTMI clock direction, reset and EOP.** Set the clock producer,
+   divider phase/skew and reset alignment, and define the fast-domain
+   reset path for UTMI `Reset` and `rst_n`. Verify the device-receive EOP
+   minimum against §7.1.13.2 and choose EOP and reset thresholds that work
+   across the sampler phases.
+4. **Budgets.** Use existing synthesis and timing evidence to ratify
+   targets for the chosen rate. Set an integrator-approved active digital
+   power ceiling in mW using baseline activity and an estimate that
+   includes clock-tree cost for the same RX workload.
 5. **Reviews.** Engineering and market review, through the `ratification/`
    review lane's EE and market keys.
 6. **Ratification and scope.** Final DR/spec ratification, and a separate
@@ -359,19 +426,26 @@ Its plan is preserved here so the acceptance grid is not lost:
   clean stimuli, including the opposing endpoint ratios and the 1024-byte
   engineering stress length.
 - [ ] Add phases at and +/-1 ps around each sampler tick and each `k/N` UI
-  boundary; sweep the fast clock's offset against the reference (the `e`
-  of the phase-error budget). Report the tested grid, not a continuous
-  envelope.
+  boundary. Sweep independent host offset and the separate fast-clock
+  offset `e` where applicable. Inject fast-clock jitter at both S1
+  bounds and exercise initial SYNC distortion and consecutive/paired
+  receiver jitter at the conditions from gate 1. Report the tested grid.
 - [ ] Negative controls: corrupt, truncated and extra bytes are rejected
   by the scoreboard with `RxError` low.
-- [ ] Paired-input skew, one-tick capture delay, a real two-bit EOP,
-  sustained reset, reset mid-packet and recovery, reusing #123's harness.
+- [ ] Reuse #123's harness for paired-input skew, one-tick capture delay,
+  nominal two-bit EOP, sustained reset, reset mid-packet and recovery.
+  Test 82 ns SE0 followed by J across all sampling phases and supported
+  clock offsets, including with unequal capture delay. Require no false
+  EOP from a manufactured one-tick SE0.
 - [ ] The existing codec, UTMI, stuffing-error/recovery, EOP and reset
   regressions pass; the vendored hashes are unchanged
   (`python3 scripts/reuse-check.py .`).
-- [ ] Append new records beside `20261008-210900-2875d57` and
-  `20261009-123738-05087d5`, each stating what it supersedes and why. No
-  historical record is edited.
+- [ ] Verify the ratified timing and area limits with the implemented
+  sampler. Check active digital power with post-layout activity on the
+  same RX workload used for the baseline.
+- [ ] Append new records beside the measured reruns
+  `20261017-030001-10a29e9` and `20261017-030002-10a29e9`, each stating
+  what it supersedes and why. Leave the historical records intact.
 
 **Evidence the change would invalidate** (re-mint, never rewrite): the
 `synthesis-smoke`, `place-and-route`, `digital-drc` / `digital-erc` /
