@@ -252,7 +252,7 @@ the 12 MHz input. Its source has to be chosen and owned.
 
 | Source | Owner | Cost | Disposition |
 |---|---|---|---|
-| **S1. External 48 MHz clock input** with a phase-aligned divide-by-four for the 12 MHz `clk` | Integrator supplies both inputs and meets the proposed frequency and jitter budget at the PHY pins | §7 clock amendment and DR-0004 pin-table amendment | **Proposed default** with no new analog macro |
+| **S1. External 48 MHz clock input** with a phase-aligned divide-by-four for the 12 MHz `clk` | Integrator supplies both inputs and meets the proposed frequency and jitter budget at the PHY pins. **Proposed frequency tolerance:** `clk_fast` is held to the same ±2500 ppm as the ratified §7 12 MHz reference, because the divide-by-four preserves fractional tolerance and the 12 MHz `clk` inherits it; this is the bound behind the 0.035 UI drift term and every ratio-table row, and the §7 amendment this row names must state it. The frequency and the divider ratio follow from the rate that gate 1 selects: if gate 1 selects other than 4x, the S1 frequency and divider change with it, and the 48 MHz and 20.83 ns figures in this record are then superseded | §7 clock amendment and DR-0004 pin-table amendment | **Proposed default** with no new analog macro |
 | S2. 12 MHz input plus an on-chip x4 PLL | Block (needs an analog macro) | A PLL is a separate, large analog deliverable. No PLL design exists in this repo: `git grep -il pll -- design spec README.md` finds only this record and the spec's prose. The ratified spec (§8.1, §13) names `gf180-pll` as a sibling gf180mcu canary repo; whether it could supply a 48 MHz clock locked to the 12 MHz reference inside this block's budgets was not assessed here | Separately scoped dependency; do not fold it into an RX edit |
 | S3. 12 MHz input plus 4-phase DLL/delay-line sampling | Block (analog, PVT-dependent) | Avoids a fast clock but needs PVT-stable delay taps | Not proposed |
 | S4. Unlocked on-chip oscillator | -- | Fails the phase-error budget | Rejected |
@@ -394,9 +394,15 @@ undecided and are settled with gate 3.
    / Table 7-4 (full-speed receiver jitter), including the conditions
    identified by FS15/FS17/FS18. Define a new RX DP/DM skew requirement from
    applicable USB limits and GF180 receiver characterization. Re-run the
-   phase budget with these terms and the S1 clock limits. Show how
+   phase budget with these terms and the S1 clock limits (the `clk_fast`
+   ±2500 ppm tolerance and the jitter limits above). Show how
    re-centering handles each relevant transition pattern and select a
-   rate only after it meets the combined budget.
+   rate only after it meets the combined budget. The selected rate fixes
+   the S1 `clk_fast` frequency and divider ratio. Also bound the
+   resolution time or MTBF of the 2-flop synchronizer at that frequency
+   in the chosen GF180 flop and corner set (digital simulation cannot
+   measure it), and use that bound to confirm or reject the `u = 2`
+   assumption that decides 4x over 3x.
 2. **Clock source.** Operator choice between S1 and S2, with the §7 and
    DR-0004 amendments it implies.
 3. **UTMI clock direction, reset and EOP.** Set the clock producer,
