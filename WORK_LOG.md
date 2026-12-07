@@ -8,6 +8,10 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #542**: fix(layout): reroute the driver output path for section 6
+
 ### 2026-12-06
 
 - **PR #535**: docs: bind the analog post-layout records to the committed streams
