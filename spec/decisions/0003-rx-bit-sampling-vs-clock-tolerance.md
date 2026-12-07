@@ -200,22 +200,21 @@ Model (UI = one bit time, 83.33 ns at 12 Mbps): resample the phase on
 every J/K transition; sample `d` fast ticks after the tick that first sees
 the transition.
 
-- **Host/device endpoints.** The ±2500 ppm full-speed function figure is
-  the ratified spec §7 row. The ±500 ppm host figure attributed here to
-  USB 2.0 §7.1.11 is **flagged: not verified against the primary text in
-  this pass**. §7.1.11's ±500 ppm may be the high-speed rate, in which case
-  a full-speed host could run at ±2500 ppm and the endpoint ratios below
-  would understate the relative offset by about 1.7x. Gate 1 therefore
-  keeps the ±5000 ppm relative-offset case regardless of what the primary
-  text says. Until it is verified, the endpoints take the ratified
-  full-speed ±2500 ppm (§7, and the sibling's §4) on **both** sides, the
-  conservative reading: the opposing host/device rate ratios are
-  `1.0025/0.9975` and `0.9975/1.0025` (about +5013 and −4988 ppm relative
-  offset, the rounded ±5000 ppm case below).
+- **Host/device endpoints (USB 2.0 §7.1.11, printed p. 159).** §7.1.11
+  specifies ±500 ppm for hosts transmitting at any speed and ±2500 ppm
+  for full-speed-only functions transmitting. The device receiver uses the
+  ratified spec §7 reference tolerance of ±2500 ppm (also the sibling's
+  §4). The two opposing host/device rate ratios are therefore
+  `1.0005/0.9975` (+3007.52 ppm relative offset) and `0.9995/1.0025`
+  (−2992.52 ppm). These are the specified endpoint cases; they are not
+  the ±2500 ppm-on-both-sides ratios `1.0025/0.9975` and `0.9975/1.0025`
+  (about ±5000 ppm), which exceed what §7.1.11 permits between a host and
+  this device and belong to the stress grid below.
   [USB 2.0 specification, chapter 7](https://www.usb.org/document-library/usb-20-specification)
 - **Engineering stress grid.** The historical grid takes *both* clocks to
-  ±2500 ppm. The ratio table below retains the rounded ±5000 ppm relative
-  offset. Six ones and the stuffed zero give at most seven data bit times between
+  ±2500 ppm, a deliberate stress beyond the §7.1.11 endpoints above. The
+  ratio table below retains the rounded ±5000 ppm relative offset as a
+  conservative bound. Six ones and the stuffed zero give at most seven data bit times between
   transitions, for about **0.035 UI** of drift (7 × 0.005). The later
   tests use the exact ratios in "Context".
 - **Detection uncertainty `u`** (ticks): `u = 1` if every input flop
@@ -512,7 +511,9 @@ No RTL work starts before all six close. The EOP/reset thresholds are also
 undecided and are settled with gate 3.
 
 1. **Primary-source USB limits and the updated phase budget.** At the
-   §7.1.11 host/device endpoints, show the margin for consecutive and
+   §7.1.11 host/device endpoints (±500 ppm host against the ±2500 ppm
+   device receiver: ratios `1.0005/0.9975` and `0.9995/1.0025`), and
+   separately at the ±5000 ppm stress case, show the margin for consecutive and
    paired edges at the input and in the receiver time base using the
    Table 7-4 accounting above. Check initial SYNC acquisition separately.
    Bound RX DP/DM skew from USB transition limits and GF180 receiver
@@ -566,8 +567,9 @@ Its plan is preserved here so the acceptance grid is not lost:
 
 - [ ] Re-run the historical 864- and 1080-case grids, preserving their
   opposing ±2500 ppm clocks, ±1-tick phases in #123 and 1024-byte stress length.
-  Add both host/device ratios (`1.0025/0.9975`, `0.9975/1.0025`)
-  across the lengths, patterns and start phases. For each clean packet,
+  The archived grids contain neither §7.1.11 host/device endpoint, so
+  keep them as stress tests and add both ratios (`1.0005/0.9975`,
+  `0.9995/1.0025`) across the lengths, patterns and start phases. For each clean packet,
   require exact UTMI data and byte count, one `RxValid` per byte (including
   unstuffed and densely stuffed traffic), no `RxError`, and one
   `RxActive` episode ending at the genuine EOP. Carry the measured §7
