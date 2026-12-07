@@ -15,53 +15,63 @@ these records, because none of them is a subset.
 
 - **PDK**: `gf180mcuD` @ open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b`
 - **Simulator**: ngspice-47
-- **Netlist provenance** (current state: `layout/README.md` § "Analog"; the
-  dated narrative that follows is history): **extracted, as of 2026-11-17
-  (issue #51), on the klt 0.9.0-era streams** — the DUT of every analog
-  row's current record below is a committed parasitic-annotated extraction
-  under `layout/analog/extracted/`, not the schematic export, but an
-  extraction of the streams as they stood at klt 0.9.0 (see "Which streams"
-  below). All five blocks are extracted (`klt extract --parasitics`,
-  klt 0.9.0, deck `gf180mcu`: the four new blocks in
-  `verification/records/analog-extraction/records/20261117-011552-45b284d.md`,
-  `differential_receiver` in the prior probe
-  `20261115-180500-5279711.md`), each as-written plus a one-line
-  port-reordered twin — klt's `.SUBCKT` port order differs from
-  `design/netlist/`'s and every testbench instantiates positionally, so the
-  as-written netlist either errors the harness leg or returns confidently
-  wrong numbers (the trap holds on all four new blocks, re-measured in the
-  extraction record). The full 45-corner matrix was re-run per experiment
-  against the extracted netlists; each row below cites its extracted record,
-  which names the schematic record it supersedes. **What moved:** the
-  receiver rows (§4) and the pull-up row (§5) pass post-layout with the
-  ratified limits unchanged; the driver §6 timing rows **fail post-layout** —
-  trise 27.7–32.1 ns and tfall 28.5–33.0 ns against the 4–20 ns limits, and
-  the rise crossover exceeds the 2.0 V ceiling at 15 of 45 corners — root-caused
-  in the extraction record to the measured routing's own output-path Metal1
-  resistance (~250 Ω series into the 50 pF load; an LVS-level extraction of
-  the same stream reproduces the schematic timing, so the devices are not the
-  cause). No limit was relaxed to record this; a failing post-layout row is
-  a result, not a regression to hide (per #53's "Do not"). The engineering-data
-  rows (jitter, disabled leakage, shared-pad bus) were re-run the same way
-  with no pass/fail claimed, as before. **Which streams those verdicts
-  describe:** the klt 0.9.2 regeneration of 2026-11-20 (issue #483) moved
-  every stream's bytes (delivery record
-  `verification/records/analog-layout/records/20261120-191504-372cca1d.md`).
-  DRC, LVS, ERC and the resistor dimensions were re-measured on the new
-  bytes; the extraction was **not** — its two records were superseded
-  without a re-run
-  (`verification/records/analog-extraction/records/20261120-191509-372cca1d.md`,
-  `verification/records/analog-extraction/records/20261120-191510-372cca1d.md`:
-  "not a claim about the committed bytes any more") — the retained netlists
-  are history of the 0.9.0-era probe, the 45-corner results in this table
-  have not been repeated on the committed streams, and T1 item `7.analog`
-  reads `unmet`/`no_evidence`. Every value and verdict token below is the
-  0.9.0-era DUT's. The digital STA evidence is unchanged:
+- **Netlist provenance** (current state: `layout/README.md` § "Analog"):
+  **extracted** — the DUT of every analog row's current record below is a
+  committed parasitic-annotated extraction under `layout/analog/extracted/`,
+  not the schematic export, each as-written plus a one-line port-reordered
+  twin — klt's `.SUBCKT` port order differs from `design/netlist/`'s and
+  every testbench instantiates positionally, so the as-written netlist
+  either errors the harness leg or returns confidently wrong numbers (the
+  trap holds on all four blocks, re-measured in
+  `verification/records/analog-extraction/records/20261117-011552-45b284d.md`).
+  Two groups. **The three driver rows (issue #484, 2026-12-07)** were re-run
+  on the extraction of the **re-routed** `differential_driver` stream at klt
+  0.9.2 — the stream committed today (delivery record
+  `verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`;
+  extraction record
+  `verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md`,
+  which reproduces every committed netlist of its chain byte for byte from
+  the committed streams). On it the driver's §6 rows **pass post-layout at
+  45/45 corners**: trise 10.11–14.69 ns and tfall 9.92–14.52 ns against the
+  4–20 ns limits, rise and fall crossover 1.414–1.852 V against 1.3–2.0 V,
+  rise/fall ratio 0.984–1.052 against 0.90–1.10. No limit was relaxed to
+  record it (per #53's "Do not"). **The other six rows** still cite their
+  2026-11-17 (issue #51) records, whose DUTs are extractions of the klt
+  0.9.0-era streams; the pinned klt reproduces those committed netlists byte
+  for byte from the committed streams, and `klt diff` plus an independent
+  `klayout.db` comparison show the committed streams are shape-equivalent to
+  the ones those records measured
+  (`verification/records/analog-extraction/records/20261206-082500-f234c33.md`
+  and `20261206-082501-f234c33.md`, whose chains' heads are
+  `20261207-005100-0c9c9ef5` and `20261207-005101-0c9c9ef5`), so they describe
+  the committed receivers and pull-up without having been re-driven. T1
+  item `7.analog` still reads `unmet`/`no_evidence`: it takes a `klt pex`
+  report per block and none is citable. The digital STA evidence is
+  unchanged:
   `verification/records/post-layout-pvt/records/20261015-011505-32db02a.md`
   (regenerated layout of #131; three liberty corners, parasitics attached with `--def-pins`, 7 unannotated
   and 3 partially unannotated drivers, lumped capacitance with no wire RC
   delay, ideal clock, no lateral coupling; not RC signoff and not the §8.1
   45-corner matrix — see `manifests/README.md` item 5.digital).
+
+  **History of the driver rows (2026-11-17, issue #51):** on the extraction
+  of the first routed driver layout the same §6 rows **failed post-layout** —
+  trise 27.7–32.1 ns and tfall 28.5–33.0 ns against the 4–20 ns limits, the
+  rise crossover above the 2.0 V ceiling at 15 of 45 corners and the fall
+  crossover below the 1.3 V floor at 14 (`20261117-005434-45b284d`) —
+  root-caused in that extraction record to the routing's own output-path
+  series resistance (~250 Ω into the 50 pF load; the star arm feeding the
+  `rm1` series resistor on `DP_OUTINT` 211 Ω; an LVS-level extraction of the
+  same stream reproduces the schematic timing, so the devices are not the
+  cause). A failing post-layout row is a result, not a regression to hide
+  (per #53's "Do not"); the fix was the layout re-route of issue #484, not a
+  limit. Before that, the klt 0.9.2 regeneration of 2026-11-20 (issue #483)
+  had moved every stream's bytes while DRC, LVS, ERC and the resistor
+  dimensions were re-measured on the new bytes and the extraction was not —
+  its two records were superseded without a re-run
+  (`verification/records/analog-extraction/records/20261120-191509-372cca1d.md`,
+  `20261120-191510-372cca1d.md`) until the two `20261206-0825xx-f234c33`
+  records above closed that gap.
 
   **History (schematic-era state, 2026-08 → 2026-09):** the DUT of every
   experiment in the table was then the generated export under
@@ -107,26 +117,27 @@ these records, because none of them is a subset.
 Record IDs are current **as of this file's last edit**; records are
 append-only, so a later re-run mints a new record ID in the same experiment
 directory and names the one below in its **Supersedes** field. Trust the
-experiment directory, and read its newest record. Every `20261117-*` record
-below is a post-layout record whose DUT is an extraction of the klt 0.9.0-era
-streams, which the 0.9.2 regeneration of 2026-11-20 replaced; see "Netlist
-provenance" above for what that does and does not make them a claim about.
+experiment directory, and read its newest record. The three `20261207-*`
+records below are post-layout records on the committed `differential_driver`
+stream (issue #484); every `20261117-*` record below is a post-layout record
+whose DUT is an extraction of the klt 0.9.0-era streams, which the 0.9.2
+regeneration of 2026-11-20 replaced; see "Netlist provenance" above for what
+that does and does not make them a claim about.
 
 | §8.2 row | Verified against | Experiment | Record | Verdict |
 |---|---|---|---|---|
-| Rise/fall time | §6 (4–20 ns into 50 pF) | `sim/driver-signal-quality/` | `20261117-005434-45b284d` (supersedes `20261104-204550-2d31f87`, the schematic-netlist TXOE record of issue #277; this record's DUT is the committed post-layout extraction, issue #51) | **FAIL** 45/45 post-layout — rise 27.7–32.1 ns, fall 28.5–33.0 ns against the 4–20 ns limits, at every corner. Root cause in `verification/records/analog-extraction/records/20261117-011552-45b284d.md`: the committed routing's output-path Metal1 resistance (~250 Ω series into the 50 pF load; an LVS-level extraction of the same stream reproduces the schematic timing). Schematic verdict kept as history: **PASS** 45/45 — rise 4.04–8.65 ns, fall 4.12–8.77 ns. No limit relaxed. |
-| Crossover voltage | §6 (1.3–2.0 V) | `sim/driver-signal-quality/` | `20261117-005434-45b284d` | **FAIL** 29/45 corners post-layout — rise crossing 1.678–2.090 V (above the 2.0 V ceiling at 15 corners), fall crossing 1.265–1.588 V (below the 1.3 V floor at 14 corners); same root cause as the rise/fall row. Schematic verdict kept as history: **PASS** 45/45 — 1.419–1.941 V (record `20261104-204550-2d31f87`) |
-| Rise/fall matching | §6 (within 10 % of each other) | `sim/driver-signal-quality/` | `20261117-005434-45b284d` | **PASS** 45/45 post-layout — ratio 0.963–0.983 (the added series R slows both edges nearly equally). Schematic history: **PASS** 45/45 — 0.930–1.068 (`20261104-204550-2d31f87`, the issue #277 fix; [TXOE trf fix comparison note](notes/20261104-txoe-trf-fix-comparison.md)) |
-| Full-speed signal quality | §6 rows as a set + monotonic single-zero-crossing transition | `sim/driver-signal-quality/` | `20261117-005434-45b284d` | **FAIL** post-layout — the set fails because the rise/fall and crossover rows above fail; the monotonicity half still passes (`xing_extra_ps` = 0 everywhere) and overshoot/undershoot stay in limit (`dp_over_mv` −3.5 to −0.98, `dp_under_mv` −0.38 to −0.06). Schematic history: **PASS** 45/45 (`20261104-204550-2d31f87`) |
-| Driver-output timing jitter | §8.2's own note: no confirmed numeric limit ⇒ engineering data, no spec citation | `sim/driver-jitter/` | `20261117-010413-45b284d` (supersedes `20261104-204926-2d31f87`; DUT is the committed post-layout extraction, issue #51) | **No pass/fail claimed** (see below) — data recorded at 45/45 with TXOE=1 on the extracted netlist: `tprop` 12.38–14.51 ns, grid-pp jitter 350–456 ps, consecutive-pp 700–912 ps (the schematic-era record's sub-ps jitter is not comparable: it measured edge placement at the solver's resolution floor on a ~6 ns edge; the extracted ~29 ns edge resolves real data-dependent spread). Monotonicity control passes (`xings_extra_ps` = 0 everywhere) |
-| Driver disabled-state leakage (TXOE=0) | No §6/§8.2 numeric limit: engineering data, no spec limit | `sim/driver-disabled-leakage/` | `20261117-005846-45b284d` (supersedes `20261104-205341-2d31f87`; DUT is the committed post-layout extraction, issue #51) | **No pass/fail claimed** — engineering data, no spec limit; 45/45 points completed on the extracted netlist. Worst release transient 41.7 µA at `ff_125c_2.97v` (host driving 3.3 V into a 2.97 V-supplied cell, over-rail case, same corner as the schematic-era worst); settled SE0-state leakage worst 33.6 nA (`ff_125c_3.63v`) |
+| Rise/fall time | §6 (4–20 ns into 50 pF) | `sim/driver-signal-quality/` | `20261207-010219-330eed6` (supersedes `20261117-005434-45b284d`, the post-layout record on the previous routing; the DUT is the extraction of the re-routed driver stream, issue #484, `klt sim` 0.9.2 client / 0.9.0 runner on ngspice-47) | **PASS** 45/45 post-layout — rise 10.11–14.69 ns (fastest `ff_-40c_3.63v`, slowest `ss_125c_2.97v`), fall 9.92–14.52 ns (same corners) against the 4–20 ns limits. History: **FAIL** 45/45 on the previous routing (`20261117-005434-45b284d`: rise 27.7–32.1 ns, fall 28.5–33.0 ns; the star arm feeding the `rm1` series resistor 211 Ω on `DP_OUTINT`, 337 Ω on `DM_OUTINT` — 51 Ω and 48 Ω on the re-routed stream). Schematic verdict kept as history: **PASS** 45/45 — rise 4.04–8.65 ns, fall 4.12–8.77 ns (`20261104-204550-2d31f87`). No limit relaxed. |
+| Crossover voltage | §6 (1.3–2.0 V) | `sim/driver-signal-quality/` | `20261207-010219-330eed6` | **PASS** 45/45 post-layout — rise crossing 1.414–1.817 V (min `fs_-40c_2.97v`, max `sf_125c_3.63v`), fall crossing 1.449–1.852 V (same corners) against the 1.3–2.0 V window. History: **FAIL** 29/45 corners on the previous routing (`20261117-005434-45b284d`: rise crossing up to 2.090 V, fall crossing down to 1.265 V). Schematic history: **PASS** 45/45 — 1.419–1.941 V (`20261104-204550-2d31f87`) |
+| Rise/fall matching | §6 (within 10 % of each other) | `sim/driver-signal-quality/` | `20261207-010219-330eed6` | **PASS** 45/45 post-layout — ratio 0.984–1.052 (min `sf_125c_2.97v`, max `fs_-40c_2.97v`); on the re-routed stream the series-resistor head arms of `DP_OUTINT` and `DM_OUTINT` match to 3 Ω, so the layout adds almost no rise/fall asymmetry of its own. History: **PASS** 45/45 on the previous routing (0.963–0.983). Schematic history: **PASS** 45/45 — 0.930–1.068 (`20261104-204550-2d31f87`, the issue #277 fix; [TXOE trf fix comparison note](notes/20261104-txoe-trf-fix-comparison.md)) |
+| Full-speed signal quality | §6 rows as a set + monotonic single-zero-crossing transition | `sim/driver-signal-quality/` | `20261207-010219-330eed6` | **PASS** 45/45 post-layout — the set passes with every §6 row; monotonicity passes (`xing_extra_ps` = 0 everywhere) and overshoot/undershoot stay in limit (`dp_over_mv` 0.19 to 0.70, `dp_under_mv` −0.30 to −0.14). History: **FAIL** on the previous routing (`20261117-005434-45b284d`: the set failed because its rise/fall and crossover rows did). Schematic history: **PASS** 45/45 (`20261104-204550-2d31f87`) |
+| Driver-output timing jitter | §8.2's own note: no confirmed numeric limit ⇒ engineering data, no spec citation | `sim/driver-jitter/` | `20261207-010219-330eed6` (supersedes `20261117-010413-45b284d`; DUT is the extraction of the re-routed driver stream, issue #484) | **No pass/fail claimed** (see below) — data recorded at 45/45 with TXOE=1 on the extracted netlist: `tprop` 4.51–6.74 ns, grid-pp jitter 3.3–16.7 ps, consecutive-pp 6.1–32.3 ps (on the previous routing's ~29 ns edges: `tprop` 12.38–14.51 ns, 350–456 ps, 700–912 ps — `20261117-010413-45b284d`). Monotonicity control passes (`xings_extra_ps` = 0 everywhere) |
+| Driver disabled-state leakage (TXOE=0) | No §6/§8.2 numeric limit: engineering data, no spec limit | `sim/driver-disabled-leakage/` | `20261207-010219-330eed6` (supersedes `20261117-005846-45b284d`; DUT is the extraction of the re-routed driver stream, issue #484) | **No pass/fail claimed** — engineering data, no spec limit; 45/45 points completed on the extracted netlist. Worst release transient 47.8 µA at `ff_125c_2.97v` (host driving 3.3 V into a 2.97 V-supplied cell, over-rail case, same corner as the schematic-era worst); settled SE0-state leakage worst 33.6 nA (`ff_125c_3.63v`) |
 | Shared-pad-bus host/device ownership on shared DP/DM | No §6/§8.2 numeric limit: engineering data, no spec limit (integration evidence for the DR-0004 pin contract, `spec/decisions/0004-digital-analog-pin-contract.md`) | `sim/shared-pad-bus/` | `20261117-010802-45b284d` (supersedes `20261106-181119-02e3661`; DUT is the composite of the five committed post-layout extractions, `layout/analog/extracted/shared_pad_dut_extracted.spice`, issue #51) | **No pass/fail claimed** — engineering data, no spec limit; 45/45 points completed post-layout. Reports pad voltages, receiver output levels and pad-crossing-to-output delays on the shared nets; the only checks are a functional-polarity smoke count and a harness-integrity check that the deliberate contention is visible to the current meter. No compliance claim: the pending DR-0004 rulings (§6 high-Z/leakage row; RXD not consumed by the digital side) are not settled here |
 | D+ pull-up tolerance | §5 (1.5 kΩ ±5 %) | `sim/dplus-pullup-tolerance/` | `20261117-005250-45b284d` (supersedes `20260905-185112-6bfe679`; DUT is the committed post-layout extraction, issue #51) | **PASS** 45/45 post-layout — best-code error 0.08–2.29 % (worst `ss_125c_3.63v`), effective pull-up 1465.7–1527.8 Ω against 1425–1575 Ω, best trim code 25–31 across the grid; `r_code0` spread 28.5 % (harness integrity check now passes on the full grid). Schematic history: **PASS** 45/45 (`20260905-185112-6bfe679`, the flattened-netlist re-run of issue #56 / DR-0001) |
 | Receiver thresholds — differential | §4 (\|D+ − D−\| > 200 mV over 0.8–2.5 V common mode) | `sim/diff-receiver-sensitivity/` | `20261117-013614-7cd74e7` (supersedes `20261008-193113-2e9f63e`; DUT is the committed post-layout extraction of `differential_receiver`, issue #51) | **PASS** — 45/45 corners at each of the 0.8 V, 1.65 V and 2.5 V common-mode points on the extracted netlist; worst input-referred threshold −84.0 mV (`fs_125c_2.97v`, 2.5 V common mode; was −81 mV schematic). Schematic history: **PASS**, worst −81 mV (`20261008-193113-2e9f63e`, the issue #97 sizing fix; the earlier 30/45 failure at 2.5 V retained as history below) |
 | Receiver thresholds — single-ended D+ | §4 (VIH > 2.0 V, VIL < 0.8 V) | `sim/se-receiver-dp-thresholds/` | `20261117-004923-45b284d` (supersedes `20260817-203631-a408cb6`; DUT is the committed post-layout extraction, issue #51) | **PASS** 45/45 post-layout — trip point 1.162–1.476 V across the grid, hard rail at both VIL and VIH at every corner. Schematic history: **PASS** 45/45 (`20260817-203631-a408cb6`) |
 | Receiver thresholds — single-ended D− | §4 (VIH > 2.0 V, VIL < 0.8 V) | `sim/se-receiver-dm-thresholds/` | `20261117-005048-45b284d` (supersedes `20260817-203654-a408cb6`; DUT is the committed post-layout extraction, issue #51) | **PASS** 45/45 post-layout — trip point 1.162–1.476 V, hard rail at both VIL and VIH at every corner. Schematic history: **PASS** 45/45 (`20260817-203654-a408cb6`) |
-| DRC / LVS | §8.2 marks this "N/A — layout hygiene, not an electrical spec row" | `layout/digital/`; `layout/analog/` | `verification/records/digital-drc/records/20260825-224815-6a83263.md`; `verification/records/digital-lvs/records/20260825-224930-6a83263.md`; `verification/records/analog-layout/records/20261120-191504-372cca1d.md`; `verification/records/analog-lvs/records/20261123-033612-661ffac1.md` | **PASS for the digital half. Analog layout delivered and LVS-matched; analog signoff still open.** `klt drc` on `layout/digital/usb_utmi_phy.gds` is `clean` / 0 violations; gate-level `klt lvs` against the as-built netlist is `match` / 0 mismatches, with a passing negative control (the digital rows are cited at their original records; later re-runs are in `verification/records/digital-drc/` and `digital-lvs/`). For analog, the current state is in `layout/README.md` § "Analog" and in the two head records cited at left (both the klt 0.9.2 re-measurements on the committed streams — the delivery of all five regenerated streams, then five matches with zero errors; dated history: `20261116-000742-8dff986` and `20261115-175000-5279711`, both on the klt 0.9.0-era streams): **all five** blocks (`differential_driver`, `differential_receiver`, `se_receiver_dm`, `se_receiver_dp`, `dplus_pullup`) have a committed, **fully routed** GDS under `layout/analog/` — 20/20, 8/8, 9/9, 9/9 and 21/21 nets — that `klt drc --deck gf180mcu` reports `clean` / 0 violations on, and transistor-level `klt lvs` against `design/netlist/*.spice` reads `status: "match"` with `error_count: 0` on every one of them, cited as T1 item `4.analog` (issue #247). What is still missing is the analog DRC **coverage attestation**
-(#246) only: the **extracted-netlist re-simulation** (#53's analog half) landed on 2026-11-17 under issue #51 — every analog electrical row above carries a post-layout record cited at left, from extractions under `layout/analog/extracted/` (extraction record `verification/records/analog-extraction/records/20261117-011552-45b284d.md`) — **but of the klt 0.9.0-era streams**, which the 0.9.2 regeneration of 2026-11-20 (issue #483) replaced: that extraction record was superseded without a re-run (`verification/records/analog-extraction/records/20261120-191509-372cca1d.md`, `20261120-191510-372cca1d`), so extraction of the streams committed today is **not** complete and T1 item `7.analog` reads `unmet`/`no_evidence`; the receiver/pull-up rows pass post-layout and the driver §6 rows fail post-layout at the unchanged limits on those earlier streams, each row stating both. The analog **ERC** result (#248) has since landed as a structural claim — graded `met` as T1 item `11.analog`, its envelopes carrying `check_status: not_checked`, so not a clean ERC verdict. The LVS run also compared no poly-resistor dimension (`R` excluded as a `placeholder_value`, `L`/`W`/`A`/`P` as `secondary`), so the DR-0010 trim-length deviation is not covered by it. The earlier states this row described are kept as history, not deleted: the DRC-violating receivers (klayout-tools#1424, cleared by the legal-width plan fix, issue #65), the `differential_driver` `rm1` ingestion error and the `dplus_pullup` blocker (issues #56/#70/#72), the incomplete routing and the `differential_receiver` LVS mismatch of `20261009-203500-7a8e831` all live on in `layout/analog/HISTORY.md` and in the superseded records `20260905-200628-80cb14c`, `20260905-190024-525c67c`, `20260921-130120-223bae5` and `20261113-151132-45afbeea4868`. **The driver rows passed the schematic matrix (issue #96); on the extracted netlists the §6 timing rows fail (issue #51) — recorded, not relaxed. The driver layout is committed and LVS-matched (issue #252).** §11 requires both halves before signoff. |
+| DRC / LVS | §8.2 marks this "N/A — layout hygiene, not an electrical spec row" | `layout/digital/`; `layout/analog/` | `verification/records/digital-drc/records/20260825-224815-6a83263.md`; `verification/records/digital-lvs/records/20260825-224930-6a83263.md`; `verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`; `verification/records/analog-lvs/records/20261207-005002-0c9c9ef5.md` | **PASS for the digital half. Analog layout delivered and LVS-matched; analog signoff still open.** `klt drc` on `layout/digital/usb_utmi_phy.gds` is `clean` / 0 violations; gate-level `klt lvs` against the as-built netlist is `match` / 0 mismatches, with a passing negative control (the digital rows are cited at their original records; later re-runs are in `verification/records/digital-drc/` and `digital-lvs/`). For analog, the current state is in `layout/README.md` § "Analog" and in the two head records cited at left (both minted at klt 0.9.2 on the committed streams after the driver re-route of issue #484 — the driver's delivery with the replay gate at 0 on all five, then five matches with zero errors; dated history: the klt 0.9.2 delivery `20261120-191504-372cca1d` and LVS records `20261123-033612-661ffac1` and `20261202-011329-21a492a7`, and the klt 0.9.0-era `20261116-000742-8dff986` and `20261115-175000-5279711` before them): **all five** blocks (`differential_driver`, `differential_receiver`, `se_receiver_dm`, `se_receiver_dp`, `dplus_pullup`) have a committed, **fully routed** GDS under `layout/analog/` — 20/20, 8/8, 9/9, 9/9 and 21/21 nets — that `klt drc --deck gf180mcu` reports `clean` / 0 violations on, and transistor-level `klt lvs` against `design/netlist/*.spice` reads `status: "match"` with `error_count: 0` on every one of them, cited as T1 item `4.analog` (issue #247). What is still missing is the analog DRC **coverage attestation** (#246) only: the **extracted-netlist re-simulation** (#53's analog half) landed on 2026-11-17 under issue #51 — every analog electrical row above carries a post-layout record cited at left, from extractions under `layout/analog/extracted/` (extraction record `verification/records/analog-extraction/records/20261117-011552-45b284d.md`) — **the driver's on the committed re-routed stream (issue #484) and the other six on the klt 0.9.0-era streams**, which the pinned klt is shown to extract byte-identically from the committed streams (`20261206-082500-f234c33`, `20261206-082501-f234c33`; chain heads `20261207-005100-0c9c9ef5` and `20261207-005101-0c9c9ef5`). T1 item `7.analog` still reads `unmet`/`no_evidence`: it takes a `klt pex` report per block and none is citable. The analog **ERC** result (#248) has since landed as a structural claim — graded `met` as T1 item `11.analog`, its envelopes carrying `check_status: not_checked`, so not a clean ERC verdict. The LVS run also compared no poly-resistor dimension (`R` excluded as a `placeholder_value`, `L`/`W`/`A`/`P` as `secondary`), so the DR-0010 trim-length deviation is not covered by it. The earlier states this row described are kept as history, not deleted: the DRC-violating receivers (klayout-tools#1424, cleared by the legal-width plan fix, issue #65), the `differential_driver` `rm1` ingestion error and the `dplus_pullup` blocker (issues #56/#70/#72), the incomplete routing and the `differential_receiver` LVS mismatch of `20261009-203500-7a8e831` all live on in `layout/analog/HISTORY.md` and in the superseded records `20260905-200628-80cb14c`, `20260905-190024-525c67c`, `20260921-130120-223bae5` and `20261113-151132-45afbeea4868`. **The driver rows passed the schematic matrix (issue #96), failed on the extraction of the first routed layout (issue #51) and pass on the extraction of the re-routed layout (issue #484) — each recorded, none relaxed. The driver layout is committed and LVS-matched (issue #252).** §11 requires both halves before signoff. |
 
 **No spec limit was relaxed to produce this table.** The four driver index
 rows (§6: rise/fall time, crossover, rise/fall matching, and the full-speed
@@ -136,15 +147,25 @@ signal-quality row that aggregates them) failed in the first record,
 output stage and predriver in `design/differential_driver.sch`. The old
 record stays as the evidence of the 60/30 µm design.
 
-**Post-layout status (2026-11-17, issue #51): the same four driver rows fail
-again on the extracted netlists** — rise/fall 27.7–33.0 ns against the
-4–20 ns limits at all 45 corners, rise crossover above 2.0 V at 15 corners
-and fall crossover below 1.3 V at 14 (`20261117-005434-45b284d`). As before,
-no limit is relaxed and the failing record stands; the root cause this time
-is layout, not sizing — the measured routing's output-path Metal1 series
-resistance (~250 Ω into the 50 pF load), per the extraction record's
-bisection. Measured on the klt 0.9.0-era streams and not re-run on the
-committed 0.9.2 ones (see "Netlist provenance").
+**Post-layout status of the driver §6 rows.** On the extraction of the
+first routed layout (2026-11-17, issue #51) the same four rows **failed** —
+rise/fall 27.7–33.0 ns against the 4–20 ns limits at all 45 corners, rise
+crossover above 2.0 V at 15 corners and fall crossover below 1.3 V at 14
+(`20261117-005434-45b284d`); the root cause was layout, not sizing — the
+routing's output-path series resistance, per that extraction record's
+bisection. On the extraction of the re-routed layout (2026-12-07, issue #484)
+the same four rows **pass at 45/45** (`20261207-010219-330eed6`): rise
+10.11–14.69 ns, fall 9.92–14.52 ns, rise/fall ratio 0.984–1.052, crossover
+1.414–1.852 V. The fix was a bounded layout iteration — the series resistors
+moved beside the output banks and the two internal output nets routed on
+3.0 µm metal-3 tracks — with the schematic untouched; the star arm feeding
+each `rm1` series resistor went from 211 Ω / 337 Ω to 51 Ω / 48 Ω
+(`verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md`).
+No limit is relaxed in either record; both stand. What the re-routed
+layout's margins are: the slowest edge (`ss_125c_2.97v`) is 5.3 ns inside
+the 20 ns ceiling, the fastest (`ff_-40c_3.63v`) 5.9 ns above the 4 ns
+floor, the lowest crossover 0.114 V above the floor and the highest 0.148 V
+below the ceiling, the widest rise/fall ratio 0.048 inside its bound.
 
 ## Driver §6 rows — failure history and the fix (issue #96)
 
