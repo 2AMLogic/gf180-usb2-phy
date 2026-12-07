@@ -3,18 +3,18 @@
   "about": "The routed analog GDS set cited by T1 item 2.analog. Every block's stream, layout plan and SPICE netlist is listed with its sha256, alongside the generator sidecar that records how each was produced.",
   "sidecar": {
     "path": "layout/analog/provenance.json",
-    "sha256": "sha256:1a68d4986b3cd918271a49b9df1331db297aaba676dd00a7d3e458491d36feef"
+    "sha256": "sha256:16cce8b31b4604fc1f066c290b142439bd86bd9a6b7fe20f335a58f1425a8e89"
   },
   "blocks": [
     {
       "block": "differential_driver",
       "gds": {
         "path": "layout/analog/differential_driver.gds",
-        "sha256": "sha256:77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d"
+        "sha256": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
       },
       "plan": {
         "path": "layout/analog/plans/differential_driver.json",
-        "sha256": "sha256:4a8b1ed420ff93de0f2847927a4a7337f46d4545f6690f7a6f7ccf912417ea4f"
+        "sha256": "sha256:e8a48988af99e9cf353ba594002bd5f60866b03405f7c9b4cf756c4cc2b28a29"
       },
       "netlist": {
         "path": "design/netlist/differential_driver.spice",
@@ -22,15 +22,15 @@
       },
       "net_count": 20,
       "routing_method": {
-        "klt-plan": 2,
-        "scripted": 18
+        "klt-plan": 4,
+        "scripted": 16
       },
       "drc": {
         "status": "clean",
         "violation_count": 0
       },
       "klt_version": "0.9.2",
-      "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver"
+      "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver --blocks differential_driver"
     },
     {
       "block": "differential_receiver",

@@ -96,7 +96,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:777346486bcebfad0d909c589243391c2cbabce185dd7c17b1fe1ef0d65ce8d7",
+        "content_hash": "sha256:a5fbf59f2aed96537665ba67e221bb0bbc472c591031e38c81dba6b608721da5",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -105,7 +105,7 @@
             "path": "signoff/evidence/inventory-analog-layout.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:777346486bcebfad0d909c589243391c2cbabce185dd7c17b1fe1ef0d65ce8d7",
+          "content_hash": "sha256:a5fbf59f2aed96537665ba67e221bb0bbc472c591031e38c81dba6b608721da5",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 2 (Layout (analog partition)): 5 routed analog GDS (differential_driver, differential_receiver, dplus_pullup, se_receiver_dm, se_receiver_dp) and the generator sidecar layout/analog/provenance.json, each stream listed with its sha256 alongside the layout plan and SPICE netlist it was built from. Every block is fully routed (routing_method accounts for all of its nets) and DRC-clean in the sidecar, which records the klt drc run made at delivery. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run. It asserts only that the routed analog streams exist, still hash to the values layout/analog/provenance.json recorded for them, and were DRC-clean when delivered. Byte-level regeneration is a separate gate (scripts/gen_analog_layout.py --check) that needs klt and the PDK and is run neither here nor in CI, so this envelope does not assert that regenerating a stream reproduces its committed bytes -- see verification/records/analog-layout/ for what that gate last measured. It does NOT claim LVS, ERC or extracted re-simulation of the analog partition, and makes no area, matching or timing claim.",
           "source": "signoff/evidence/inventory-analog-layout.json"
@@ -222,53 +222,53 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/differential_driver-lvs-report.json",
+        "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d",
+        "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
         "input_verified": null,
         "exit_status": 0
       },
       "citations_graded": [
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/differential_driver-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/differential_receiver-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_receiver-lvs-report.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/dplus_pullup-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/dplus_pullup-lvs-report.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/se_receiver_dm-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dm-lvs-report.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/se_receiver_dp-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dp-lvs-report.json",
           "status": "met",
           "reason": null
         }
       ],
       "citations": [
         {
-          "file": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/differential_driver-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
-          "content_hash": "sha256:77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d",
+          "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
           "input_verified": null,
           "exit_status": 0
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/differential_receiver-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_receiver-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
@@ -277,7 +277,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/dplus_pullup-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/dplus_pullup-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
@@ -286,7 +286,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/se_receiver_dm-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dm-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
@@ -295,7 +295,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/se_receiver_dp-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dp-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
@@ -968,7 +968,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9c0ff4d5e629096bdbfb959852012e5d7a8d1db85e24fbb99ae5af438cca8340",
+        "content_hash": "sha256:3148f27dd03f84a17437f0e43546f48fe6fa44d2cb63d7d7bd06497becffd796",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -977,7 +977,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:9c0ff4d5e629096bdbfb959852012e5d7a8d1db85e24fbb99ae5af438cca8340",
+          "content_hash": "sha256:3148f27dd03f84a17437f0e43546f48fe6fa44d2cb63d7d7bd06497becffd796",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 9 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -999,7 +999,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:9c0ff4d5e629096bdbfb959852012e5d7a8d1db85e24fbb99ae5af438cca8340",
+        "content_hash": "sha256:3148f27dd03f84a17437f0e43546f48fe6fa44d2cb63d7d7bd06497becffd796",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1008,7 +1008,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:9c0ff4d5e629096bdbfb959852012e5d7a8d1db85e24fbb99ae5af438cca8340",
+          "content_hash": "sha256:3148f27dd03f84a17437f0e43546f48fe6fa44d2cb63d7d7bd06497becffd796",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 9 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -1030,7 +1030,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:327020e811fb76ad4188e1c1323755942456bafa1c5a829029e680e21f660867",
+        "content_hash": "sha256:97847ba8091bb3e5b7b6ec5469cbedf5c3a96f5c6be2a128cef82b4130864bc4",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1039,7 +1039,7 @@
             "path": "signoff/evidence/inventory-repo-hygiene.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:327020e811fb76ad4188e1c1323755942456bafa1c5a829029e680e21f660867",
+          "content_hash": "sha256:97847ba8091bb3e5b7b6ec5469cbedf5c3a96f5c6be2a128cef82b4130864bc4",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 10 (Repo hygiene): .github/workflows/ci.yml, LICENSE, README.md, docs/environment-setup.md, package.json, spec/usb2-device-phy.md with the stated assertions. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-repo-hygiene.json"
@@ -1061,7 +1061,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:327020e811fb76ad4188e1c1323755942456bafa1c5a829029e680e21f660867",
+        "content_hash": "sha256:97847ba8091bb3e5b7b6ec5469cbedf5c3a96f5c6be2a128cef82b4130864bc4",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1070,7 +1070,7 @@
             "path": "signoff/evidence/inventory-repo-hygiene.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:327020e811fb76ad4188e1c1323755942456bafa1c5a829029e680e21f660867",
+          "content_hash": "sha256:97847ba8091bb3e5b7b6ec5469cbedf5c3a96f5c6be2a128cef82b4130864bc4",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 10 (Repo hygiene): .github/workflows/ci.yml, LICENSE, README.md, docs/environment-setup.md, package.json, spec/usb2-device-phy.md with the stated assertions. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-repo-hygiene.json"
@@ -1091,29 +1091,29 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/analog-erc/artifacts/20261120-191502-372cca1d/differential_driver-erc-supply-report.json",
+        "file": "verification/records/analog-erc/artifacts/20261207-005028-0c9c9ef5/differential_driver-erc-supply-report.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
-        "content_hash": "sha256:77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d",
+        "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
         "input_verified": true,
         "exit_status": 0,
         "parts": [
           {
-            "file": "verification/records/analog-erc/artifacts/20261120-191502-372cca1d/differential_driver-erc-supply-report.json",
+            "file": "verification/records/analog-erc/artifacts/20261207-005028-0c9c9ef5/differential_driver-erc-supply-report.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
-            "content_hash": "sha256:77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d",
+            "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
             "input_verified": true,
             "exit_status": 0
           },
           {
-            "file": "verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/differential_driver-lvs-report.json",
+            "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d",
+            "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
             "input_verified": null,
             "exit_status": 0
           }

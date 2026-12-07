@@ -131,22 +131,23 @@ partitions:
   analog evidence rather than restored by un-keying.
 - **Item 4.analog, LVS clean — cited, `met` since #247** — cites a list of
   five `klt lvs` envelopes, one per committed analog block, from record
-  `verification/records/analog-lvs/artifacts/20261123-033612-661ffac1/`
-  (`<block>-lvs-report.json`; issue #495's re-mint after making the
-  harness's scratch directory unique per run — dated history: the
-  first clean record `20261113-163000-35e9b6e5ab87` measured the pre-#361
-  streams, `20261115-175000-5279711` the #361-regenerated streams at klt
-  0.9.0, `20261120-191501-372cca1d` the 0.9.2 re-mint of #483 whose
-  envelopes still cited the in-repo scratch copies,
-  `20261123-022949-eaa62070` issue #493's re-mint after the scratch
-  default moved outside the repository, superseded only because its
-  `analog_lvs.py` provenance hash went stale — its envelopes differ from
-  this record's in nothing but the embedded scratch-path string, per
-  #497 — and all earlier records are superseded
-  with the same request shape and nothing relaxed). These frozen pins
+  `verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/`
+  (`<block>-lvs-report.json`; issue #484's re-measurement after the
+  `differential_driver` re-route — dated history: `20261202-011329-21a492a7`
+  issue #518's re-mint under the shared version gate,
+  `20261123-033612-661ffac1` issue #495's re-mint after making the harness's
+  scratch directory unique per run, `20261123-022949-eaa62070` issue #493's
+  re-mint after the scratch default moved outside the repository,
+  `20261120-191501-372cca1d` the 0.9.2 re-mint of #483 whose envelopes still
+  cited the in-repo scratch copies, `20261115-175000-5279711` the
+  #361-regenerated streams at klt 0.9.0, and the first clean record
+  `20261113-163000-35e9b6e5ab87` the pre-#361 streams — all with the same
+  request shape and nothing relaxed; on the four blocks issue #484 did not
+  touch, its artifacts are byte-identical to the previous head's modulo the
+  embedded scratch-path string and `timing`, per #497). These frozen pins
   move with the chain head: when a new analog-LVS record supersedes it,
   the manifest citations and the frozen report are re-pointed in the
-  same change (#497). All five read
+  same change (#497), as issue #484 does here. All five read
   `status: "match"` with
   `error_count: 0`, against the schematic netlist
   (`design/netlist/<block>.spice`, `reference.form: "subckt-call"`,
@@ -159,7 +160,7 @@ partitions:
 
   | block | GDS (`content_hash`) | reference netlist | devices | nets | pins | `device.geometry_not_compared` | `device.placeholder_value` | `topology` |
   |---|---|---|---|---|---|---|---|---|
-  | `differential_driver` | `77dbedb0…` | `b5dda530…` | 40 | 22 | 7 | 2 | 2 | 1 |
+  | `differential_driver` | `dacadddb…` | `b5dda530…` | 40 | 22 | 7 | 2 | 2 | 1 |
   | `differential_receiver` | `d577baf5…` | `76a1e6f9…` | 11 | 10 | 5 | 1 | 1 | 1 |
   | `dplus_pullup` | `8187245c…` | `9c645ecf…` | 78 | 21 | 9 | 1 | 1 | 1 |
   | `se_receiver_dm` | `282b2c7a…` | `ebfc91ac…` | 13 | 10 | 4 | 1 | 1 | 1 |
@@ -503,17 +504,22 @@ repo's rule that an envelope must actually support the item to be cited:
   extracted-netlist PVT matrix now exists for all five blocks: every analog
   `sim/` experiment was re-run over the full 45-corner matrix against an
   extracted netlist on 2026-11-17 (issue #51 — the eight
-  `sim/*/records/20261117-*` records), and the two `analog-extraction`
-  chain heads,
-  `verification/records/analog-extraction/records/20261206-082500-f234c33.md`
-  and `20261206-082501-f234c33.md`, show the pinned klt 0.9.2 reproduces
-  the as-written extracted netlists byte for byte from the committed streams
+  `sim/*/records/20261117-*` records; the driver's three of those were
+  re-minted on the re-routed stream by issue #484, below), and
+  the two `analog-extraction` chain heads —
+  `verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md`
+  and `20261207-005101-0c9c9ef5.md`, superseding the
+  `20261206-0825xx-f234c33` pair — show the pinned klt 0.9.2 reproduces the
+  as-written extracted netlists byte for byte from the committed streams
   (`cmp`-identical); the simulated DUTs are those netlists with each
   `.SUBCKT` header reordered into testbench pin order (the shared-pad test
-  uses the composite of all five reordered subcircuits); the committed streams are shape-equivalent to the ones
+  uses the composite of all five reordered subcircuits); the four
+  non-driver streams are shape-equivalent to the ones their records
   measured. What those records say: the receivers and the pull-up pass
-  post-layout, and the driver §6 rise, fall and crossover rows fail on the
-  committed routing (issue #484). **The row still reads
+  post-layout, and the driver §6 rise, fall and crossover rows pass on the
+  re-routed committed stream (issue #484, 2026-12-07 — the three
+  `sim/driver-*/records/20261207-010219-330eed6.md` records) after failing
+  on its previous routing (`20261117-005434-45b284d`). **The row still reads
   `unmet`/`no_evidence`, and that is the correct grade**: item 7 takes a
   `klt pex` report per block and none is citable. The one measured pass is
   at klt 0.9.0 on the replaced receiver stream, with a pin-order copy as its
@@ -530,16 +536,20 @@ repo's rule that an envelope must actually support the item to be cited:
   because no analog layout existed when the row was first frozen). Its
   manifest entry is a **two-part list**, the shape item 11 requires: the
   `differential_driver` `klt erc` supply report
-  (`verification/records/analog-erc/artifacts/20261120-191502-372cca1d/differential_driver-erc-supply-report.json`,
-  pinned to that stream's GDS hash `sha256:77dbedb0…`), **plus** that same
+  (`verification/records/analog-erc/artifacts/20261207-005028-0c9c9ef5/differential_driver-erc-supply-report.json`,
+  pinned to that stream's GDS hash `sha256:dacadddb…`), **plus** that same
   block's `analog-lvs` envelope — the identical artifact item 4.analog cites,
   at the identical pin. The ERC artifact's record,
-  `20261120-191502-372cca1d`, re-ran the same gates (plus the twelve-gap
-  sensitivity sweep) on the pin-move-regenerated streams at klt 0.9.2 —
-  dated history: `20261115-174000-5279711` measured the #361-regenerated
+  `20261207-005028-0c9c9ef5`, re-ran the same gates on the re-routed driver
+  and the four unchanged streams at klt 0.9.2 (issue #484), pairing each
+  block with an LVS report on its own bytes — dated history:
+  `20261202-012000-7c9721eb` (issue #518's re-mint under the shared version
+  gate), `20261120-191502-372cca1d` (the klt 0.9.2 re-measurement of issue
+  #483, which also carried the twelve-gap sensitivity sweep),
+  `20261115-174000-5279711` measuring the #361-regenerated
   streams at a finer asserted partition (superseding
-  `20261114-003000-db05b5e`, which measured the pre-#361 streams) and was
-  superseded by `20261116-000746-8dff986`, the #406 re-run on
+  `20261114-003000-db05b5e`, which measured the pre-#361 streams), and
+  `20261116-000746-8dff986`, the #406 re-run on
   byte-identical re-delivered streams with the verdict unchanged. No `klt
   place-and-route` part: that is the Digital
   column's PDN branch, and these are full-custom streams with no P&R
@@ -562,9 +572,11 @@ repo's rule that an envelope must actually support the item to be cited:
   when item 11 grows the list form item 4 already has, this entry becomes the
   five-pair set and the row is re-rendered in that change.
 
-  The other four streams are *not* unevidenced. Their identical `klt erc`
+  The other four streams are *not* unevidenced. Their `klt erc`
   runs are frozen in the same record
-  (`verification/records/analog-erc/records/20261120-191502-372cca1d.md`),
+  (`verification/records/analog-erc/records/20261207-005028-0c9c9ef5.md`;
+  its twelve per-block artifacts for those four are byte-identical to the
+  superseded record's),
   every stream and every spec is pinned by hash in that record's
   `provenance.inputs[]` — so `verification/check_records.py` fails CI if any
   of them moves without a fresh record — and `scripts/analog_erc.py` re-runs

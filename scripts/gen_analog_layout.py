@@ -31,6 +31,10 @@ reproduces all five committed streams. See ``layout/README.md`` and
 ``verification/records/analog-layout/`` for the measurement.
 
 Scripted routing: that geometry layer lives in ``gen_analog_routing.py`` (issue #372); see its docstring.
+A plan's ``routing.nets[<net>].width_um`` (klt 0.9.2) widens the metal-3
+track of a net the scripted pass completes, drawn first so its stubs are the
+shortest (issue #484: the driver's two internal output nets, which carry the
+whole 50 pF load current); the sidecar records the widths it drew. The generator
 asserts that and fails the run, naming the instance, if an origin is off-grid.
 
 Body ties and pin labels (issue #346). klt's layout-plan executor derives
@@ -105,6 +109,7 @@ from gen_analog_routing import (  # noqa: E402
     _route_scripted,
     _snap,
     _write_gds,
+    scripted_width_hints,
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -268,6 +273,7 @@ def _execute_plan(
             captured.get("request"),
             klt_routed,
             _netlist_digest(plan_path, request),
+            scripted_width_hints(request.get("routing")),
         )
         routed_names = {n for n, ok in routing["routed"].items() if ok}
 
@@ -296,6 +302,7 @@ def _execute_plan(
             "shorts": routing["shorts"],
             "problems": routing["problems"],
             "methods": routing["methods"],
+            "track_widths_um": routing.get("track_widths_um", {}),
         }
         result["body_ties"] = routing["body_ties"]
         result["pin_labels"] = routing["pin_labels"]
@@ -883,9 +890,16 @@ def _complete_routing(
     compose_request,
     klt_routed: set[str],
     digest: dict,
+    hints: tuple[dict[str, float], dict[str, list[str]]] | None = None,
 ) -> dict:
     """Check origins, tie every body, route the nets klt left open, label the
-    schematic's ports, re-verify every net, write ``out_gds``."""
+    schematic's ports, re-verify every net, write ``out_gds``.
+
+    ``hints`` is the plan's ``routing.nets`` as
+    :func:`gen_analog_routing.scripted_width_hints` splits it: the declared
+    ``width_um`` per net, which the scripted route honours on the net's
+    track, and the fields that steer klt's own router only, which are
+    reported for every net the scripted pass ended up drawing."""
     import klayout.db as kdb
 
     layout = kdb.Layout()
@@ -893,6 +907,7 @@ def _complete_routing(
     top = layout.top_cell()
     geo = _Geometry(layout)
     _assert_origins_on_grid(layout, top)
+    widths, unsupported = hints if hints is not None else ({}, {})
 
     ports: dict[tuple[str, str], tuple[float, float]] = {}
     origins = compose_request["placement"]["origins_um"]
@@ -935,13 +950,21 @@ def _complete_routing(
         )
         for net in nets
     ]
-    routed = _route_scripted(geo, top, route_nets, ports, force=set(ties), dev_m1=dev_m1)
+    routed = _route_scripted(
+        geo, top, route_nets, ports, force=set(ties), dev_m1=dev_m1, widths=widths
+    )
     check = _connectivity(geo, top, nets, ports)
     labels = _write_pin_labels(geo, top, dev_m1, digest, pin_map, ports)
     l2n_nets = _l2n_net_count(layout, top)
     os.makedirs(os.path.dirname(out_gds), exist_ok=True)
     _write_gds(layout, out_gds)
 
+    hint_problems = [
+        f"{net}: routing.nets {', '.join(keys)} steer klt's own router only; "
+        "the scripted route that drew this net honours width_um alone"
+        for net, keys in sorted(unsupported.items())
+        if routed["nets"].get(net, {}).get("scripted")
+    ]
     methods = {"klt-plan": 0, "scripted": 0}
     for net in nets:
         if net["net"] in klt_routed and net["net"] not in ties:
@@ -951,10 +974,15 @@ def _complete_routing(
     return {
         "routed": check["routed"],
         "shorts": check["shorts"],
-        "problems": tie_problems + strap_problems + routed["problems"],
+        "problems": tie_problems + strap_problems + routed["problems"] + hint_problems,
         "methods": methods,
         "l2n_net_count": l2n_nets,
         "per_net": routed["nets"],
+        "track_widths_um": {
+            net: routed["nets"][net]["track_width_um"]
+            for net in sorted(routed["nets"])
+            if "track_width_um" in routed["nets"][net]
+        },
         "body_ties": {
             "nets": {
                 net: sorted(pin["block"] for pin in pins)
@@ -1122,6 +1150,9 @@ def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
                 f"scripts/gen_analog_layout.py --deliver{selector}"
             ),
             "routing_method": _routing_method(entry["routing"]["methods"]),
+            # The plan-declared track widths the scripted pass drew (issue
+            # #484): empty unless `routing.nets` declares a `width_um`.
+            "scripted_track_widths_um": entry["routing"].get("track_widths_um", {}),
             "net_count": entry["net_count"],
             # Issue #346: what the stream ties and what it names. Both are
             # the difference between this stream and the one that mismatched
