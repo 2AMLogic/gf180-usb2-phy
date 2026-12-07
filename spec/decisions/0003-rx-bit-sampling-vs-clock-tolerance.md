@@ -166,6 +166,15 @@ OpenTitan's full-speed usbdev uses a 48 MHz input and adjusts sampling
 on line transitions, establishing a precedent for that architecture.
 Gate 1 determines whether the GF180 receiver, with its own skew and
 detection uncertainty, has enough margin at 4x.
+
+4x is therefore one candidate, not a result. The record's own Table 7-4
+accounting (below) leaves 20.83 - 1.0 = 19.83 ns against the ±20 ns
+consecutive-transition budget even before DP/DM and `RXD`-to-SE skew, a
+0.17 ns shortfall, and 16.9 ns against the ±25 ns first-bit SYNC
+distortion. If gate 1 confirms the shortfall, the rate and the S1
+frequency move up (for example 6x at 72 MHz or higher) or the direction is
+revisited; the 4x/48 MHz figures elsewhere in this record are conditional
+on that outcome.
 [Sky130 PHY §4](https://github.com/2AMLogic/sky130-usb2-phy/blob/e0018f3498f3f586ae6df059da4da3f6d6f48f90/spec/usb2-phy.md#L62-L84),
 [Sky130 sampler](https://github.com/2AMLogic/sky130-usb2-phy/blob/e0018f3498f3f586ae6df059da4da3f6d6f48f90/rtl/usb_bit_sync.v),
 [measured offset sweep](https://github.com/2AMLogic/sky130-usb2-phy/blob/e0018f3498f3f586ae6df059da4da3f6d6f48f90/docs/bit-sync-budget.md),
@@ -179,8 +188,14 @@ Model (UI = one bit time, 83.33 ns at 12 Mbps): resample the phase on
 every J/K transition; sample `d` fast ticks after the tick that first sees
 the transition.
 
-- **Host/device endpoints.** USB 2.0 §7.1.11 gives transmit accuracy of
-  ±500 ppm for a host and ±2500 ppm for a full-speed-only function. Using
+- **Host/device endpoints.** The ±2500 ppm full-speed function figure is
+  the ratified spec §7 row. The ±500 ppm host figure attributed here to
+  USB 2.0 §7.1.11 is **flagged: not verified against the primary text in
+  this pass**. §7.1.11's ±500 ppm may be the high-speed rate, in which case
+  a full-speed host could run at ±2500 ppm and the endpoint ratios below
+  would understate the relative offset by about 1.7x. Gate 1 therefore
+  keeps the ±5000 ppm relative-offset case regardless of what the primary
+  text says. Using
   the §7 device reference for RX, the opposing host/device rate ratios are
   `1.0005/0.9975` and `0.9995/1.0025` (about +3008 and −2993 ppm).
   [USB 2.0 specification, chapter 7](https://www.usb.org/document-library/usb-20-specification)
@@ -193,7 +208,10 @@ the transition.
   resolves cleanly; `u = 2` if a flop that samples a transition near its
   clock edge may resolve one tick late. The 4x margin of 0.215 UI with
   `d = 1` is conditional on detection within two ticks. Later captures
-  remain possible. Gate 1 budgets their combined rate on DP and DM.
+  remain possible. Gate 1 budgets the combined rate over all three input chains: a late
+  `rxd` transition mis-times the phase re-centering, while a late `rxdp` or
+  `rxdm` sample mis-times line-state qualification (false or missed SE0/SE1)
+  and breaks the same two-tick assumption for EOP detection.
 - For a uniform fast clock, the sample point lands in `(d/N, (d+u)/N]` UI
   after the true edge, where N is the oversampling ratio. Choose `d` to
   maximize the distance from that interval to the nearer bit boundary.
@@ -451,7 +469,7 @@ follows, without deciding them:
 | Budget | Proposal | Basis | Unresolved |
 |---|---|---|---|
 | Timing | Close fast-domain paths at 20.83 ns (48 MHz) at every spec §8.1 corner with the S1 clock uncertainty. Constrain `clk` and `clk_fast` as related clocks | Period from S1 | Effective setup and hold margins including clock uncertainty and pin-to-pin skew |
-| Area | Proposed ceiling of +25% mapped cell area (about 3,196 µm²), excluding a clock generator | Estimate of about 2,779 µm² for 24 flops and 30 combinational cells, derived below | Synthesize the chosen sampler, including any additional byte buffering and reset logic |
+| Area | Proposed ceiling of +25% mapped cell area (about 3,196 µm²), excluding a clock generator | Estimate of about 2,942 µm² for 26 flops and 30 combinational cells, derived below | Synthesize the chosen sampler, including any additional byte buffering and reset logic |
 | Power | Proposed active digital dynamic-power ceiling of 1.25 times the current PHY. Compare at matched PVT, voltage and sustained full-speed RX traffic, including the internal clock tree and excluding the external clock source | Planning allocation pending the integrator's power limit. Fast-domain registers see four times as many clock edges per unit time | Establish the baseline in mW and estimate the added clock-tree and cell activity. Verify against post-layout power in the implementation follow-up |
 
 The [mapped baseline](../../verification/records/synthesis-smoke/records/20261015-011500-32db02a.md)
@@ -459,13 +477,16 @@ has 330 cells and 12,782.6496 µm² of area. The
 [`20261020-033001-4be8f5b` bookkeeping record](../../verification/records/synthesis-smoke/records/20261020-033001-4be8f5b.md)
 pins that synthesis result. The measured baseline averages 81.48 µm² per
 sequential cell (5,622.2208 µm² / 69) and 27.43 µm² per remaining cell.
-For planning, allow 12 fast-control flops (4 input synchronizers, 3 for
-line qualification and edge history, 2 for the phase counter, and 3 for
-strobes and reset state), 8 byte-staging flops, 4 transfer-control flops
-and 30 combinational cells. At the baseline averages those cost about
-1,956 µm² and 823 µm², respectively. The earlier +15% allowance
+For planning, allow 14 fast-control flops (6 input synchronizers, two per line for
+`rxd`, `rxdp` and `rxdm`, 3 for line qualification and edge history, 2 for
+the phase counter, and 3 for strobes and reset state), 8 byte-staging
+flops, 4 transfer-control flops (26 flops in all) and 30 combinational
+cells. At the baseline averages those cost about 2,119 µm² and 823 µm²,
+respectively, 2,942 µm² in total. The earlier +15% allowance
 (1,917 µm²) would already be exceeded by the flops. The +25% ceiling
-allows about 417 µm² of headroom over the estimate. Gate 4 reviews the
+allows about 254 µm² of headroom over the estimate. The per-flop average
+blends 56 plain `dffq` with 13 reset or set flops (11 `dffrnq`, 2 `dffsnq`), so a different mix shifts the
+estimate. Gate 4 reviews the
 estimate using the mapped baseline. The implementation must verify the
 chosen ceiling with its own mapped results.
 
@@ -487,13 +508,15 @@ undecided and are settled with gate 3.
    limits. Select the rate and S1 divider only if the combined budget
    closes for the relevant transition patterns.
 
-   Set an acceptable system rate (events per operating hour) for either
-   input chain to deliver a transition later than the two-tick assumption.
+   Set an acceptable system rate (events per operating hour) for any of the
+   three input chains (`rxd`, `rxdp`, `rxdm`) to deliver a transition later
+   than the two-tick assumption.
    For each selected GF180 synchronizer flop, use characterized
    metastability parameters, a conservative settling-time budget including
    routing and setup, sample frequency and worst-case input toggle rate. Evaluate
-   both chains at each supported PVT corner. The sum of their late-event
-   rates bounds the rate for the pair without assuming independence.
+   all three chains at each supported PVT corner. The sum of the three
+   per-chain late-event rates bounds the system rate without assuming
+   independence.
    Require that bound to meet the agreed target. Missing characterization
    or a missed target leaves the gate open. The MTBF estimate quantifies
    the residual risk in the 0.215 UI calculation.
@@ -571,8 +594,8 @@ Its plan is preserved here so the acceptance grid is not lost:
   regressions pass; the vendored hashes are unchanged
   (`python3 scripts/reuse-check.py .`).
 - [ ] Verify the ratified timing and area limits with the implemented
-  sampler. Recheck the paired late-capture rate with extracted settling
-  times. Check active digital power with post-layout activity on the
+  sampler. Recheck the three-chain (`rxd`, `rxdp`, `rxdm`) late-capture rate with
+  extracted settling times. Check active digital power with post-layout activity on the
   same RX workload used for the baseline.
 - [ ] Append new records beside the measured reruns
   `20261017-030001-10a29e9` and `20261017-030002-10a29e9`, each stating
