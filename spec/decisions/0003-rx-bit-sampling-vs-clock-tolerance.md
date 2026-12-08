@@ -171,13 +171,22 @@ Gate 1 determines whether the GF180 receiver, with its own skew and
 detection uncertainty, has enough margin at 4x.
 
 At 4x the modeled margin is 19.83 ns after the 1.0 ns clock allowance,
-already 0.17 ns short of the Table 7-4 consecutive-transition budget and
-about 5.2 ns short of the ±25 ns first-bit SYNC distortion before
-acquisition drift or input skew. At 6x (72 MHz), the same model gives
-26.78 ns before acquisition drift. That leaves between about 1.36 ns
-and a 1.15 ns shortfall against the SYNC distortion over the one- to
-seven-UI stress intervals below, before input skew. Gate 1 must show
-that a sampling rule closes at the chosen rate. The S1 frequency
+already 0.17 ns short of the Table 7-4 consecutive-transition budget
+before acquisition drift or input skew. At 6x (72 MHz), the same model
+gives 26.78 ns before acquisition drift. The first-bit SYNC distortion
+(±25 ns, five hubs) is not subtracted from either figure: it moves only
+the idle-to-K edge (§7.1.7.4.1, printed p. 151; §7.1.14.1, pp. 162–163,
+which advises synchronizing on later SYNC bits). Delaying only SOP by
+25 ns shortens the first K from 83.33 ns to 58.33 ns, and the
+unchanged K-to-J edge still leaves a full 83.33 ns to the next nominal
+transition. A rule that re-centers on that K-to-J edge therefore sees
+the ordinary margin above, and the distortion becomes a first-K
+recognition question, handled under "Initial SYNC acquisition" below.
+A candidate that retains the SOP phase through SYNC instead carries the
+25 ns as a residual (about 5.2 ns short at 4x, and 1.36 ns to 1.15 ns
+over the one- to seven-UI stress intervals at 6x, before input skew);
+those residuals are specific to that rule, not to the rate. Gate 1
+must show that a sampling rule closes at the chosen rate. The S1 frequency
 follows that choice. Every figure costed at 4x in this
 record (the 20.83 ns timing target, the area and power estimates, the
 2-bit phase counter and the nominal 120-tick reset count) is a
@@ -292,21 +301,27 @@ At 4x the modeled window before frequency deductions is 0.25 UI. The
 consecutive budget before input skew. The 16.9 ns stress-grid result is
 the residual after both clock offsets and the 1.0 ns clock allowance.
 
-**Initial SYNC acquisition.** Vary the first K bit by ±25 ns (five hubs
-at ±5 ns each) and check acquisition from subsequent transitions
-(USB 2.0 §7.1.14.1; TI SPRAAT5A FS15, which lists the ±25 ns first-bit
-distortion for five hubs). The printed page of §7.1.14.1 and the per-hub
-allowance behind the five-hub decomposition were not extracted from the
-USB-IF text in this revision. Gate 1 must cite both with a printed page
-before the figure sets a rate. Use the
-actual acquisition interval for drift. At 6x, the 26.78 ns modeled
-margin after clock jitter leaves 1.78 ns for drift and skew after
-the first-bit distortion. One UI of drift costs 0.25 ns at the
-host/device endpoints or 0.42 ns on the stress grid. If the rule can
-free-run across seven UI during acquisition, the respective residuals
-before skew are about +0.02 ns and −1.15 ns. These are sensitivity
-checks. Gate 1 must show the acquisition rule, its actual drift
-interval and the remaining skew margin before selecting a rate.
+**Initial SYNC acquisition.** Two questions, kept separate. (1)
+*Recognizing the first K.* Keep the ±25 ns first-bit sweep (five hubs at
+±5 ns each; USB 2.0 §7.1.7.4.1, printed p. 151; §7.1.14.1, pp. 162–163;
+TI SPRAAT5A FS15 lists the ±25 ns figure). The sweep moves the idle-to-K
+edge, so the first K lasts 58.33 to 108.33 ns while the K-to-J edge
+stays nominal. Gate 1 must show how the receiver recognizes a shortened
+or lengthened first K: where the SOP-locked sample falls inside that
+interval, with the 20.83 ns (4x) or 13.89 ns (6x) sampler spacing, the
+clock allowance and input skew, and what the SYNC detector does if that
+sample misses. (2) *Timing recovery on later SYNC bits.* Compute the
+margin from the edge the receiver actually re-centers on (for
+re-centering on the K-to-J edge, the 19.83 ns at 4x or 26.78 ns at 6x
+margin above, with no first-bit deduction). Drift costs 0.25 ns per UI
+at the host/device endpoints or 0.42 ns per UI on the stress grid,
+counted over the actual interval between the re-centering edge and the
+last edge used. If a candidate retains the SOP phase instead, subtract
+the 25 ns, and label the resulting residuals (at 6x, 1.78 ns for drift
+and skew; if the rule can free-run seven UI, about +0.02 ns and
+−1.15 ns before skew) as specific to that rule. These are sensitivity
+checks. Gate 1 must show the acquisition rule, its actual drift interval
+and the remaining skew margin before selecting a rate.
 [USB 2.0, chapter 7](https://www.usb.org/document-library/usb-20-specification)
 and [TI SPRAAT5A, FS15/FS17/FS18](https://www.ti.com/lit/an/spraat5a/spraat5a.pdf).
 
@@ -580,8 +595,24 @@ chosen ceiling with its own mapped results.
 
 ## Gates before any RTL
 
-No RTL work starts before all six close. The EOP/reset thresholds are also
-undecided and are settled with gate 3.
+No RTL is merged into `rtl/` before all six close. The EOP/reset thresholds
+are also undecided and are settled with gate 3.
+
+*Candidate evidence for gate 4 (ordering).* Gate 4 needs mapped timing,
+area and activity for a candidate RX partition that does not yet exist,
+and the implementation issue is filed only after the budgets are
+ratified. Two kinds of evidence are therefore kept apart. **Provisional
+budgets** are set at gate 4 from the archived 12 MHz baseline (STA,
+synthesis, cell mix) plus a candidate netlist from a separate,
+operator-authorized *feasibility* issue. That issue is not the
+implementation issue: its output is evidence only (a throwaway candidate
+netlist, its synthesis and STA reports and a short activity run, kept
+under `verification/`, never in `rtl/`), it ships no behavior and it
+does not start before gates 1–3 name the rate and partition. The
+**implementation sign-off** measurements, with the finished sampler,
+post-layout extraction and the validation-plan activity, are the later
+checks listed in the validation plan. Provisional budgets can be revised
+by that sign-off, with a decision record saying why.
 
 1. **Primary-source USB limits and the updated phase budget.** Use the
    USB-IF values checked above for §7.1.11, Table 7-4 and Table 7-9, and the
@@ -590,8 +621,9 @@ undecided and are settled with gate 3.
    At the host/device endpoints (`1.0005/0.9975` and `0.9995/1.0025`)
    and the two-clock stress endpoints (`401/399` and `399/401`), show
    the margin for consecutive and paired edges using the clock
-   accounting above. Check initial SYNC acquisition with its own timing
-   interval. Compare a 48 MHz-compatible candidate (for example, a
+   accounting above. Check first-K recognition under the ±25 ns first-bit
+   sweep separately from timing recovery on later SYNC edges, using the
+   edge the rule re-centers on for the latter. Compare a 48 MHz-compatible candidate (for example, a
    different sampling rule) with any higher-rate candidate. Include
    clock generation and distribution cost for each candidate requiring
    a new reference frequency.
@@ -661,8 +693,10 @@ Its plan is preserved here so the acceptance grid is not lost:
   boundary. Sweep independent host offset and the separate fast-clock
   offset `e` where applicable. Inject fast-clock jitter at both S1
   bounds. Exercise consecutive and paired input jitter using the gate 1
-  clock accounting and check acquisition with ±25 ns first-bit SYNC
-  distortion in a separate run. Report the tested grid.
+  clock accounting. In a separate run, sweep the first K from 58.33 to
+  108.33 ns (±25 ns on SOP only, K-to-J edge nominal) and require correct
+  first-K recognition, then check timing recovery from the edge the rule
+  re-centers on. Report the tested grid.
 - [ ] Negative controls: corrupt, truncated and extra bytes are rejected
   by the scoreboard with `RxError` low.
 - [ ] Reuse #123's harness. Sweep both skew polarities up to the gate 1
@@ -733,6 +767,12 @@ and the zero-delay and SDF gate-level runs (#93, #53).
   gate 1 and validation checks; specifies packet abort at the UTMI
   boundary (`RxValid` low after `RxError` until end of packet) with a
   matching validation check. Status stays Proposed.
+- **2026-12-08 (Doctor, PR #546 second review)**: separates first-K
+  recognition from timing recovery on later SYNC edges, so the ±25 ns
+  first-bit distortion is no longer subtracted from the re-centered
+  margin (residuals labeled rule-specific), and gives gate 4 a
+  feasibility-evidence path with provisional budgets distinct from
+  implementation sign-off. Status stays Proposed.
 - **2026-12-08 (PR #546 review)**: corrects the reference-partition clock
   edge count, cites the archived STA power estimates, and identifies the
   timing and activity measurements needed for gate 4. Checks the USB
