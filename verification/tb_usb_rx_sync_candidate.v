@@ -10,12 +10,8 @@
 // This file is NOT a production change and NOT a decision. It lives under
 // `verification/`, not `rtl/`, on purpose: whether the block gets an RX
 // synchronizer at all, where it lives, and whether it is two independent
-// per-line chains or something that samples the pair coherently were open
-// questions for DR-0003 (#126). That record stays `Proposed`: the operator
-// selected direction A, transition-resynchronized oversampling (4x at
-// 48 MHz from an integrator-supplied clock as the reference case), without
-// ratifying it, and all six gates before any RTL are open. It now treats
-// the three as proposals, not decisions. The harness exists to
+// per-line chains or something that samples the pair coherently are open
+// questions for DR-0003's operator ruling (#126). The harness exists to
 // MEASURE the consequences of the simplest structural candidate --
 // including the ones it is expected to get wrong (manufactured SE0/SE1
 // when the two chains capture a J<->K transition on different clocks) --

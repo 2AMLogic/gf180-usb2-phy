@@ -192,7 +192,11 @@ list in issue #328).
   still open — and now treats the three as proposals, not decisions: one
   two-flop synchronizer per line on the fast clock, in a fast domain inside
   the block, with paired line-state qualification a candidate its gate 3
-  must still show. The wrapper puts a
+  must still show. The header of `tb_usb_rx_sync_candidate.v` and the
+  docstring of `test_usb_rx_sync_candidate.py` still say "for DR-0003's
+  operator ruling"; they are left unedited on purpose, since the live
+  `utmi-framing-functional` records pin their content hashes — read those
+  sentences as pointing at this paragraph. The wrapper puts a
   *candidate* in front of the unchanged `usb_utmi_phy`: two flops per
   input, on `rxdp` and on `rxdm` as independent chains, every stage
   resetting synchronously to J on `rst_n`=0 or UTMI `Reset`=1. `cand_en`=0
