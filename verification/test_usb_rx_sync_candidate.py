@@ -20,7 +20,10 @@ establishes that the one-sample-per-bit RX has no sampling margin against
 an independent host clock; a synchronizer adds latency and does not add
 margin, so the candidate is NOT expected to improve the clock-offset grid
 and is not presented as a frequency-slip fix. Ownership, clock domain, and
-paired/coherent sampling remain questions for the DR-0003 ruling (#126).
+paired/coherent sampling were questions for DR-0003 (#126); that record
+stays `Proposed` (direction A, transition-resynchronized oversampling,
+selected but not ratified; 4x at 48 MHz the reference case; six gates before
+any RTL all open) and treats the three as proposals, not decisions.
 
 What is ASSERTED (harness validity + structural/latency/reset controls):
 

@@ -183,9 +183,16 @@ list in issue #328).
 - `tb_usb_rx_sync_candidate.v` / `test_usb_rx_sync_candidate.py` /
   `request-usb-rx-sync-candidate.json` / `rx_sync_candidate_summary.py` —
   a **verification-only structural synchronization experiment** (issue
-  #123). Not a production change and not a decision: `rtl/` is untouched,
-  and whether the block gets an RX synchronizer, where, and in which form
-  are questions for DR-0003's operator ruling (#126). The wrapper puts a
+  #123). Not a production change and not a decision: `rtl/` is untouched.
+  Whether the block gets an RX synchronizer, where, and in which form were
+  open questions for DR-0003 (#126). That record stays `Proposed` — the
+  operator selected direction A, transition-resynchronized oversampling,
+  with 4x sampling at 48 MHz from an integrator-supplied clock as the
+  reference case, not a selected rate, and all six gates before any RTL
+  still open — and now treats the three as proposals, not decisions: one
+  two-flop synchronizer per line on the fast clock, in a fast domain inside
+  the block, with paired line-state qualification a candidate its gate 3
+  must still show. The wrapper puts a
   *candidate* in front of the unchanged `usb_utmi_phy`: two flops per
   input, on `rxdp` and on `rxdm` as independent chains, every stage
   resetting synchronously to J on `rst_n`=0 or UTMI `Reset`=1. `cand_en`=0
