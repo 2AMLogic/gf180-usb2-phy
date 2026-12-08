@@ -88,7 +88,10 @@ harness passed and the measured PHY tolerance failure carries forward.
 - **B. Bound the supported packet length.** Declare the PHY correct only up
   to some maximum wire length at the §7 tolerance. The measured grid
   suggests the usable bound is below ~74 wire bits at +/-5000 ppm, i.e.
-  roughly token/handshake-sized packets only, which excludes data packets
+  roughly token/handshake-sized packets only, which excludes data packets.
+  Even that is optimistic at some phases: 6 of the matrix's 216 one-byte
+  cases (8-9 stuffed wire bits) fail with `extra_bytes` at +5000 and
+  +5012.5 ppm, phase 1 eighth, in all three patterns
   and so does not make a USB device PHY. Listed for completeness; the
   evidence argues against it.
 - **C. Tighten the device reference tolerance.** Does not help: the
@@ -162,8 +165,14 @@ The full-speed-only `sky130-usb2-phy` ratifies a 12x minimum (144 MHz)
 and a cycle-to-cycle jitter budget below 5% of one bit time (4.17 ns)
 for its on-chip PLL. Its parameterized sampler also re-centers on each
 transition. Its 12x sweep passed at 5.5% relative offset and first failed
-at 6%, below the ideal 7.14% estimate. That gap motivates measuring the
-GF180 margin. Gate 1 should evaluate reuse at the selected rate with
+at 6%, below the ideal 7.14% estimate (0.5 UI / 7 UI). That gap is
+largely explained by the model below: at N = 12 with d = 6 and u = 1 the
+sample lands in (0.500, 0.583] UI, leaving 0.417 UI to the nearer bit
+boundary, and 0.417 / 7 gives 5.95%. That is inside the 0.5% sweep step
+around the first failure at 6%, so the model reproduces that datapoint.
+The 4x figure of 0.215 UI comes from the same model, but GF180's skew
+and detection uncertainty are not covered by that datapoint, so measure
+the GF180 margin. Gate 1 should evaluate reuse at the selected rate with
 GF180's paired-input qualification and external clock assumptions.
 OpenTitan's full-speed usbdev uses a 48 MHz input and adjusts sampling
 on line transitions, establishing a precedent for that architecture.
@@ -183,8 +192,10 @@ transition. A rule that re-centers on that K-to-J edge therefore sees
 the ordinary margin above, and the distortion becomes a first-K
 recognition question, handled under "Initial SYNC acquisition" below.
 A candidate that retains the SOP phase through SYNC instead carries the
-25 ns as a residual (about 5.2 ns short at 4x, and 1.36 ns to 1.15 ns
-over the one- to seven-UI stress intervals at 6x, before input skew);
+25 ns as a residual (about 5.2 ns short at 4x; at 6x, +1.36 ns at one UI
+falling to -1.15 ns at seven UI of stress drift, before input skew. The
+residual crosses zero near 4.3 UI, so it is positive margin only for
+free-run intervals shorter than that, and negative at the seven-UI bound);
 those residuals are specific to that rule, not to the rate. Gate 1
 must show that a sampling rule closes at the chosen rate. The S1 frequency
 follows that choice. Every figure costed at 4x in this
@@ -491,6 +502,13 @@ Measured, in zero-delay RTL:
   `mixed` had two-sample false SE0 runs with zero coincident host edges.
   They produced six and ten EOP pulses respectively. Gate 3 derives its
   threshold in ticks of the selected clock.
+- **Missed EOP with DM-only injection.** The same sweep's `candidate+inj_dm`
+  rows (750) show the opposite failure: 702 had zero EOP pulses (the EOP
+  was missed), 8 had exactly one, and 40 had 2, 5, 6, 7 or 8 pulses (8
+  rows each). The `candidate+inj_dp` rows (750) split 718 with one pulse,
+  16 with six and 16 with ten, which is the false-EOP slice above. Gate 3's
+  `G` bound (the shortest genuine EOP SE0 run that must still qualify)
+  turns on this missed-EOP mode as much as on the false-EOP one.
   [Archived skew sweep](../../verification/records/utmi-framing-functional/artifacts/20261009-123738-05087d5/skew-injection-sweep.json)
 
 Limits of that experiment:
@@ -555,6 +573,17 @@ and the other 55 baseline flops at 12 MHz. That gives
 clock-pin edges per UTMI cycle before any other RX state moves. Gate 4
 must recount after mapping the selected partition. A total-power ceiling
 also requires clock-tree capacitance, switched data loads and leakage.
+
+At 6x (72 MHz, 13.89 ns period), the comparison row whose modeled 26.78 ns
+clears the 0.17 ns shortfall, the same count gives
+`(55 + 6 × 14 + 6 × 22 + 4) / 69 = 3.99` times the baseline clock-pin
+edges per UTMI cycle, 35% above the 4x figure. The 20.83 ns timing target
+becomes 13.89 ns for the same 14 migrating flops, and the phase counter
+widens from 2 to 3 bits (one more flop, about 81 µm² at the baseline
+average, not included in the 26-flop planning count). This is a
+count-based estimate only, with no STA or synthesis behind it; gate 4
+must cost the selected rate. Each budget figure above remains a 4x
+reference case.
 
 Market context for gate 4: the TUSB1106 lists 6–8 mA operating and
 2.3–2.5 mA I/O supply current in full-speed TX/RX. The TUSB1210 lists
