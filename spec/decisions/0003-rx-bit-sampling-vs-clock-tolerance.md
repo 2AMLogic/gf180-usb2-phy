@@ -294,7 +294,11 @@ the residual after both clock offsets and the 1.0 ns clock allowance.
 
 **Initial SYNC acquisition.** Vary the first K bit by ±25 ns (five hubs
 at ±5 ns each) and check acquisition from subsequent transitions
-(§7.1.14.1, FS15). Use the
+(USB 2.0 §7.1.14.1; TI SPRAAT5A FS15, which lists the ±25 ns first-bit
+distortion for five hubs). The printed page of §7.1.14.1 and the per-hub
+allowance behind the five-hub decomposition were not extracted from the
+USB-IF text in this revision. Gate 1 must cite both with a printed page
+before the figure sets a rate. Use the
 actual acquisition interval for drift. At 6x, the 26.78 ns modeled
 margin after clock jitter leaves 1.78 ns for drift and skew after
 the first-bit distortion. One UI of drift costs 0.25 ns at the
@@ -415,7 +419,11 @@ DR-0004 amendment.
   reaches the transforms on the sampling edge, never an asynchronous
   reset pin). Open.
 - **TX.** Unchanged, in the 12 MHz domain; no TX timing change is proposed.
-  How RX behaves during the device's own TX was not traced here.
+  How RX behaves during the device's own TX was not traced here, and gate 3
+  owns it (below). The baseline RX pipeline is not `txoe`-gated:
+  `rx_receiving` is armed from `sync_next` and cleared only by `eop_pulse`
+  or `bus_reset` (`rtl/usb_utmi_phy.v:605-621`), and `txoe` only enables the
+  driver (`rtl/usb_utmi_phy.v:490`).
 
 ## Input synchronization: what #123 measured, and what it cannot show
 
@@ -498,8 +506,8 @@ follows, without deciding them:
 
 | Budget | Proposal | Basis | Unresolved |
 |---|---|---|---|
-| Timing | Close setup and hold at every spec §8.1 corner with the S1 clock uncertainty and related-clock constraints. The fast-period target is 20.83 ns at 4x | Selected S1 period and the 12 MHz baseline STA below | Map and time the candidate RX paths and crossings, including clock uncertainty and pin-to-pin skew. Compare the 12 MHz decode alternative if the fast partition misses timing |
-| Area | Proposed ceiling of +25% mapped cell area (about 3,196 µm²), excluding a clock generator | Estimate of about 2,942 µm² for 26 flops and 30 combinational cells, derived below | Synthesize the chosen sampler, including any additional byte buffering and reset logic |
+| Timing | Close setup and hold at every spec §8.1 corner with the S1 clock uncertainty and related-clock constraints. The fast-period target is 20.83 ns at 4x (**unsubstantiated:** no recorded slack covers the 14 migrating flops at that period) | The 20.83 ns figure is the selected S1 period (48 MHz). The 12 MHz baseline STA below records no slack for those flops | Map and time the candidate RX paths and crossings, including clock uncertainty and pin-to-pin skew. Compare the 12 MHz decode alternative if the fast partition misses timing |
+| Area | **No ceiling set; deferred to gate 4.** A +25% allowance (about 3,196 µm²) is not proposed, because the baseline's own cell mix breaches it. Excludes a clock generator | Planning range, derived below: about 2,942 µm² if the added logic needs only 30 combinational cells (that count has no derived basis), about 4,817 µm² (+37.7%) at the baseline's combinational-to-sequential ratio | Synthesize the chosen sampler, including any additional byte buffering and reset logic, then set the ceiling from mapped results (gate 4) |
 | Power | **Unsized.** Compare at matched PVT, voltage and sustained full-speed RX traffic, including the internal clock tree and excluding the external clock source | Archived STA estimates at 12 MHz and reference-partition clock-pin edge counts below | Establish a workload-matched baseline and clock-power breakdown, then set an integrator-approved ceiling in mW at the selected rate (gate 4). Verify with post-layout activity in the implementation follow-up |
 
 The [archived post-layout STA](../../verification/records/post-layout-pvt/records/20261015-011505-32db02a.md)
@@ -507,7 +515,11 @@ reports whole-PHY fmax of 42.6164 MHz at `tt_025C_1v80` and 17.3513 MHz
 at `ss_125C_1v62`. The extracted slow-corner worst path runs from
 `_357_` to `_356_`, which the [mapped DEF](../../layout/digital/usb_utmi_phy.def)
 identifies as TX state flops `tx_state[2]` and `tx_state[1]`. That path
-stays at 12 MHz. The existing STA leaves fast-domain RX timing open.
+stays at 12 MHz, so the one recorded `ss_125C_1v62` setup path (25.7004 ns
+slack against the 83.333 ns period) belongs to a domain this change does not
+touch. No archived STA path reports slack for any of the 14 migrating RX flops
+at 20.83 ns, so the Timing target is marked unsubstantiated, as the Power row
+is marked unsized. The existing STA leaves fast-domain RX timing open.
 Gate 4 must identify which candidate paths need one fast period, prove
 the launch and capture enables for any multicycle exceptions, and time
 the retimed paths and crossings at the selected rate.
@@ -549,9 +561,18 @@ For planning, allow 14 fast-control flops (6 input synchronizers, two per line f
 the phase counter, and 3 for strobes and reset state), 8 byte-staging
 flops, 4 transfer-control flops (26 flops in all) and 30 combinational
 cells. At the baseline averages those cost about 2,119 µm² and 823 µm²,
-respectively, 2,942 µm² in total. The earlier +15% allowance
-(1,917 µm²) would already be exceeded by the flops. The +25% ceiling
-allows about 254 µm² of headroom over the estimate. The per-flop average
+respectively, 2,942 µm² in total. The 30-cell count is a placeholder with no
+derived basis. The mapped baseline has 330 cells, 69 of them sequential, so
+261 are combinational, a 3.78 combinational-to-sequential ratio. Applying that
+ratio to 26 added flops gives about 98 combinational cells (26 × 3.78 = 98.3). At
+the baseline averages (27.43 µm² per combinational cell) the total is
+about 2,119 + 2,698 = 4,817 µm², which is +37.7% of 12,782.65 µm². Whether the
+added partition is lighter in logic than the baseline mix is not shown here.
+The earlier +15% allowance (1,917 µm²) would already be exceeded by the flops.
+A +25% ceiling (3,196 µm²) would leave only about 254 µm² over the 30-cell
+estimate, 9.3 combinational cells, and would be breached by the ratio-based
+figure. So this record sets no ceiling: the estimate range above is planning
+input only, and gate 4 sets the ceiling from mapped results. The per-flop average
 blends 56 plain `dffq` with 13 reset or set flops (11 `dffrnq`, 2 `dffsnq`), so a different mix shifts the
 estimate. Gate 4 reviews the
 estimate using the mapped baseline. The implementation must verify the
@@ -563,7 +584,9 @@ No RTL work starts before all six close. The EOP/reset thresholds are also
 undecided and are settled with gate 3.
 
 1. **Primary-source USB limits and the updated phase budget.** Use the
-   USB-IF values checked above for §7.1.11, Table 7-4 and Table 7-9.
+   USB-IF values checked above for §7.1.11, Table 7-4 and Table 7-9, and the
+   first-bit SYNC distortion of §7.1.14.1 with its printed page and per-hub
+   allowance.
    At the host/device endpoints (`1.0005/0.9975` and `0.9995/1.0025`)
    and the two-clock stress endpoints (`401/399` and `399/401`), show
    the margin for consecutive and paired edges using the clock
@@ -600,7 +623,10 @@ undecided and are settled with gate 3.
    reset path for UTMI `Reset` and `rst_n`. At the selected rate, derive
    `F` and `G` from the gate 1 bounds. Require zero false EOPs and exactly
    one EOP for 82–250 ns SE0 followed by J across sampling phases, including
-   a stretched last data bit (§§7.1.9, 7.1.13.2, 7.1.14). Check the reset
+   a stretched last data bit (§§7.1.9, 7.1.13.2, 7.1.14). Trace RX behavior
+   during the device's own TX, covering `RxActive`, the abort latch and
+   SE0 qualification now in the fast domain: state what the receiver sees
+   while the device drives, and add the matching validation item. Check the reset
    threshold in elapsed time at the fastest allowed clock and earliest
    detection phase against §7.1.7.5 and Table 7-14 (2.5 µs minimum).
 4. **Budgets.** Map and time the chosen RX partition at the selected rate
@@ -665,6 +691,10 @@ Its plan is preserved here so the acceptance grid is not lost:
   bound. Require correct J/K polarity, SYNC acquisition, bit-edge timing
   and a single EOP; a model that feeds J/K from `rxdp`/`rxdm` alone must
   fail this check (negative control).
+- [ ] RX during the device's own TX: drive packets from the device while
+  the line carries its own J/K/SE0 pattern, and require no spurious
+  `RxActive`, `RxValid`, `RxError` or EOP in the fast domain, against the
+  gate 3 trace of that behavior.
 - [ ] The existing codec, UTMI, stuffing-error/recovery, EOP and reset
   regressions pass; the vendored hashes are unchanged
   (`python3 scripts/reuse-check.py .`).
