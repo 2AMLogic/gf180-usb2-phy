@@ -1,8 +1,28 @@
 # Statistical claims (T1 item 6) — digital partition: not applicable
 
-<!-- statistical-na: spec_sha256=c35a12ba9f5a83c3b7c7ca0a648395d64a1b4ae66371f4c050206c61f15e1d08 -->
+<!-- statistical-na: spec_sha256=2eaa91de9f1664bc51691144cb713e507fc1ec07dc436d8ea2f1e06d905a300c -->
 
-## Current statement (2026-11-18) — supersedes the statements of record below
+## Current statement (2026-12-08) — supersedes the statements of record below
+
+**Why superseded.** Issue #547 (PR #550) reworded the DR-0003 row of §12.1 of
+`spec/usb2-device-phy.md` to the post-ruling state (`PROPOSED — direction
+selected, not ratified`; Affects column mirroring the record). That changed the
+spec's SHA-256 from `c35a12ba…` to `2eaa91de…`. The binding check
+(`verification/check_statistical_na.py`) refuses a pin that no longer matches,
+so the statement is re-read and re-pinned here.
+
+**Re-read result.** The statement below still holds. Only the one DR-0003 row
+of the §12.1 index changed; §4, §5, §7 and §8.2 are byte-identical. No digital
+row was added and no row whose pass/fail depends on a random device parameter.
+The digital partition still has no statistical row.
+
+**Binding.** The marker on line 3 pins the SHA-256 of the spec as changed by
+issue #547. If the spec changes again, this statement must be re-read and
+superseded the same way.
+
+## Superseded statement (2026-11-18, pinned to spec_sha256 c35a12ba…) — kept as history
+
+Its marker is shown as plain text (`spec_sha256=c35a12ba9f5a83c3b7c7ca0a648395d64a1b4ae66371f4c050206c61f15e1d08`) so the checker sees exactly one live marker. Its body follows unchanged.
 
 **Why superseded.** Issue #381 renumbered the analog-statistical-rows record
 from DR-0007 to DR-0011 and added DR-0012 (`spec/decisions/0012-renumber-analog-statistical-rows-record.md`).
@@ -20,7 +40,7 @@ a random device parameter. The digital partition still has no statistical row.
 `spec/decisions/0011-analog-statistical-rows.md`, renumbered from DR-0007;
 its classification is unchanged.)
 
-**Binding.** The marker on line 3 pins the SHA-256 of the spec as changed by
+**Binding.** The marker on line 3 pinned the SHA-256 of the spec as changed by
 issue #381. If the spec changes again, this statement must be re-read and
 superseded the same way.
 
