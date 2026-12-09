@@ -1,12 +1,12 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-07T23:55:24Z (snapshot; compare against live labels)_
+_Generated: 2026-12-09T19:43:21Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#546**: docs(spec): record DR-0003 oversampling direction, phase budget and gates *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -42,7 +42,6 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#126**: Resolve DR-0003: transition-resynchronized RX oversampling for independent host clocks
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay
 
 ## PRs Awaiting Review
@@ -55,13 +54,12 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#546**: docs(spec): record DR-0003 oversampling direction, phase budget and gates — closes #126 *(held: champion ratification hold)*
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
-- **#126**: Resolve DR-0003: transition-resynchronized RX oversampling for independent host clocks *(curated)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#504**: Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py *(curated)* *(held)*
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay *(curated)*
@@ -83,15 +81,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 8 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 4 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 3 |
 | Architect / Hermit proposals | 6 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
