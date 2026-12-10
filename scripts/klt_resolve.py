@@ -27,7 +27,6 @@ Zero dependencies beyond the Python 3 standard library.
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -40,7 +39,7 @@ _PIN_LINE = re.compile(r'^\s*KLT_VERSION="([^"]+)"', re.MULTILINE)
 
 
 class KltVersionError(Exception):
-    """A report's klt version does not match the repo pin (or is absent)."""
+    """The repository pin is unavailable or a report fails its version check."""
 
 
 def klt_argv() -> list[str]:
@@ -63,39 +62,16 @@ def normalize_version(version: str) -> str:
     return version.split("+", 1)[0].strip()
 
 
-def pinned_klt_version(setup_env: Path = SETUP_ENV,
-                       klt: list[str] | None = None) -> str:
-    """The repo's pinned klt version, parsed from ``KLT_VERSION=`` in
-    ``scripts/setup-env.sh`` (one source of truth).
-
-    Falls back to asking the resolved klt itself (``<klt> --version``)
-    only if the pin cannot be parsed from the file; raises
-    :class:`KltVersionError` if both routes fail.
-    """
+def pinned_klt_version(setup_env: Path = SETUP_ENV) -> str:
+    """Read KLT_VERSION from the setup file or raise KltVersionError."""
     try:
         text = setup_env.read_text(encoding="utf-8")
-    except OSError:
-        text = ""
+    except (OSError, UnicodeDecodeError) as exc:
+        raise KltVersionError(f"cannot read KLT_VERSION from {setup_env}: {exc}") from exc
     match = _PIN_LINE.search(text)
-    if match:
-        return match.group(1)
-
-    argv = (klt if klt is not None else klt_argv()) + ["--version"]
-    try:
-        proc = subprocess.run(argv, capture_output=True, text=True)
-    except OSError as exc:
-        raise KltVersionError(
-            f"cannot determine the pinned klt version: no KLT_VERSION in "
-            f"{setup_env} and `{' '.join(argv)}` did not run: {exc}"
-        ) from exc
-    tokens = (proc.stdout or "").strip().split()
-    if proc.returncode != 0 or not tokens:
-        raise KltVersionError(
-            "cannot determine the pinned klt version: no KLT_VERSION in "
-            f"{setup_env} and `{' '.join(argv)}` failed (exit "
-            f"{proc.returncode}): {(proc.stderr or proc.stdout or '').strip()[:200]}"
-        )
-    return tokens[-1]
+    if not match:
+        raise KltVersionError(f'expected KLT_VERSION="<version>" in {setup_env}')
+    return match.group(1)
 
 
 def report_klt_version(report: dict) -> str | None:

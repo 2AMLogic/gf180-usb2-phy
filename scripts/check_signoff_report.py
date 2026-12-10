@@ -132,7 +132,7 @@ def main() -> int:
 
     klt = [args.klt] if args.klt else klt_argv()
     try:
-        pinned = pinned_klt_version(klt=klt)
+        pinned = pinned_klt_version()
     except KltVersionError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
