@@ -718,7 +718,7 @@ def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float
     """
     global CLUSTER_GAP_UM
     original = CLUSTER_GAP_UM
-    pinned = pinned_klt_version(klt=klt)
+    pinned = pinned_klt_version()
     try:
         print(f"{'gap_um':>7}  {'block':24} {'polygons':>8} {'missing_tie':>11}  erc_status")
         for gap in gaps:
@@ -928,7 +928,7 @@ def main(argv: list[str] | None = None) -> int:
 
     klt = resolve_klt_command(args.klt)
     try:
-        pinned = pinned_klt_version(klt=klt)
+        pinned = pinned_klt_version()
     except KltVersionError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1

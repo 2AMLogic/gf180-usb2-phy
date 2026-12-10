@@ -28,7 +28,10 @@ Exit codes: 0 all cases behave as specified, 1 otherwise.
 
 from __future__ import annotations
 
+import os
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -89,6 +92,29 @@ class TestKltRun(unittest.TestCase):
         self.assertEqual(krun.main(argv), 0)
         invoked = (self.dir / "invoked.txt").read_text().splitlines()
         self.assertEqual(invoked, argv)
+
+    def test_missing_repository_pin_stops_the_wrapper(self):
+        scripts = self.dir / "scripts"
+        scripts.mkdir()
+        for name in ("klt_resolve.py", "klt_run.py"):
+            shutil.copy(SCRIPT_DIR / name, scripts)
+        setup_env = scripts / "setup-env.sh"
+        setup_env.write_text("#!/bin/sh\n", encoding="utf-8")
+        _stub_klt(self.dir, "klt 9.9.9").rename(self.dir / "klt")
+
+        # Isolate the child from site packages so it resolves the fixture on PATH.
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", str(scripts / "klt_run.py"), "erc", "fixture.gds"],
+            cwd=self.dir,
+            env={**os.environ, "PATH": str(self.dir)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("KLT_VERSION", result.stderr)
+        self.assertIn(str(setup_env), result.stderr)
+        self.assertFalse((self.dir / "invoked.txt").exists())
 
     def test_local_version_segment_still_runs(self):
         """`1.2.3+gabc` is the pin `1.2.3` -- the wrapper must not reject it."""
