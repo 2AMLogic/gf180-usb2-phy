@@ -200,6 +200,7 @@ class _PinsFixture(unittest.TestCase):
     """A temp tree holding just the three pin files `_pins` reads, in sync."""
 
     KLT = "0.9.0"
+    KLT_SHA = "0123456789abcdef0123456789abcdef01234567"
     ENGINE = "0.30.12"
     PDK = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 
@@ -211,8 +212,10 @@ class _PinsFixture(unittest.TestCase):
         self.write_setup(self.ENGINE)
         self.write_env_doc(self.ENGINE)
 
-    def write_ci(self, engine: str | None) -> None:
-        installs = [f'"klayout-tools=={self.KLT}"']
+    def write_ci(
+        self, engine: str | None, klt_install: str = f"klayout-tools=={KLT}"
+    ) -> None:
+        installs = [f'"{klt_install}"']
         if engine:
             installs.append(f'"klayout=={engine}"')
         installs.append('"cocotb==2.0.1"')
@@ -223,8 +226,10 @@ class _PinsFixture(unittest.TestCase):
             "            " + " \\\n            ".join(installs) + "\n"
         )
 
-    def write_setup(self, engine: str | None) -> None:
-        lines = [f'KLT_VERSION="{self.KLT}"']
+    def write_setup(
+        self, engine: str | None, klt_assignment: str = f'KLT_VERSION="{KLT}"'
+    ) -> None:
+        lines = [klt_assignment]
         if engine:
             lines.append(f'KLAYOUT_VERSION="{engine}"')
         lines += ['COCOTB_PIN="2.0.1"', f'VOLARE_GF180MCU_VERSION="{self.PDK}"']
@@ -232,8 +237,10 @@ class _PinsFixture(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(lines) + "\n")
 
-    def write_env_doc(self, engine: str | None) -> None:
-        lines = [f'pip install "klayout-tools=={self.KLT}"']
+    def write_env_doc(
+        self, engine: str | None, klt_install: str = f"klayout-tools=={KLT}"
+    ) -> None:
+        lines = [f'pip install "{klt_install}"']
         if engine:
             lines.append(f'pip install "klayout=={engine}"')
         lines.append(f"volare enable {self.PDK}")
@@ -274,6 +281,19 @@ class PinSyncTests(_PinsFixture):
                 "gf180mcu_open_pdks": self.PDK,
             },
         )
+
+    def test_matching_documented_klt_git_pins_fail(self):
+        git_install = (
+            f"klayout-tools @ git+https://example.org/klayout-tools.git@{self.KLT_SHA}"
+        )
+        self.write_ci(self.ENGINE, git_install)
+        self.write_setup(self.ENGINE, f'KLT_REV="{self.KLT_SHA}"')
+        self.write_env_doc(self.ENGINE, git_install)
+        self.assert_refuses("no pinned `klayout-tools==X` install")
+
+    def test_klt_rev_in_setup_fails_with_a_release_pin_in_ci(self):
+        self.write_setup(self.ENGINE, f'KLT_REV="{self.KLT_SHA}"')
+        self.assert_refuses("no KLT_VERSION pin")
 
     def test_a_desynced_setup_env_ci_engine_pair_fails(self):
         self.write_ci("0.30.13")
