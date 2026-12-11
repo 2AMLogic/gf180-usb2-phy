@@ -9,6 +9,16 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-11
+
+- **PR #554**: fix(signoff): require klayout-tools release pins in the item 9 audit
+- **Issue #553** (closed): Remove legacy Git-revision pins from the T1 item 9 inventory audit
+
+### 2026-12-10
+
+- **PR #552**: fix: require a readable repository pin for klt verification
+- **Issue #486** (closed): Remove the executable fallback when the repository klt version pin is missing
+
 ### 2026-12-08
 
 - **PR #550**: docs: describe DR-0003 as direction-selected in its downstream references
