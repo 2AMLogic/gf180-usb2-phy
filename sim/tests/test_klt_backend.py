@@ -1002,6 +1002,31 @@ class KltCliTests(_KltFixture):
                     rendered = report.render_record(records[-1], self.tb.experiment)
                     self.assertIn(f"open_pdks `f6eeac7` ({expected_pdk},", rendered)
 
+    def test_request_transport_refuses_klt_pdk_root_before_launch(self):
+        other = fake_pdk(self.root / "other" / self.pdk.variant)
+        single = ("--corners", "tt", "--temps", "27", "--supply-tol", "0")
+        for transport in ("request", "auto"):
+            with self.subTest(transport=transport, override=True):
+                stop = AssertionError("dispatched")
+                with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=stop) as request, \
+                     mock.patch.object(cli.klt_backend, "run_decks_klt", side_effect=stop) as decks:
+                    code, _, err = self.main(*single, "--klt-transport", transport,
+                                             "--klt-pdk-root", str(other.path.parent))
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                self.assertIn("--klt-pdk-root", err)
+                self.assertIn("decks transport", err)
+                self.assertIn("'request'", err)
+                self.assertIn("Remove --klt-pdk-root", err)
+                self.assertIn("--klt-transport decks", err)
+                request.assert_not_called()
+                decks.assert_not_called()
+            with self.subTest(transport=transport, override=False):
+                with mock.patch.object(cli.klt_backend, "run_grid_klt",
+                                       side_effect=self.fake_run_grid_klt) as request:
+                    code, _, err = self.main(*single, "--klt-transport", transport)
+                self.assertEqual(code, cli.EXIT_OK, err)
+                request.assert_called_once()
+
     def test_invalid_local_deck_override_is_refused_before_launch(self):
         self.set_fleet_env("local")
         self._write_manifest(klt_measure=None)
