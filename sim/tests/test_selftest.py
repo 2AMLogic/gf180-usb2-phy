@@ -14,7 +14,8 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 
 
 class SelftestTests(unittest.TestCase):
-    def run_selftest(self, *options, backend="batch", missing=None, override=None):
+    def run_selftest(self, *options, backend="batch", missing=None, non_executable=None,
+                     override=None):
         with tempfile.TemporaryDirectory() as tmp:
             trace = Path(tmp, "args")
             Path(tmp, "dirname").symlink_to(shutil.which("dirname"))
@@ -34,7 +35,9 @@ class SelftestTests(unittest.TestCase):
             )
             python.chmod(0o755)
             for tool in ("klt", "ngspice"):
-                if tool != missing:
+                if tool == non_executable:
+                    Path(tmp, tool).touch(mode=0o644)
+                elif tool != missing:
                     Path(tmp, tool).symlink_to("/bin/true")
             # Include a runnable override and a non-executable file.
             alternate = Path(tmp, "sim tools", "custom-ngspice")
@@ -75,26 +78,30 @@ class SelftestTests(unittest.TestCase):
 
     def test_missing_prerequisites_skip_or_fail_before_smoke(self):
         cases = (
-            ("local", ("--quick",), "ngspice", None),
-            ("local-parallel", ("--quick",), "ngspice", None),
-            ("batch", (), "ngspice", None),
-            ("remote", (), "ngspice", None),
-            ("batch", (), "klt", None),
-            ("batch", (), "PDK", None),
-            ("batch", (), None, "{tmp}/invalid-ngspice"),
+            ("local", ("--quick",), {"missing": "ngspice"}),
+            ("local-parallel", ("--quick",), {"missing": "ngspice"}),
+            ("batch", (), {"missing": "ngspice"}),
+            ("remote", (), {"missing": "ngspice"}),
+            ("batch", (), {"missing": "klt"}),
+            ("batch", (), {"missing": "PDK"}),
+            ("batch", (), {"override": "{tmp}/invalid-ngspice"}),
+            ("local", ("--quick",), {"non_executable": "klt"}),
+            ("local", ("--quick",), {"non_executable": "ngspice"}),
+            ("local", ("--quick",), {"override": "invalid-ngspice"}),
         )
-        for backend, options, missing, override in cases:
+        for backend, options, fixture in cases:
             for required in (False, True):
-                with self.subTest(backend=backend, missing=missing, override=override,
-                                  required=required):
+                with self.subTest(backend=backend, fixture=fixture, required=required):
                     flags = (*options, "--require-pdk") if required else options
                     proc, trace, _ = self.run_selftest(
-                        *flags, backend=backend, missing=missing, override=override
+                        *flags, backend=backend, **fixture
                     )
                     self.assertEqual(proc.returncode, int(required), proc.stdout + proc.stderr)
                     self.assertIn("FAIL: missing simulation prerequisites" if required else
                                   "SKIP: simulation prerequisites missing", proc.stdout)
-                    self.assertIn(missing or "KLT_NGSPICE_BINARY", proc.stdout)
+                    expected = (fixture.get("missing") or fixture.get("non_executable")
+                                or "KLT_NGSPICE_BINARY")
+                    self.assertIn(expected, proc.stdout)
                     self.assertEqual(trace, [str(SIM_DIR / "run_corners.py"), "--print-env"])
 
     def test_runnable_ngspice_override_allows_smoke_without_ngspice_on_path(self):

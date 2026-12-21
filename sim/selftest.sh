@@ -43,7 +43,11 @@ missing=()
 if ! python3 "${SIM_DIR}/run_corners.py" --print-env >/dev/null; then
   missing+=("gf180mcu PDK")
 fi
-if ! type -P klt >/dev/null; then
+is_executable() {
+  local path
+  path=$(type -P -- "$1") && [[ -f "$path" && -x "$path" ]]
+}
+if ! is_executable klt; then
   missing+=("klt on PATH")
 fi
 
@@ -61,7 +65,7 @@ print(Path(os.path.expanduser(os.path.expandvars(sys.argv[1]))).absolute())
 ' "${ngspice}")
   export KLT_NGSPICE_BINARY="${ngspice}"
 fi
-if ! type -P -- "${ngspice}" >/dev/null; then
+if ! is_executable "${ngspice}"; then
   missing+=("ngspice (check PATH or KLT_NGSPICE_BINARY)")
 fi
 

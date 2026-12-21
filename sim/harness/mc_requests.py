@@ -87,10 +87,13 @@ def build_request(tb, pdk, manifest: dict, n: int, seed: int,
     # `scale` that this campaign needs: `klt sim` reports the raw `.meas` value,
     # so unscaled, the ratified +/-200 mV bound would be graded against volts
     # (commit 3a6e489, and the regraded 2026-11-05 campaign in README.md).
-    measurements = [
-        klt_backend.measurement(name, entry, checks.get(name))
-        for name, entry in manifest["klt_measure"].items()
-    ]
+    measurements = []
+    for name, entry in manifest["klt_measure"].items():
+        # The differential MC campaign measures interpolated crossings. Its
+        # PVT probe instead saturates at the endpoint when no crossing exists.
+        if isinstance(entry, dict) and "mc_spice" in entry:
+            entry = dict(entry, spice=entry["mc_spice"])
+        measurements.append(klt_backend.measurement(name, entry, checks.get(name)))
     return {
         "netlist": "body.spice",
         "engine": "ngspice",

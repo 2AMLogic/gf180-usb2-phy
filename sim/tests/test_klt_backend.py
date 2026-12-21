@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Unit tests for the klt sim backend (sim/harness/klt_backend.py) and its CLI dispatch.
 
-These tests use a fixture PDK and stub simulations with canned JSON reports.
-When klt is installed, a dry-run also checks local model-library resolution.
+These tests use a fixture PDK. Most simulations use canned JSON reports.
+With klt installed, a dry-run checks model-library resolution. With ngspice
+as well, a single-point probe checks the differential receiver's thresholds.
 
     python3 -m unittest discover -s sim/tests -v
 
@@ -325,6 +326,17 @@ class MonteCarloRequestSharesHarnessLimitsTests(_KltFixture):
                 for name, entry in KLT_MEASURE.items()
             ],
         )
+
+    def test_diff_receiver_mc_keeps_interpolated_crossings(self):
+        tb = testbench.load(SIM_DIR / "diff-receiver-sensitivity")
+        manifest = json.loads((tb.directory / "tb.json").read_text())
+        request = mc_requests.build_request(tb, self.pdk, manifest, 10, 7)
+        measures = {m["name"]: m for m in request["measurements"]}
+        for i, cm in enumerate(("080", "165", "250"), start=1):
+            name = f"vth_cm{cm}_mv"
+            self.assertEqual(measures[name]["spice"],
+                             f".meas dc {name} WHEN v(rxd{i})=v(mid) CROSS=1")
+            self.assertEqual(measures[name]["limits"], {"min": -0.2, "max": 0.2})
 
     def test_limits_are_divided_by_scale_not_shipped_in_the_check_unit(self):
         by_name = {m["name"]: m for m in self.mc_request()["measurements"]}
@@ -708,6 +720,33 @@ class KltCliTests(_KltFixture):
                                      "--temps", "27", "--supply-tol", "0")
         self.assertEqual(code, cli.EXIT_OK, err)
         self.assertEqual(self.calls[0]["backend"], "local")
+
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for an offline receiver probe")
+    def test_diff_receiver_default_preserves_thresholds_without_a_crossing(self):
+        # This ideal receiver is always low at CM 0.8 V, crosses between
+        # sweep samples at CM 1.65 V, and is always high at CM 2.5 V.
+        dut = self.root / "receiver.spice"
+        dut.write_text(".subckt differential_receiver vdd vss dp dm out\n"
+                       "bout out vss v=v(vdd)*(v(dp) > 1.7117)\n.ends\n")
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        self.set_fleet_env("local")
+        os.environ["KLT_NGSPICE_BINARY"] = shutil.which("ngspice")
+        args = ["diff-receiver-sensitivity", "--dut", str(dut), "--corners", "tt",
+                "--temps", "27", "--supply", "2.97", "--supply-tol", "0", "--no-write"]
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(report, "build_record",
+                                                     wraps=report.build_record) as build_record:
+            code = cli.main(args)
+        self.assertEqual(code, cli.EXIT_CHECK_FAILED, out.getvalue())
+        point, = build_record.call_args.kwargs["results"]
+        self.assertEqual(point.measurements, {
+            "vth_cm080_mv": 500, "vth_cm165_mv": 124, "vth_cm250_mv": -500,
+            "hi_cm080": 0, "lo_cm080": 0, "hi_cm165": 1, "lo_cm165": 0,
+            "hi_cm250": 1, "lo_cm250": 1,
+        })
 
     def test_job_flags_are_rejected(self):
         for flag in ("-j", "--jobs"):
