@@ -412,7 +412,8 @@ class PlanDeliveryTests(unittest.TestCase):
     def _generate(self, *args, shorts=(), drc_status="clean"):
         import klayout.db as kdb
 
-        def fake_routing(klt_gds, out_gds, response, compose_request, klt_routed, digest):
+        def fake_routing(klt_gds, out_gds, response, compose_request,
+                         klt_routed, digest, hints=None):
             layout = kdb.Layout()
             layout.read(klt_gds)
             top = layout.top_cell()
