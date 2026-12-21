@@ -629,14 +629,74 @@ class KltCliTests(_KltFixture):
         self._write_manifest(klt_measure=None)
         args = ("--corners", "tt", "--temps", "27", "--supply-tol", "0")
         discovered_root = str(self.pdk.path.parent.resolve())
-        for flags, expected in (((), discovered_root),
-                                (("--backend", "klt:local-parallel"), discovered_root),
-                                (("--klt-pdk-root", "/override"), "/override")):
+        for flags in ((), ("--backend", "klt:local-parallel")):
             with self.subTest(flags=flags):
                 with mock.patch.object(cli.klt_backend, "run_decks_klt",
                                        side_effect=klt_backend.KltError("stub")) as decks:
                     self.main(*args, *flags)
-                self.assertEqual(decks.call_args.kwargs["pdk_root"], expected)
+                self.assertEqual(decks.call_args.kwargs["pdk_root"], discovered_root)
+
+    def test_local_deck_override_records_the_executor_pdk(self):
+        other = fake_pdk(self.root / "other" / self.pdk.variant)
+        (other.path / "SOURCES").write_text("open_pdks f6eeac7\n")
+        expected_root = other.path.parent.resolve()
+        expected_pdk = expected_root / other.variant
+        os.environ.update(GF180_PDK_PATH=str(self.pdk.path), PDK_ROOT=str(other.path.parent))
+        args = ("--corners", "tt", "--temps", "27", "--supply-tol", "0",
+                "--klt-pdk-root", str(other.path.parent))
+        records = []
+        build_record = report.build_record
+
+        def capture_record(**kwargs):
+            record = build_record(**kwargs)
+            records.append(record)
+            return record
+
+        def fake_invoke(request, outdir, backend, workdir, list_key, hosts):
+            (deck,) = json.loads(request.read_text())["decks"]
+            stdout = outdir / "stdout.bin"
+            outdir.mkdir(parents=True, exist_ok=True)
+            stdout.write_text("m_vth_mv = 1\nm_vhi = 3\nm_vlo = 0\n")
+            result = {"mode": "decks", "status": "pass", "units": [
+                {"id": deck["id"], "exit_code": 0, "stdout": stdout.name}
+            ]}
+            return subprocess.CompletedProcess([], 0), result, 0.0
+
+        for backend in (None, "local", "local-parallel"):
+            if backend is None:
+                self.clear_fleet_env()
+            else:
+                self.set_fleet_env(backend)
+            for transport in ("auto", "decks"):
+                self._write_manifest(klt_measure=None if transport == "auto" else KLT_MEASURE)
+                with self.subTest(backend=backend, transport=transport):
+                    with mock.patch.object(cli, "find_pdk", side_effect=find_pdk), \
+                         mock.patch.object(klt_backend, "_invoke_klt", side_effect=fake_invoke) as invoke, \
+                         mock.patch.object(report, "build_record", side_effect=capture_record):
+                        code, _, err = self.main(*args, "--klt-transport", transport)
+                    self.assertEqual(code, cli.EXIT_OK, err)
+                    self.assertEqual(find_pdk().path, self.pdk.path)
+                    request = invoke.call_args.args[0]
+                    spec = json.loads(request.read_text())
+                    self.assertEqual(Path(spec["models"]["pdk_root"]), expected_root)
+                    deck = (request.parent / spec["decks"][0]["deck"]).read_text()
+                    self.assertIn(f'.include "{expected_pdk / "libs.tech/ngspice/design.ngspice"}"', deck)
+                    self.assertIn(f'.lib "{expected_pdk / klt_backend.MODELS_LIB}"', deck)
+                    recorded = records[-1]["environment"]["pdk"]
+                    self.assertEqual(Path(recorded["path"]), expected_pdk)
+                    self.assertEqual(recorded["open_pdks_version"], "f6eeac7")
+                    rendered = report.render_record(records[-1], self.tb.experiment)
+                    self.assertIn(f"open_pdks `f6eeac7` ({expected_pdk},", rendered)
+
+    def test_invalid_local_deck_override_is_refused_before_launch(self):
+        self.set_fleet_env("local")
+        self._write_manifest(klt_measure=None)
+        with mock.patch.object(klt_backend, "run_decks_klt", side_effect=AssertionError("launched")) as decks:
+            code, _, err = self.main("--corners", "tt", "--temps", "27", "--supply-tol", "0",
+                                     "--klt-pdk-root", str(self.root / "missing"))
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("--klt-pdk-root", err)
+        decks.assert_not_called()
 
     def test_klt_error_stops_without_local_fallback(self):
         boom = klt_backend.KltError("klt sim produced no JSON report")

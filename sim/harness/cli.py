@@ -18,7 +18,7 @@ from . import (
     runner,
     testbench as tb_mod,
 )
-from .pdk import PdkNotFound, find_pdk
+from .pdk import Pdk, PdkNotFound, find_pdk
 from .runner import NgspiceMissing
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -175,8 +175,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="PDK root on the executor for the decks transport. A local probe "
-        "defaults to the discovered root. Fleet decks use $PDK_ROOT unless "
-        "an explicit path is supplied.",
+        "defaults to the discovered root and records the actual installation "
+        "used when overridden. Fleet decks use $PDK_ROOT unless an explicit "
+        "path is supplied.",
     )
     parser.add_argument(
         "--klt-transport",
@@ -306,6 +307,24 @@ def run(args: argparse.Namespace) -> int:
 
     try:
         backend = klt_backend.effective_klt_backend(name or None, len(points))
+        manifest = json.loads((tb.directory / tb_mod.MANIFEST_NAME).read_text())
+        transport = klt_backend.select_transport(args.klt_transport, manifest)
+        pdk_root = args.klt_pdk_root
+        if transport == "decks":
+            local_root = klt_backend.local_pdk_root(pdk, backend)
+            if pdk_root is None:
+                pdk_root = local_root
+            elif local_root is not None:
+                # A local override selects the installation used by both the
+                # deck and the evidence record, including its SOURCES revision.
+                pdk_root = str(Path(pdk_root).expanduser().resolve())
+                pdk = Pdk(path=Path(pdk_root) / pdk.variant, variant=pdk.variant,
+                          source="--klt-pdk-root")
+                if not pdk.model_lib.is_file() or not pdk.design_include.is_file():
+                    raise klt_backend.KltError(
+                        f"--klt-pdk-root {pdk_root!r} has no usable {pdk.variant} "
+                        f"installation (expected {pdk.model_lib} and {pdk.design_include})"
+                    )
     except klt_backend.KltError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
@@ -372,8 +391,6 @@ def run(args: argparse.Namespace) -> int:
 
     wall_start = time.monotonic()
     try:
-        manifest = json.loads((tb.directory / tb_mod.MANIFEST_NAME).read_text())
-        transport = klt_backend.select_transport(args.klt_transport, manifest)
         kwargs = dict(
             backend=backend,
             runner_version_check=args.klt_runner_version_check,
@@ -383,9 +400,6 @@ def run(args: argparse.Namespace) -> int:
             log_dir=log_dir,
         )
         if transport == "decks":
-            pdk_root = args.klt_pdk_root
-            if pdk_root is None:
-                pdk_root = klt_backend.local_pdk_root(pdk, backend)
             results, backend_info = klt_backend.run_decks_klt(
                 tb, pdk, points, workdir, pdk_root=pdk_root, **kwargs
             )

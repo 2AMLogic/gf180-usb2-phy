@@ -41,7 +41,8 @@ echo
 echo "== 2/3 environment =="
 # Only a local single-point probe needs ngspice on the submitting host.
 env_check=--print-env
-if [[ "${QUICK}" == 1 && "${KLT_SIM_BACKEND:-local}" == local ]]; then
+backend=${KLT_SIM_BACKEND:-local}
+if [[ "${QUICK}" == 1 && ( "${backend}" == local || "${backend}" == local-parallel ) ]]; then
   env_check=--check-env
 fi
 if ! python3 "${SIM_DIR}/run_corners.py" "${env_check}" >/dev/null; then

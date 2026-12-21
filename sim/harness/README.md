@@ -80,8 +80,8 @@ The default `auto` transport selects `request` when the bench declares
 | `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | **identical**: the same `.control` block, `derive`, `measure`, `print m_<name>` and the same stdout parser/`checks` as a local run |
 
 `decks` changes only the deck's file-reference strings (`dut.spice` /
-`tb_netlist.spice` staged beside the deck; the PDK as `$PDK_ROOT/<rel>`, or
-`<--klt-pdk-root>/<rel>` verbatim). Unsupported shapes are errors, not drops: a
+`tb_netlist.spice` staged beside the deck; the PDK path under the selected
+local root, or `$PDK_ROOT/<rel>` / `<--klt-pdk-root>/<rel>` for a fleet run). Unsupported shapes are errors, not drops: a
 netlist fragment with its own `.include/.lib/.read`, a PDK file outside the PDK
 root, duplicate corner ids, a report that is not a deck report, a unit missing
 from the report (`error`, all measurements missing), a timeout (`error`), a
@@ -89,8 +89,10 @@ unit with no captured streams (`error`), exit 0 with no `m_<name>` lines
 (`failed`). The CLI's deck-run summary includes `transport`,
 `pdk_ref`, `units` and `decks_sha256` (digest of klt's per-unit deck hashes).
 
-A local deck probe uses the PDK root discovered by the harness. To specify
+A local deck probe defaults to the PDK discovered by the harness. To specify
 the root on an executor, pass `--klt-pdk-root <executor PDK root>`.
+For local execution this selects a usable installation of the discovered
+variant under that root, and its path and revision are recorded as provenance.
 The record identifies the klt backend and executor engine version. The submitting host's ngspice version is optional
 provenance. A missing klt executable or an unreadable klt report exits 3.
 
