@@ -3,7 +3,7 @@
   "kind": "generic",
   "t1_item": 1,
   "status": "pass",
-  "summary": "Audited inventory for T1 item 1 (Design sources (analog partition)): 5 xschem schematics and 5 derived netlists, regeneration gate 'python3 design/netlist.py --check' (needs xschem and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
+  "summary": "Audited inventory for T1 item 1 (Design sources (analog partition)): 4 xschem schematics and 4 derived netlists, regeneration gate 'python3 design/netlist.py --check' (needs xschem and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
   "source": "signoff/evidence/inventory-design-sources-analog.json",
   "provenance": {
     "klt_version": null,
@@ -15,7 +15,7 @@
         "path": "signoff/evidence/inventory-design-sources-analog.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:911bf07c91c642b6a13199b250f78864834e357dd83270d01288b276bfcb4331"
+      "content_hash": "sha256:d2ed15d9b5fe06f7f07e4b1ffb601302372a6f14caadb09d4281331eab3d4e7b"
     }
   }
 }

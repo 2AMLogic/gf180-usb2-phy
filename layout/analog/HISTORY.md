@@ -636,3 +636,11 @@ rather than a re-derivation. Items (b) and (b′) closing on 2026-09-06 and
 being re-measured on 2026-09-09 by exactly that one command is the
 demonstration that it works.
 
+
+## 2026-12-21 — shared single-ended receiver (issue #339)
+
+DR-0013 consolidates the D+ and D− receivers. The pinned four-stream layout
+replay is `20261221-145653-30dd27c7`. Geometry XOR against each old stream
+is empty, and the new cell has nine routed nets, four generic pins and zero
+DRC violations. LVS and ERC pass on all four streams; fresh fleet PVT and
+Monte Carlo evidence for the merged cell is pending.

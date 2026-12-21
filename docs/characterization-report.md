@@ -162,8 +162,8 @@ python3 sim/run_corners.py driver-signal-quality
 python3 sim/run_corners.py driver-jitter
 python3 sim/run_corners.py dplus-pullup-tolerance
 python3 sim/run_corners.py diff-receiver-sensitivity
-python3 sim/run_corners.py se-receiver-dp-thresholds
-python3 sim/run_corners.py se-receiver-dm-thresholds
+# Current common-cell bench for both lines (DR-0013):
+python3 sim/run_corners.py se-receiver-thresholds
 
 # Re-check the tool-fit finding above against the installed klt version:
 klt --version
@@ -242,3 +242,13 @@ annotation in earlier records was not evidence of attached parasitics.
 SDF-annotated gate-level verification remains blocked (`post-layout-functional`
 record `20261015-011506-32db02a`; the zero-delay gate replay of the regenerated
 routed netlist passes 111/111).
+
+## Addendum (2026-12-21): shared single-ended receiver
+
+DR-0013 uses one receiver schematic (`design/se_receiver.sch`) and one
+threshold bench (`sim/se-receiver-thresholds/`) for both lines. The
+previous per-line measurements in this report remain historical evidence.
+The new cell has matching geometry and fresh deterministic LVS/ERC
+coverage, but the fresh fleet threshold and mismatch campaigns are pending
+(issue #462). Run the current threshold bench with
+`python3 sim/run_corners.py se-receiver-thresholds --backend klt:batch`.

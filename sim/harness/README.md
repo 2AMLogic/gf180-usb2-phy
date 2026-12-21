@@ -116,7 +116,7 @@ refused for benches with printed derived output.
 
 | transport | what ships | measurement semantics |
 |---|---|---|
-| `request` | a `klt sim` corners request built from `klt_measure` | re-expressed as `.meas` cards (e.g. `diff-receiver-sensitivity`) |
+| `request` | a `klt sim` corners request built from `klt_measure` | re-expressed as `.meas` cards (`diff-receiver-sensitivity` and `se-receiver-thresholds`) |
 | `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | **identical**: the same `.control` block, `derive`, `measure`, `print m_<name>` and the same stdout parser/`checks` as a local run |
 
 The `request` transport includes the manifest's simulator `options` as

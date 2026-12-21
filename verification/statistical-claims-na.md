@@ -1,8 +1,17 @@
 # Statistical claims (T1 item 6) — digital partition: not applicable
 
-<!-- statistical-na: spec_sha256=2eaa91de9f1664bc51691144cb713e507fc1ec07dc436d8ea2f1e06d905a300c -->
+<!-- statistical-na: spec_sha256=b2098d51625cc7b8d7d51644b2376abe187036e12a867767bb5cc80cafe8d27a -->
 
-## Current statement (2026-12-08) — supersedes the statements of record below
+## Current statement (2026-12-21) — supersedes the statements of record below
+
+DR-0013 adds a proposed decision about the analog single-ended receiver cells
+to §12.1. All electrical and digital spec rows are unchanged. The digital
+partition still has no statistical row. The marker above binds this statement
+to the updated spec.
+
+## Superseded statement (2026-12-08, pinned to spec_sha256 2eaa91de…) — kept as history
+
+Its original pin was `2eaa91de9f1664bc51691144cb713e507fc1ec07dc436d8ea2f1e06d905a300c`.
 
 **Why superseded.** Issue #547 (PR #550) reworded the DR-0003 row of §12.1 of
 `spec/usb2-device-phy.md` to the post-ruling state (`PROPOSED — direction

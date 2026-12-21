@@ -48,8 +48,8 @@ versus deliberately uncited, and why, is the rest of this document.
 
 **Partition boundary (claim, per the tiers doc's requirement that a
 mixed-signal block state it explicitly):** the **analog partition** is the
-five front-end blocks over the D+/D−/RPU pins — `differential_driver`,
-`differential_receiver`, `se_receiver_dp`, `se_receiver_dm`,
+four distinct front-end blocks over the D+/D−/RPU pins — `differential_driver`,
+`differential_receiver`, `se_receiver` (instantiated twice),
 `dplus_pullup` (schematics in `design/`, netlists in `design/netlist/`,
 PVT evidence in `sim/`). The **digital partition** is the UTMI-side logic
 instantiated as `usb_utmi_phy` — NRZI encode/decode, bit stuff/destuff,
@@ -147,7 +147,7 @@ partitions:
   embedded scratch-path string and `timing`, per #497). These frozen pins
   move with the chain head: when a new analog-LVS record supersedes it,
   the manifest citations and the frozen report are re-pointed in the
-  same change (#497), as issue #484 does here. All five read
+  same change (#497), as issue #484 does here. All four read
   `status: "match"` with
   `error_count: 0`, against the schematic netlist
   (`design/netlist/<block>.spice`, `reference.form: "subckt-call"`,
@@ -163,23 +163,22 @@ partitions:
   | `differential_driver` | `dacadddb…` | `b5dda530…` | 40 | 22 | 7 | 2 | 2 | 1 |
   | `differential_receiver` | `d577baf5…` | `76a1e6f9…` | 11 | 10 | 5 | 1 | 1 | 1 |
   | `dplus_pullup` | `8187245c…` | `9c645ecf…` | 78 | 21 | 9 | 1 | 1 | 1 |
-  | `se_receiver_dm` | `282b2c7a…` | `ebfc91ac…` | 13 | 10 | 4 | 1 | 1 | 1 |
-  | `se_receiver_dp` | `132abde2…` | `1f854210…` | 13 | 10 | 4 | 1 | 1 | 1 |
+  | `se_receiver` | `94ee957a…` | `2bf42b45…` | 13 | 10 | 4 | 1 | 1 | 1 |
 
   Device, net and pin columns are *matched* counts, and layout equals
   reference equals matched on every block. **What this claim does not
   cover**, in the envelopes' own words:
 
-  - **`power_connectivity.status` reads `"unchecked"` on all five**, which
+  - **`power_connectivity.status` reads `"unchecked"` on all four**, which
     satisfies the checklist (it requires "not `mismatch`") but verifies
     nothing about the supplies. The envelopes give the reason: the
     `subckt-call` reference form carries its own power/ground pins and
     nets, so they take part in the ordinary compare and the separate
     power check — which exists to cover the signal-only
     `gate-level-verilog` form — does not apply. The supplies' own check is
-    item 11.analog, which issue #248 landed: these same five envelopes are
+    item 11.analog, which issue #248 landed: these same four envelopes are
     its LVS half (the supply-pairing read of their `net_correspondence`),
-    beside the five `klt erc` supply runs in
+    beside the four `klt erc` supply runs in
     `verification/records/analog-erc/`.
   - **No resistor dimension is compared.** The `ppolyf_u` / `ppolyf_u_1k`
     / `rm1` devices pair on topology alone: `R` is `not_compared`
@@ -400,7 +399,7 @@ repo's rule that an envelope must actually support the item to be cited:
 
 - **Item 5.analog** (corner verification vs ratified spec, analog
   partition) — **cited (issue #188), renders `unmet`/`partial_coverage`**.
-  Five `klt sim` envelopes, one per row-grading bench, each over the full
+  Five historical `klt sim` envelopes, each over the full
   45-corner grid (`sim/<bench>/corners/<record-id>/klt-sim-report.json`,
   run on the Spot batch fleet), each measurement carrying the spec bound as
   `limits` so a corner's `pass` means "inside the bound":
@@ -408,7 +407,10 @@ repo's rule that an envelope must actually support the item to be cited:
   `se-receiver-dm-thresholds` (row `receiver-thresholds`),
   `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`,
   `full-speed-signal-quality`) and `dplus-pullup-tolerance` (row
-  `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
+  `dplus-pullup-tolerance`). These historical records precede DR-0013; the
+  fresh shared-cell PVT and Monte Carlo campaigns required by #462 are pending.
+  The older evidence remains cited until the fresh results supersede it.
+  All five pass at all 45 corners, and the
   grader lists no failed and no uncovered row. **The one reason the item is
   not `met`** is the declared gap `driver-output-timing-jitter`: spec §8.2
   ratifies no jitter limit and mandates that the row be recorded as
@@ -599,35 +601,34 @@ repo's rule that an envelope must actually support the item to be cited:
   `well_boxes` assertion examines only the geometry it spans) are
   `uncovered_tap_area_um2` / `uncovered_tap_fraction` = 970.4848 / 0.727793
   on the cited `differential_driver`, and 168.4264 / 0.65955, 7714.4112 /
-  0.998458, 137.3536 / 0.605475 and 137.3536 / 0.605475 on
-  `differential_receiver`, `dplus_pullup`, `se_receiver_dm` and
-  `se_receiver_dp` — each **equal, to every digit, to that stream's own
+  0.998458 and 137.3536 / 0.605475 on
+  `differential_receiver`, `dplus_pullup` and `se_receiver` — each **equal, to every digit, to that stream's own
   `comp_area_inside_nwell_um2`**, because klt measures uncovered tap over the
   declared `tap_layer` *un-narrowed* (`22/0`, bare `Comp`), so every µm² it
   reports uncovered is `Comp` inside `Nwell`: n-well diffusion that
   `nwell_pos_tap` covers on drawn geometry and the substrate tie does not
   assert. The narrowed substrate tap the tie is about (`Comp ∩ Pplus −
   Nwell`) is fully covered — `substrate_tap_area_outside_assertion_um2` is
-  `0.0` on all five — so a high `uncovered_tap_fraction` here measures how
+  `0.0` on all four — so a high `uncovered_tap_fraction` here measures how
   much of a stream's bare `Comp` sits in n-well, not assertion-missed
   substrate pads. Reporting only: `klt signoff` does not grade these fields
   and the harness does not gate the equality.
   `power_delivery.supply_unlabelled_islands` is `{}` because these supplies
   share metal layers with signal nets and the specs omit `nets[].roles`.
 
-  At klt 0.9.2 all five supply reports list `erc.supply_short` and
+  At klt 0.9.2 all four supply reports list `erc.supply_short` and
   `erc.supply_short.substrate` in `erc_coverage.checked`, with an empty
   `inapplicable` list and zero findings. The cited driver's
   `power_delivery.substrate_continuity` records `checked: true` and
   `by_assertion: false`. The well-box assertion above applies to the
   missing-tie check. LVS independently pairs the supplies as distinct nets.
   The wiring census finds that all 84 drawn driver substrate tap pads reach
-  ground through metal. At the same 0.7 µm gap, each of the other four
+  ground through metal. At the same 0.7 µm gap, each of the other three
   streams has 18 asserted polygons.
 
 ## Regeneration and freshness
 
-Render the frozen report wherever you like: the five analog LVS envelopes
+Render the frozen report wherever you like: the four analog LVS envelopes
 cite their layout input `scope: "external"` with no path (the harness's
 scratch default has lived outside any git checkout since issue #493), so
 `input_verified` for the LVS citations in 4.analog and 11.analog reads

@@ -249,7 +249,7 @@ Six spec-row experiments, each running the full 45-corner matrix of
 | `driver-jitter/` | §8.2 driver-output timing jitter — recorded as engineering data with **no** spec limit, per that row's own note |
 | `dplus-pullup-tolerance/` | §5 D+ pull-up 1.5 kΩ ±5 %, over all 32 trim codes |
 | `diff-receiver-sensitivity/` | §4 differential input sensitivity over the 0.8–2.5 V common-mode range |
-| `se-receiver-dp-thresholds/`, `se-receiver-dm-thresholds/` | §4 single-ended VIH/VIL switching levels |
+| `se-receiver-thresholds/` | §4 single-ended VIH/VIL switching levels |
 
 **[`sim/spec-coverage.md`](spec-coverage.md) is the index**: which §8.2 row is
 answered by which record, with the current verdict for each and what each

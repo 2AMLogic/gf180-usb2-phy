@@ -217,10 +217,10 @@ class KltRequestTests(_KltFixture):
                          "requires ngspice and klt for offline request planning")
     def test_varying_pvt_axes_bind_parameters_at_each_planned_corner(self):
         dut = self.root / "receiver.spice"
-        dut.write_text(".subckt se_receiver_dp vdd vss in out\n"
+        dut.write_text(".subckt se_receiver vdd vss in out\n"
                        "Blevel out vss V=v(vdd)*(v(in) > (0.5*{vdd_val} + 0.006*({temp_c} - 27)))\n"
                        ".ends\n")
-        tb = testbench.load(SIM_DIR / "se-receiver-dp-thresholds", dut=str(dut))
+        tb = testbench.load(SIM_DIR / "se-receiver-thresholds", dut=str(dut))
         manifest = json.loads((tb.directory / "tb.json").read_text())
         points = corners.build_grid(corners.resolve_corners(["tt"]), [27, 125], [3.3, 2.97])
         self.pdk.model_lib.write_text("".join(
@@ -815,8 +815,8 @@ class KltCliTests(_KltFixture):
     @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
                          "requires ngspice and klt for offline receiver probes")
     def test_receiver_default_preserves_pvt_parameters_and_simulator_options(self):
-        bench = self.root / "se-receiver-dp-thresholds" / "testbench"
-        shutil.copytree(SIM_DIR / "se-receiver-dp-thresholds" / "testbench", bench)
+        bench = self.root / "se-receiver-thresholds" / "testbench"
+        shutil.copytree(SIM_DIR / "se-receiver-thresholds" / "testbench", bench)
         manifest_path = bench / "tb.json"
         manifest = json.loads(manifest_path.read_text())
         dut = self.root / "receiver.spice"
@@ -837,7 +837,7 @@ class KltCliTests(_KltFixture):
         for label, temp, supply, options, circuit, measure, expected in cases:
             with self.subTest(case=label):
                 manifest_path.write_text(json.dumps(dict(manifest, options=options)))
-                dut.write_text(".subckt se_receiver_dp vdd vss in out\n" + circuit + ".ends\n")
+                dut.write_text(".subckt se_receiver vdd vss in out\n" + circuit + ".ends\n")
                 args = [str(bench), "--dut", str(dut), "--corners", "tt", "--temps", temp,
                         "--supply", supply, "--supply-tol", "0", "--no-write"]
                 values = []
@@ -1374,16 +1374,15 @@ class RepoManifestContractTests(unittest.TestCase):
     def manifests(self):
         return sorted(self.SIM.glob("*/testbench/tb.json"))
 
-    def test_all_nine_benches_are_audited(self):
-        self.assertEqual(len(self.manifests()), 9)
+    def test_all_eight_benches_are_audited(self):
+        self.assertEqual(len(self.manifests()), 8)
 
     def test_every_bench_has_exactly_one_resolved_transport(self):
         # Scalar-only mapped benches use requests. The pull-up needs its
         # printed trim-code table and therefore uses decks despite its mapping.
         expected = {
             "diff-receiver-sensitivity": "request",
-            "se-receiver-dp-thresholds": "request",
-            "se-receiver-dm-thresholds": "request",
+            "se-receiver-thresholds": "request",
             "dplus-pullup-tolerance": "decks",
         }
         for path in self.manifests():

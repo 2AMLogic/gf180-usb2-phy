@@ -19,7 +19,9 @@ spacing allows, so they never share a side). A net that has both kinds is
 joined by one metal-2 corridor in a gap between two devices. Tracks never
 share a y, so the only same-layer interactions are stub-vs-stub at distinct
 pin x. No device is moved or re-sized. klt 0.9.0 places instance origins on the
-0.005 um manufacturing grid (klayout-tools#4202, PR #4244); the generator
+0.005 um manufacturing grid (klayout-tools#4202, PR #4244); the layout
+generator asserts that and fails the run, naming the instance, if an origin
+is off-grid.
 
 Per-net track width (issue #484). A plan may declare
 ``routing.nets.<net>.width_um`` (klt 0.9.2, klayout-tools#5094) for a net

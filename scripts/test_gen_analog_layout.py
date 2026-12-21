@@ -353,7 +353,7 @@ class ChildFlagUsageTests(unittest.TestCase):
         self.assertEqual(
             self.usage_error(
                 "--emit-block-report", "/tmp/x", "--blocks", "dplus_pullup",
-                "se_receiver_dp",
+                "se_receiver",
             ),
             2,
         )
