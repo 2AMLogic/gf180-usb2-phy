@@ -47,34 +47,36 @@ sim/
 ## Quick start
 
 ```bash
-python3 sim/run_corners.py --check-env     # is ngspice + the PDK present?
+python3 sim/run_corners.py --check-env     # check the local ngspice and PDK
 python3 sim/run_corners.py --list          # experiments, corners, corner sets
-python3 sim/run_corners.py smoke-inverter  # run the full PVT grid, mint a record
-bash sim/selftest.sh                       # prove the harness works (writes nothing)
+export KLT_SIM_BACKEND=batch               # use the batch fleet for grids
+python3 sim/run_corners.py smoke-inverter  # run the full PVT grid and mint a record
+bash sim/selftest.sh                       # run unit tests and the smoke grid without recording
 ```
 
-## Full grids go through `klt sim` on a shared host
+## Choosing a klt sim backend
 
-`run_corners.py` runs ngspice in-process, which is fine for a single-point
-probe (`--corners tt --temps 27 --supply-tol 0 --no-write`) but must not be
-used for a whole grid on a shared worker. `--backend klt` builds one `klt sim`
-corners request for the grid (`sim/harness/klt_backend.py`), runs it (with
-`KLT_SIM_BACKEND=batch` it goes to the Spot fleet; the job id lands in the
-record's `klt sim` environment line) and mints the usual record:
+The CLI submits every grid through `klt sim`. Omitting `--backend` and passing
+`--backend klt` both use `KLT_SIM_BACKEND`. A grid with more than one point
+requires `batch` or `remote`. An explicit `--backend klt:batch` or
+`--backend klt:remote` overrides the environment for one run. An unset,
+local or unsupported selection stops a multi-point run before simulation.
 
 ```bash
-python3 sim/run_corners.py diff-receiver-sensitivity --backend klt \
-    --klt-runner-version-check warn --supersedes <record-id>
+python3 sim/run_corners.py diff-receiver-sensitivity --backend klt:batch
 ```
 
-### Transports: `request` vs `decks` (`--klt-transport`)
+For a single point, `--backend klt:local` runs on the submitting host.
+Python callers can also use `harness.runner.run_point` for a direct ngspice probe.
 
-`--backend klt` carries the grid one of two ways; `auto` (default) picks
-`request` when the bench declares `klt_measure`, else `decks`:
+### Transports (`--klt-transport`)
+
+The default `auto` transport selects `request` when the bench declares
+`klt_measure` and `decks` otherwise.
 
 | transport | what ships | measurement semantics |
 |---|---|---|
-| `request` | a `klt sim` corners request built from `klt_measure` | re-expressed as `.meas` cards (`diff-receiver-sensitivity` and the two `se-receiver-*-thresholds` benches) |
+| `request` | a `klt sim` corners request built from `klt_measure` | re-expressed as `.meas` cards (e.g. `diff-receiver-sensitivity`) |
 | `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | **identical**: the same `.control` block, `derive`, `measure`, `print m_<name>` and the same stdout parser/`checks` as a local run |
 
 `decks` changes only the deck's file-reference strings (`dut.spice` /
@@ -84,41 +86,31 @@ netlist fragment with its own `.include/.lib/.read`, a PDK file outside the PDK
 root, duplicate corner ids, a report that is not a deck report, a unit missing
 from the report (`error`, all measurements missing), a timeout (`error`), a
 unit with no captured streams (`error`), exit 0 with no `m_<name>` lines
-(`failed`). The record's `klt sim` environment line gains `transport`,
+(`failed`). The CLI's deck-run summary includes `transport`,
 `pdk_ref`, `units` and `decks_sha256` (digest of klt's per-unit deck hashes).
 
-**No local fan-out.** A multi-unit klt grid must resolve to `batch`/`remote`
-(`--backend klt:batch`, or `KLT_SIM_BACKEND=batch`); an unset environment
-(klt would pick `local`) or an explicit `klt:local` is refused for more than one
-point. The in-process runner is refused for more than one point on a host whose
-`KLT_SIM_BACKEND` is `batch`/`remote`, and `-j` is capped at 2 (the shared-host
-limit) everywhere. Single-point probes are unaffected.
+A local deck probe uses the PDK root discovered by the harness. To specify
+the root on an executor, pass `--klt-pdk-root <executor PDK root>`.
+The record identifies the klt backend and executor engine version. The submitting host's ngspice version is optional
+provenance. A missing klt executable or an unreadable klt report exits 3.
 
-**Cutover prerequisites (not yet demonstrated; nothing here ran on the fleet):**
-(1) the executor image's `klt sim` accepts deck-list requests (`mode: decks`);
-(2) it resolves the deck's PDK reference -- ngspice 42 does *not* expand
-`$PDK_ROOT` in `.include`/`.lib`, so either the executor expands it or run with
-`--klt-pdk-root <executor PDK root>`; (3) a parity receipt: one bench's deck run
-on the executor reproduces a committed record's per-corner measurements. Until
-then `run_grid` and the local branch stay.
+The operator accepted the following four batch records as parity evidence for
+the cutover. Each contains 45 distinct corners with 45 PASS verdicts. The records name the
+batch backend and omit the transport field. Each bench manifest selects the deck transport under `auto`. [Cutover ruling](https://github.com/2AMLogic/gf180-usb2-phy/issues/195#issuecomment-7919615790)
 
-A testbench opts in to the `request` transport with `klt_measure` in `tb.json` (a `.meas` card plus an
-optional `scale` per measurement; see the module docstring). The
-differential receiver and both single-ended receivers declare it. `--klt-runner-version-check
-warn` is needed while the fleet image's klt is older than the client; the
-request then uses only features the older runner has. `--backend klt:local` /
-`klt:batch` force one klt backend. The klt backend does not need a local
-ngspice (the submitting host's version is recorded only as provenance), and
-any `klt sim` failure (no JSON report, `klt` not on PATH) exits 3
-(environment). Unit tests: `KltRequestTests` / `KltRunGridTests` /
-`KltCliTests` / `KltDeckTests` / `RepoManifestContractTests` in
-`sim/tests/test_klt_backend.py`, stubbing the `klt` subprocess.
+| Bench | Accepted batch record |
+|---|---|
+| Driver signal quality | [20261104-204550-2d31f87](../driver-signal-quality/records/20261104-204550-2d31f87.md) |
+| Driver jitter | [20261104-204926-2d31f87](../driver-jitter/records/20261104-204926-2d31f87.md) |
+| Disabled-driver leakage | [20261104-205341-2d31f87](../driver-disabled-leakage/records/20261104-205341-2d31f87.md) |
+| Shared pad bus | [20261106-181119-02e3661](../shared-pad-bus/records/20261106-181119-02e3661.md) |
 
 ## Prerequisites
 
 | Tool | Why | Install |
 |---|---|---|
-| `ngspice` | simulation | `brew install ngspice` / `apt-get install ngspice` |
+| `klt` | grid submission | repo-pinned client from `scripts/setup-env.sh` |
+| `ngspice` | simulation on the executing host | `brew install ngspice` / `apt-get install ngspice` |
 | gf180mcu PDK | device models | `pip install volare && volare enable --pdk gf180mcu <hash>` |
 | `xschem` | schematic capture (optional for simulation) | `brew install xschem` / distro package |
 | python3 ≥ 3.9 | the harness | stdlib only, no packages |
@@ -178,8 +170,9 @@ naming `sim/README.md` ratifies — and one raw log under
 Override any axis from the command line:
 
 ```bash
-python3 sim/run_corners.py smoke-inverter --corner-set full -j 8
-python3 sim/run_corners.py smoke-inverter --corners tt res_ss --temps -40 125
+export KLT_SIM_BACKEND=batch
+python3 sim/run_corners.py smoke-inverter --corner-set full
+python3 sim/run_corners.py smoke-inverter --corners tt res_ss --temps -40 125 --no-write
 python3 sim/run_corners.py smoke-inverter --supply 5.0 --supply-tol 0.10   # a 5 V flavor
 ```
 
@@ -193,10 +186,10 @@ process corners, it refuses to write a record unless you supply
 
 ```bash
 # debugging: runs, records nothing
-python3 sim/run_corners.py smoke-inverter --corners tt --temps 27 --supply-tol 0 --no-write
+python3 sim/run_corners.py smoke-inverter --backend klt:local --corners tt --temps 27 --supply-tol 0 --no-write
 
 # a deliberate, justified subset: runs and records, with the reason on the record
-python3 sim/run_corners.py smoke-inverter --corners tt --temps 27 \
+python3 sim/run_corners.py smoke-inverter --backend klt:batch --corners tt --temps 27 \
     --subset-reason "nominal-only debugging sweep; not a spec claim"
 ```
 
@@ -344,8 +337,11 @@ drain (the switching threshold VM). VM is the PVT probe: it tracks the
 NMOS/PMOS strength ratio, so a flat VM across the grid would mean `.temp` /
 the corner `.lib` sections never took effect.
 
-Run it with `bash sim/selftest.sh`, or directly with
-`python3 sim/run_corners.py smoke-inverter`.
+Run the full smoke test with `KLT_SIM_BACKEND=batch bash sim/selftest.sh`.
+Pass `--record` to store evidence. For a single nominal point, use
+`KLT_SIM_BACKEND=local bash sim/selftest.sh --quick`. The quick run reports
+the same checks as the full grid, so a single point has zero VM spread and
+cannot pass the smoke bench's 5% spread floor.
 
 Once `design/` has a real driver or receiver schematic, its testbench belongs
 in its own `sim/<experiment-slug>/` directory (per `sim/README.md`) that
@@ -368,6 +364,3 @@ Schematic netlists would be written to `design/netlist/`. To simulate a
 schematic, strip it to a fragment (or netlist a testbench schematic without
 its `.control`/`.end` block) and point a `tb.json` at it — the corner runner
 is agnostic about whether the fragment was typed or generated.
-
-Note: xschem itself is not required to run any of the above; the corner
-runner only needs ngspice and the PDK.

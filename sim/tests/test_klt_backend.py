@@ -518,113 +518,105 @@ class KltCliTests(_KltFixture):
             code = cli.main(argv)
         return code, out.getvalue(), err.getvalue()
 
-    def test_backend_klt_dispatches_to_klt_backend(self):
-        self.set_fleet_env("batch")
-        with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=self.fake_run_grid_klt), \
-             mock.patch.object(cli.runner, "run_grid") as local:
-            code, out, _ = self.main("--backend", "klt")
-        self.assertEqual(code, cli.EXIT_OK)
-        local.assert_not_called()
-        self.assertEqual(len(self.calls), 1)
-        self.assertIsNone(self.calls[0]["backend"])
-        self.assertIsNone(self.calls[0]["runner_version_check"])
-        self.assertEqual(self.calls[0]["manifest"]["klt_measure"], KLT_MEASURE)
-        self.assertIn("klt sim", out)
+    def test_default_and_explicit_klt_use_the_fleet_backend(self):
+        cases = (
+            ((), "batch", "batch"),
+            ((), "remote", "remote"),
+            (("--backend", "klt"), "remote", "remote"),
+            (("--backend", "klt:batch"), "local", "batch"),
+            (("--backend", "klt:remote"), "batch", "remote"),
+        )
+        for args, env, expected in cases:
+            with self.subTest(args=args, env=env):
+                self.set_fleet_env(env)
+                with mock.patch.object(cli.klt_backend, "run_grid_klt",
+                                       side_effect=self.fake_run_grid_klt) as request:
+                    code, out, err = self.main(*args, "--klt-runner-version-check", "warn")
+                self.assertEqual(code, cli.EXIT_OK, err)
+                request.assert_called_once()
+                self.assertEqual(self.calls[-1]["backend"], expected)
+                self.assertEqual(self.calls[-1]["runner_version_check"], "warn")
+                self.assertEqual(self.calls[-1]["manifest"]["klt_measure"], KLT_MEASURE)
+                self.assertIn("klt sim", out)
 
-    def test_backend_name_and_version_check_are_forwarded(self):
+    def test_multi_unit_grid_requires_a_fleet_backend_before_launch(self):
+        for env, args in ((None, ()), ("local", ()), ("unknown", ()),
+                          ("batch", ("--backend", "klt:local")),
+                          ("batch", ("--backend", "klt:unknown"))):
+            with self.subTest(env=env, args=args):
+                if env is None:
+                    self.clear_fleet_env()
+                else:
+                    self.set_fleet_env(env)
+                with mock.patch.object(cli.klt_backend, "run_grid_klt") as request, \
+                     mock.patch.object(cli.klt_backend, "run_decks_klt") as decks, \
+                     mock.patch.object(cli.runner, "run_point") as local:
+                    code, _, err = self.main(*args)
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                self.assertIn("must go to the fleet", err)
+                request.assert_not_called()
+                decks.assert_not_called()
+                local.assert_not_called()
+
+    def test_single_point_may_use_klt_local(self):
         with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=self.fake_run_grid_klt):
-            code, _, _ = self.main("--backend", "klt:batch", "--klt-runner-version-check", "warn")
-        self.assertEqual(code, cli.EXIT_OK)
-        self.assertEqual(self.calls[0]["backend"], "batch")
-        self.assertEqual(self.calls[0]["runner_version_check"], "warn")
+            code, _, err = self.main("--backend", "klt:local", "--corners", "tt",
+                                     "--temps", "27", "--supply-tol", "0")
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(self.calls[0]["backend"], "local")
 
-    def test_default_backend_is_the_local_runner(self):
-        self.clear_fleet_env()  # off a fleet host the in-process runner is still the default
-        def local(tb, pdk, points, workdir, **kwargs):
-            return self.fake_run_grid_klt(tb, pdk, points, workdir, {})[0]
-
-        with mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.runner, "run_grid", side_effect=local) as run_local:
-            code, _, _ = self.main()
-        self.assertEqual(code, cli.EXIT_OK)
-        klt.assert_not_called()
-        run_local.assert_called_once()
-
-    def test_klt_without_a_fleet_backend_is_refused_for_a_grid(self):
-        self.clear_fleet_env()
-        with mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.klt_backend, "run_decks_klt") as decks:
-            code, _, err = self.main("--backend", "klt")
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("must go to the fleet", err)
-        klt.assert_not_called()
-        decks.assert_not_called()
-
-    def test_local_grid_is_refused_on_a_fleet_host(self):
-        self.set_fleet_env("batch")
-        with mock.patch.object(cli.runner, "run_grid") as local:
-            code, _, err = self.main()
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("must not run SPICE grids itself", err)
-        local.assert_not_called()
-
-    def test_single_point_probe_still_runs_locally_on_a_fleet_host(self):
-        self.set_fleet_env("batch")
-        def local(tb, pdk, points, workdir, **kwargs):
-            return self.fake_run_grid_klt(tb, pdk, points, workdir, {})[0]
-        with mock.patch.object(cli.runner, "run_grid", side_effect=local) as run_local:
-            code, _, _ = self.main("--corners", "tt", "--temps", "27", "--supply-tol", "0")
-        self.assertEqual(code, cli.EXIT_OK)
-        run_local.assert_called_once()
-
-    def test_jobs_above_the_shared_host_limit_are_refused(self):
-        self.clear_fleet_env()
-        with mock.patch.object(cli.runner, "run_grid") as local:
-            code, _, err = self.main("-j", "3")
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("shared-host limit", err)
-        local.assert_not_called()
-
-    def test_default_jobs_never_exceed_the_shared_host_limit(self):
-        self.clear_fleet_env()
-        with mock.patch.object(cli.runner, "run_grid", return_value=[]) as run_local, \
-             mock.patch.object(cli.os, "cpu_count", return_value=64), \
-             mock.patch.object(cli.report, "build_record", side_effect=RuntimeError("stop")):
-            with self.assertRaises(RuntimeError):
-                self.main()
-        self.assertLessEqual(run_local.call_args.kwargs["jobs"], cli.MAX_LOCAL_JOBS)
+    def test_job_flags_are_rejected(self):
+        for flag in ("-j", "--jobs"):
+            with self.subTest(flag=flag):
+                with self.assertRaises(SystemExit) as cm:
+                    self.main(flag, "1")
+                self.assertEqual(cm.exception.code, 2)
 
     def test_auto_transport_picks_decks_when_no_klt_measure(self):
         self.set_fleet_env("batch")
         self._write_manifest(klt_measure=None)
-        info = {"backend": "batch", "transport": "decks", "engine_version": "45",
-                "klt_version": "9.9.9", "klt_status": "pass", "remote": None,
-                "klt_exit_code": 0, "wall_seconds": 0.0, "units": 0, "decks_sha256": ""}
-        with mock.patch.object(cli.klt_backend, "run_decks_klt",
-                               side_effect=lambda tb, pdk, pts, wd, **kw:
-                               (self.fake_run_grid_klt(tb, pdk, pts, wd, {})[0], info)) as decks, \
-             mock.patch.object(cli.klt_backend, "run_grid_klt") as req:
-            code, _, _ = self.main("--backend", "klt")
-        self.assertEqual(code, cli.EXIT_OK)
-        decks.assert_called_once()
-        req.assert_not_called()
 
-    def test_klt_error_maps_to_the_environment_exit_code(self):
-        self.set_fleet_env("batch")
+        def fake_decks(tb, pdk, points, workdir, **kwargs):
+            results, info = self.fake_run_grid_klt(tb, pdk, points, workdir, {}, **kwargs)
+            return results, dict(info, transport="decks")
+
+        with mock.patch.object(cli.klt_backend, "run_decks_klt", side_effect=fake_decks) as decks, \
+             mock.patch.object(cli.klt_backend, "run_grid_klt") as req:
+            code, _, err = self.main()
+        self.assertEqual(code, cli.EXIT_OK, err)
+        decks.assert_called_once()
+        self.assertEqual(decks.call_args.kwargs["backend"], "batch")
+        req.assert_not_called()
+        self.assertIsNone(decks.call_args.kwargs["pdk_root"])
+
+    def test_local_deck_probe_can_use_the_pdk_discovered_by_the_harness(self):
+        self.clear_fleet_env()
+        self._write_manifest(klt_measure=None)
+        args = ("--corners", "tt", "--temps", "27", "--supply-tol", "0")
+        for flags, expected in (((), str(self.pdk.path.parent)),
+                                (("--klt-pdk-root", "/override"), "/override")):
+            with self.subTest(flags=flags):
+                with mock.patch.object(cli.klt_backend, "run_decks_klt",
+                                       side_effect=klt_backend.KltError("stub")) as decks:
+                    self.main(*args, *flags)
+                self.assertEqual(decks.call_args.kwargs["pdk_root"], expected)
+
+    def test_klt_error_stops_without_local_fallback(self):
         boom = klt_backend.KltError("klt sim produced no JSON report")
-        with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=boom):
-            code, _, err = self.main("--backend", "klt")
+        with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=boom) as req, \
+             mock.patch.object(cli.runner, "run_point") as local:
+            code, _, err = self.main()
         self.assertEqual(code, cli.EXIT_ENVIRONMENT)
         self.assertIn("no JSON report", err)
+        req.assert_called_once()
+        local.assert_not_called()
 
     def test_unknown_backend_is_refused_before_running(self):
-        with mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.runner, "run_grid") as local:
+        with mock.patch.object(cli.klt_backend, "run_grid_klt") as req:
             code, _, err = self.main("--backend", "klt-batch")
         self.assertEqual(code, cli.EXIT_ENVIRONMENT)
         self.assertIn("unknown --backend", err)
-        klt.assert_not_called()
-        local.assert_not_called()
+        req.assert_not_called()
 
     # --- stored evidence (issue #237): bytes go to the artifact store, not git
 
@@ -659,13 +651,11 @@ class KltCliTests(_KltFixture):
         exp = self.root / "kltx-exp"
         with mock.patch.object(cli.evidence_store, "preflight",
                                side_effect=cli.evidence_store.StoreError("no broker")), \
-             mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.runner, "run_grid") as local:
+             mock.patch.object(cli.klt_backend, "run_grid_klt") as klt:
             code, _, err = self.main_write()
         self.assertEqual(code, cli.EXIT_STORE)
         self.assertIn("no broker", err)
         klt.assert_not_called()
-        local.assert_not_called()
         self.assertFalse((exp / "records").exists())
         self.assertFalse((self.root / "manifests").exists())
 
@@ -712,15 +702,8 @@ class KltCliTests(_KltFixture):
 
     def test_klt_backend_does_not_need_local_ngspice(self):
         with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=self.fake_run_grid_klt):
-            code, _, _ = self.main("--backend", "klt", ngspice=None)
+            code, _, _ = self.main(ngspice=None)
         self.assertEqual(code, cli.EXIT_OK)
-
-    def test_local_backend_still_needs_ngspice(self):
-        with mock.patch.object(cli.runner, "run_grid") as local:
-            code, _, err = self.main(ngspice=None)
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("no ngspice", err)
-        local.assert_not_called()
 
 
 # A bench in the shape of the six unmapped manifests: `.control`-only derived
@@ -898,7 +881,9 @@ class KltDeckTests(_KltFixture):
             with self.subTest(out=out[:20]):
                 results, _ = self.run_decks(
                     lambda: self.report([self.unit(p, out) for p in self.points]))
-                expect = runner.classify_output(self.tb, self.points[0], out + "\n", 0, 0.25)
+                ngspice = subprocess.CompletedProcess([], 0, stdout=out, stderr="")
+                with mock.patch.object(runner.subprocess, "run", return_value=ngspice):
+                    expect = runner.run_point(self.tb, self.pdk, self.points[0], self.root / "probe")
                 got = results[0]
                 self.assertEqual((got.status, got.measurements, got.missing, got.message),
                                  (expect.status, expect.measurements, expect.missing, expect.message))

@@ -1,13 +1,11 @@
-"""Run a PVT grid through ``klt sim`` instead of hand-launching ngspice.
+"""Run a PVT grid through ``klt sim``.
 
-``run_corners.py --backend klt`` (or ``klt:local`` / ``klt:batch``) builds one
-``klt sim`` corners request for the whole grid, runs it, and maps the
-per-corner results back onto the harness's ``PointResult`` objects so the
-usual evidence record is minted unchanged. On a shared host the full grid
-must go this way: with ``KLT_SIM_BACKEND=batch`` the request is submitted to
-the Spot batch fleet instead of occupying local cores.
+The harness submits one request and maps the results to ``PointResult`` objects
+for grading and evidence records. It ships precomposed decks by default for
+benches without a ``klt_measure`` mapping. Multi-point grids require a batch or
+remote backend.
 
-A testbench opts in by declaring ``klt_measure`` in ``tb.json``: a map of
+A testbench opts in to the corners request transport by declaring ``klt_measure`` in ``tb.json``: a map of
 measurement name -> either ``{"spice": ".meas ...", "scale": k}`` (a ``.meas``
 card, result multiplied by ``k`` -- the form the fleet's older runner image
 accepts) or a bare *self-contained* ngspice expression string
@@ -52,9 +50,7 @@ MODELS_LIB = "libs.tech/ngspice/sm141064.ngspice"
 #: vector measurements and the output parser are unchanged.
 TRANSPORTS = ("auto", "request", "decks")
 
-#: ``$KLT_SIM_BACKEND`` values that mean "this host must not run SPICE grids
-#: itself" (the shared dispatch workers); also the only backends a multi-unit
-#: klt grid may resolve to.
+#: The only klt backends that may execute a multi-point grid.
 FLEET_BACKENDS = ("batch", "remote")
 BACKEND_ENV = "KLT_SIM_BACKEND"
 
@@ -72,27 +68,6 @@ _INCLUDE_RE = re.compile(r"^\s*\.(include|inc|lib|read)\b", re.IGNORECASE | re.M
 
 class KltError(RuntimeError):
     pass
-
-
-def fleet_env_backend() -> str | None:
-    """The host's ``$KLT_SIM_BACKEND`` when it marks a no-local-grid host."""
-    value = os.environ.get(BACKEND_ENV, "").strip()
-    return value if value in FLEET_BACKENDS else None
-
-
-def check_local_fanout(n_points: int) -> None:
-    """Refuse an in-process multi-point ngspice grid on a no-local-grid host.
-
-    ``run_point``-style single-point probes stay allowed; there is no exception
-    for a grid -- express it as a klt request instead.
-    """
-    if n_points > 1 and fleet_env_backend():
-        raise KltError(
-            f"refusing to run {n_points} points in-process: ${BACKEND_ENV}="
-            f"{fleet_env_backend()} marks this host as one that must not run SPICE "
-            "grids itself. Use --backend klt (or klt:batch); a single point "
-            "(--corners X --temps T --supply-tol 0) may still run locally."
-        )
 
 
 def effective_klt_backend(backend: str | None, n_points: int) -> str | None:
