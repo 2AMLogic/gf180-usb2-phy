@@ -168,7 +168,9 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="select a klt sim backend. The default, 'klt', uses $KLT_SIM_BACKEND. "
         "Multi-point grids require batch or remote. Use 'klt:batch' or 'klt:remote' "
-        "to override the environment. A single point can use 'klt:local'.",
+        "to override the environment. For remote, set $KLT_SIM_REMOTE_CONFIG "
+        "to a JSON file containing klt's remote connection settings "
+        "(including ssh_key_path and key_name). A single point can use 'klt:local'.",
     )
     parser.add_argument(
         "--klt-pdk-root",

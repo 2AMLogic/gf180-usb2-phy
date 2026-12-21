@@ -14,6 +14,7 @@ is why this file's own directory is put on ``sys.path`` next to ``sim/``.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -79,12 +80,29 @@ class _KltFixture(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ["KLT_SIM_BACKEND"] = "batch"  # the dispatch-worker default
+        os.environ.pop("KLT_SIM_REMOTE_CONFIG", None)
 
     def set_fleet_env(self, value="batch"):
         os.environ["KLT_SIM_BACKEND"] = value
 
     def clear_fleet_env(self):
         os.environ.pop("KLT_SIM_BACKEND", None)
+
+    def configure_remote(self):
+        key = self.root / "fixture.pem"
+        key.write_text("fixture key; never used for SSH\n")
+        settings = {
+            "ssh_key_path": str(key),
+            "key_name": "fixture-key",
+            "region": "us-west-2",
+            "ssh_user": "fixture-user",
+            "launcher_cidr": "192.0.2.4/32",
+            "max_hourly_cost_usd": 1.0,
+        }
+        config = self.root / "remote.json"
+        config.write_text(json.dumps(settings))
+        os.environ["KLT_SIM_REMOTE_CONFIG"] = str(config)
+        return settings
 
     def _write_manifest(self, **overrides):
         manifest = dict(self.manifest, **overrides)
@@ -198,6 +216,7 @@ class KltRequestTests(_KltFixture):
         self.assertNotIn("batch", req)
 
     def test_only_local_measurement_requests_pin_the_discovered_pdk_root(self):
+        self.configure_remote()
         for backend in (None, "local", "local-parallel", "batch", "remote"):
             with self.subTest(backend=backend):
                 models = self._request(backend=backend, points=self.points[:1])["models"]
@@ -554,6 +573,7 @@ class KltCliTests(_KltFixture):
         return code, out.getvalue(), err.getvalue()
 
     def test_default_and_explicit_klt_use_the_fleet_backend(self):
+        self.configure_remote()
         cases = (
             ((), "batch", "batch"),
             ((), "remote", "remote"),
@@ -573,6 +593,95 @@ class KltCliTests(_KltFixture):
                 self.assertEqual(self.calls[-1]["runner_version_check"], "warn")
                 self.assertEqual(self.calls[-1]["manifest"]["klt_measure"], KLT_MEASURE)
                 self.assertIn("klt sim", out)
+
+    def test_remote_config_reaches_both_transports(self):
+        settings = self.configure_remote()
+        for env, args in (("remote", ()), ("batch", ("--backend", "klt:remote"))):
+            self.set_fleet_env(env)
+            for transport in ("request", "decks"):
+                with self.subTest(env=env, args=args, transport=transport):
+                    with mock.patch.object(klt_backend, "_invoke_klt",
+                                           side_effect=klt_backend.KltError("offline")) as invoke:
+                        code, _, err = self.main(*args, "--klt-transport", transport)
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                    invoke.assert_called_once()
+                    path, _, backend, *_ = invoke.call_args.args
+                    request = json.loads(path.read_text())
+                    self.assertEqual(backend, "remote")
+                    self.assertEqual(request["backend"], "remote")
+                    self.assertEqual(request["remote"], settings)
+                    self.assertIn("corners" if transport == "request" else "decks", request)
+
+    def test_remote_config_errors_stop_before_klt(self):
+        config = self.root / "remote.json"
+        for contents, diagnostic in (
+            (None, "KLT_SIM_REMOTE_CONFIG"),
+            ("{", "KLT_SIM_REMOTE_CONFIG"),
+            ("[]", "JSON object"),
+            ('{"key_name": "fixture"}', "ssh_key_path"),
+            ('{"ssh_key_path": "fixture.pem"}', "key_name"),
+        ):
+            if contents is None:
+                os.environ.pop("KLT_SIM_REMOTE_CONFIG", None)
+            else:
+                config.write_text(contents)
+                os.environ["KLT_SIM_REMOTE_CONFIG"] = str(config)
+            self.set_fleet_env("remote")
+            for transport in ("request", "decks"):
+                with self.subTest(contents=contents, transport=transport):
+                    with mock.patch.object(klt_backend, "_invoke_klt") as invoke:
+                        code, _, err = self.main("--klt-transport", transport)
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                    self.assertIn(diagnostic, err)
+                    invoke.assert_not_called()
+
+    def test_nonremote_requests_ignore_remote_config(self):
+        os.environ["KLT_SIM_REMOTE_CONFIG"] = str(self.root / "missing.json")
+        for backend in ("batch", "local", "local-parallel"):
+            for transport in ("request", "decks"):
+                with self.subTest(backend=backend, transport=transport):
+                    with mock.patch.object(klt_backend, "_invoke_klt",
+                                           side_effect=klt_backend.KltError("offline")) as invoke:
+                        code, _, err = self.main("--backend", "klt:" + backend,
+                                                 "--klt-transport", transport, "--corners", "tt",
+                                                 "--temps", "27", "--supply-tol", "0")
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                    invoke.assert_called_once()
+                    self.assertNotIn("remote", json.loads(invoke.call_args.args[0].read_text()))
+
+    @unittest.skipUnless(importlib.util.find_spec("klayout_tools"),
+                         "requires klt in this interpreter for offline remote validation")
+    def test_klt_remote_validation_reaches_launcher(self):
+        from klayout_tools import sim, sim_decks
+
+        settings = self.configure_remote()
+        # The deck transport resolves a simulator binary during planning. No
+        # simulator or cloud process should run in this test.
+        ngspice = self.root / "ngspice"
+        ngspice.write_text('#!/bin/sh\n[ "$1" = "--version" ] || exit 1\necho ngspice-44\n')
+        ngspice.chmod(0o755)
+        os.environ.update(PDK_ROOT=str(self.pdk.path.parent),
+                          KLT_NGSPICE_BINARY=str(ngspice), KLT_SIM_BACKEND="remote")
+        for transport in ("request", "decks"):
+            with self.subTest(transport=transport):
+                with mock.patch.object(klt_backend, "_invoke_klt",
+                                       side_effect=klt_backend.KltError("offline")) as invoke:
+                    code, _, err = self.main("--klt-transport", transport)
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                invoke.assert_called_once()
+                path, outdir, backend, *_ = invoke.call_args.args
+                # Intercept both klt launcher constructors. Reaching this seam
+                # proves the request passed the actual remote validation.
+                stop = RuntimeError("offline launcher boundary")
+                with mock.patch.object(sim, "RemoteLauncher", side_effect=stop) as request_launcher, \
+                     mock.patch.object(sim_decks, "RemoteLauncher", side_effect=stop) as deck_launcher:
+                    with self.assertRaisesRegex(RuntimeError, "offline launcher boundary"):
+                        sim.run_sim(str(path), artifacts_dir=str(outdir), backend=backend)
+                launcher = request_launcher if transport == "request" else deck_launcher
+                launcher.assert_called_once()
+                self.assertEqual(launcher.call_args.kwargs["key_name"], settings["key_name"])
+                self.assertEqual(launcher.call_args.kwargs["region"], settings["region"])
+                self.assertEqual(launcher.call_args.kwargs["launcher_cidr"], settings["launcher_cidr"])
 
     def test_multi_unit_grid_requires_a_fleet_backend_before_launch(self):
         for env, args in ((None, ()), ("local", ()), ("unknown", ()),

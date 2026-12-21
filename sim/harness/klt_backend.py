@@ -53,6 +53,7 @@ TRANSPORTS = ("auto", "request", "decks")
 #: The only klt backends that may execute a multi-point grid.
 FLEET_BACKENDS = ("batch", "remote")
 BACKEND_ENV = "KLT_SIM_BACKEND"
+REMOTE_CONFIG_ENV = "KLT_SIM_REMOTE_CONFIG"
 
 #: The executing host resolves its own PDK; the deck names it by this literal.
 PDK_ROOT_LITERAL = "$PDK_ROOT"
@@ -88,6 +89,28 @@ def effective_klt_backend(backend: str | None, n_points: int) -> str | None:
             f"klt:batch) or export {BACKEND_ENV}=batch."
         )
     return name
+
+
+def load_remote_config() -> dict:
+    """Read the caller's klt remote object from a local JSON file."""
+    config_path = os.environ.get(REMOTE_CONFIG_ENV)
+    if not config_path:
+        raise KltError(
+            f"remote backend requires {REMOTE_CONFIG_ENV} pointing to a JSON file "
+            "with ssh_key_path and its matching key_name (see sim/harness/README.md)"
+        )
+    try:
+        config = json.loads(Path(config_path).expanduser().read_text())
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise KltError(f"cannot read {REMOTE_CONFIG_ENV}: {exc}") from exc
+    if not isinstance(config, dict):
+        raise KltError(f"{REMOTE_CONFIG_ENV} must contain a JSON object")
+    for field in ("ssh_key_path", "key_name"):
+        value = config.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise KltError(f"{REMOTE_CONFIG_ENV} requires a non-empty {field}")
+    # Only the key's path goes in the request; klt uses the key on this host.
+    return config
 
 
 def local_pdk_root(pdk: Pdk, backend: str | None) -> str | None:
@@ -218,6 +241,8 @@ def build_request(
     }
     if backend:
         request["backend"] = backend
+    if backend == "remote":
+        request["remote"] = load_remote_config()
     batch: dict = {}
     if runner_version_check:
         batch["runner_version_check"] = runner_version_check
@@ -457,6 +482,8 @@ def build_deck_request(
     }
     if backend:
         request["backend"] = backend
+    if backend == "remote":
+        request["remote"] = load_remote_config()
     batch: dict = {}
     if runner_version_check:
         batch["runner_version_check"] = runner_version_check

@@ -69,6 +69,42 @@ python3 sim/run_corners.py diff-receiver-sensitivity --backend klt:batch
 For a single point, `--backend klt:local` runs on the submitting host.
 Python callers can also use `harness.runner.run_point` for a direct ngspice probe.
 
+### Remote connection configuration
+
+For the `remote` backend, set `KLT_SIM_REMOTE_CONFIG` to a machine-local JSON
+file containing klt's `remote` object. Use your AWS region, registered EC2
+key-pair name, corresponding local private key path and network settings.
+The following configuration uses placeholder values.
+
+```json
+{
+  "region": "us-west-2",
+  "key_name": "my-ec2-key",
+  "ssh_key_path": "/home/me/.ssh/my-ec2-key.pem",
+  "launcher_cidr": "192.0.2.4/32",
+  "max_hourly_cost_usd": 1.0
+}
+```
+
+Replace the example CIDR with your launcher's public IP CIDR, or use
+`security_group_id` for an existing SSH-enabled security group. Use an
+absolute key path on the submitting host and a region with a matching
+gf180mcu AMI. Other klt remote settings (such as `ssh_user`, `ami_manifest`
+and `spot`) can be supplied in the same object. The harness passes the
+object through to klt for launch validation in either transport.
+
+```bash
+export KLT_SIM_REMOTE_CONFIG="$HOME/.config/gf180-usb2-phy/remote.json"
+export KLT_SIM_BACKEND=remote
+python3 sim/run_corners.py diff-receiver-sensitivity
+python3 sim/run_corners.py driver-disabled-leakage --backend klt:remote
+bash sim/selftest.sh
+```
+
+The file is required only when the effective backend is `remote`. Store
+it and the private key outside the repository. The generated request carries
+the key path and name.
+
 ### Transports (`--klt-transport`)
 
 The default `auto` transport selects `request` when the bench declares
