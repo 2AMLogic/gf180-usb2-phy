@@ -171,6 +171,12 @@ class KltRequestTests(_KltFixture):
         )
         self.assertEqual(req["corners"]["supply_v"], {"vsup": [2.97, 3.3]})
         self.assertEqual(req["corners"]["temperature_c"], [-40.0, 27.0])
+        self.assertEqual(req["corners"]["params"], {"vdd_val": [2.97, 3.3]})
+        self.assertEqual(req["corners"]["temperature_param"], "temp_c")
+        self.assertEqual(req["exclude"], [
+            {"supply_v": {"vsup": 2.97}, "params": {"vdd_val": 3.3}},
+            {"supply_v": {"vsup": 3.3}, "params": {"vdd_val": 2.97}},
+        ])
         self.assertEqual(req["analysis"], {"kind": "dc", "args": "vsw -0.5 0.5 0.001"})
         self.assertEqual(
             req["measurements"],
@@ -192,6 +198,63 @@ class KltRequestTests(_KltFixture):
         self.assertTrue((self.workdir / self.pdk.design_include.name).is_file())
         self.assertIn(f'.include "{self.tb.netlist}"', body)
         self.assertIn(".param vdd_nom=3.3", body)
+
+    def test_request_body_carries_fixed_pvt_parameters_and_options(self):
+        manifest = self._write_manifest(options=["rshunt=1000", "method=gear"])
+        points = corners.build_grid(corners.resolve_corners(["tt", "ff"]), [125], [2.97])
+        req = self._request(manifest=manifest, points=points, backend="batch")
+        self.assertNotIn("params", req["corners"])
+        self.assertNotIn("temperature_param", req["corners"])
+        self.assertNotIn("exclude", req)
+        body = (self.workdir / "body.spice").read_text()
+        self.assertIn(".param vdd_nom=3.3\n", body)
+        self.assertIn(".param vdd_val=2.97\n", body)
+        self.assertIn(".param temp_c=125.0\n", body)
+        self.assertIn(".options rshunt=1000\n.options method=gear\n", body)
+
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for offline request planning")
+    def test_varying_pvt_axes_bind_parameters_at_each_planned_corner(self):
+        dut = self.root / "receiver.spice"
+        dut.write_text(".subckt se_receiver_dp vdd vss in out\n"
+                       "Blevel out vss V=v(vdd)*(v(in) > (0.5*{vdd_val} + 0.006*({temp_c} - 27)))\n"
+                       ".ends\n")
+        tb = testbench.load(SIM_DIR / "se-receiver-dp-thresholds", dut=str(dut))
+        manifest = json.loads((tb.directory / "tb.json").read_text())
+        points = corners.build_grid(corners.resolve_corners(["tt"]), [27, 125], [3.3, 2.97])
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        path = klt_backend.build_request(tb, self.pdk, points, self.workdir, 123, "local", manifest)
+        env = {**os.environ, "KLT_NGSPICE_BINARY": shutil.which("ngspice")}
+        dry_run = subprocess.run(
+            ["klt", "sim", str(path), "--dry-run", "--format", "json"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(dry_run.returncode, 0, dry_run.stderr or dry_run.stdout)
+        plan = json.loads(dry_run.stdout)
+        self.assertEqual(plan["unit_count"], len(points))
+        self.assertEqual({unit["corner_id"] for unit in plan["units"]}, {
+            f"tt/{point.vdd:.3f}V/{point.temp_c:g}C/params:temp_c={point.temp_c:g},vdd_val={point.vdd:g}"
+            for point in points
+        })
+
+        # Execute only one member of the planned grid on the shared host. It
+        # differs from both body defaults, so a successful alterparam/reset is
+        # required for the threshold to fail the same limit as the deck probe.
+        request = json.loads(path.read_text())
+        request["exclude"] += [{"supply_v": {"vsup": 3.3}}, {"temperature_c": 27}]
+        path.write_text(json.dumps(request))
+        result = subprocess.run(
+            ["klt", "sim", str(path), "--format", "json", "-o", str(self.workdir / "out")],
+            capture_output=True, text=True, env=env,
+        )
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "fail", result.stderr or result.stdout)
+        corner, = report["corners"]
+        self.assertEqual(corner["params"], {"temp_c": 125, "vdd_val": 2.97})
+        by_name = {m["name"]: m["value"] for m in corner["measurements"]}
+        self.assertAlmostEqual(by_name["vth_v"], 2.0735, places=4)
 
     def test_no_backend_and_no_version_check_leave_klt_defaults(self):
         req = self._request()
@@ -747,6 +810,52 @@ class KltCliTests(_KltFixture):
             "hi_cm080": 0, "lo_cm080": 0, "hi_cm165": 1, "lo_cm165": 0,
             "hi_cm250": 1, "lo_cm250": 1,
         })
+
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for offline receiver probes")
+    def test_receiver_default_preserves_pvt_parameters_and_simulator_options(self):
+        bench = self.root / "se-receiver-dp-thresholds" / "testbench"
+        shutil.copytree(SIM_DIR / "se-receiver-dp-thresholds" / "testbench", bench)
+        manifest_path = bench / "tb.json"
+        manifest = json.loads(manifest_path.read_text())
+        dut = self.root / "receiver.spice"
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        self.set_fleet_env("local")
+        os.environ["KLT_NGSPICE_BINARY"] = shutil.which("ngspice")
+
+        cases = (
+            ("point parameters", "125", "2.97", [],
+             "Blevel out vss V=v(vdd)*(v(in) > (0.5*{vdd_val} + 0.006*({temp_c} - 27)))\n",
+             "vth_v", 2.0735),
+            ("simulator options", "27", "3.3", ["rshunt=1000"],
+             "Blevel level vss V=v(vdd)*(v(in)>1.5)\nrout level out 1k\n",
+             "out_at_vih", 0.5),
+        )
+        for label, temp, supply, options, circuit, measure, expected in cases:
+            with self.subTest(case=label):
+                manifest_path.write_text(json.dumps(dict(manifest, options=options)))
+                dut.write_text(".subckt se_receiver_dp vdd vss in out\n" + circuit + ".ends\n")
+                args = [str(bench), "--dut", str(dut), "--corners", "tt", "--temps", temp,
+                        "--supply", supply, "--supply-tol", "0", "--no-write"]
+                values = []
+                for transport in ("decks", "auto", "request"):
+                    with self.subTest(transport=transport):
+                        out = io.StringIO()
+                        with redirect_stdout(out), mock.patch.object(
+                            report, "build_record", wraps=report.build_record,
+                        ) as build_record:
+                            code = cli.main([*args, "--klt-transport", transport])
+                        self.assertEqual(code, cli.EXIT_CHECK_FAILED, out.getvalue())
+                        point, = build_record.call_args.kwargs["results"]
+                        self.assertEqual(point.status, "ok", out.getvalue())
+                        self.assertAlmostEqual(point.measurements[measure], expected, places=4)
+                        values.append(point.measurements)
+                for actual in values[1:]:
+                    self.assertEqual(actual.keys(), values[0].keys())
+                    for name, value in actual.items():
+                        self.assertAlmostEqual(value, values[0][name], places=4)
 
     def test_job_flags_are_rejected(self):
         for flag in ("-j", "--jobs"):

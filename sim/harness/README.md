@@ -115,6 +115,14 @@ The default `auto` transport selects `request` when the bench declares
 | `request` | a `klt sim` corners request built from `klt_measure` | re-expressed as `.meas` cards (e.g. `diff-receiver-sensitivity`) |
 | `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | **identical**: the same `.control` block, `derive`, `measure`, `print m_<name>` and the same stdout parser/`checks` as a local run |
 
+The `request` transport includes the manifest's simulator `options` as
+`.options` cards and sets `vdd_val` and `temp_c` to the selected point's
+values. For a varying supply or temperature axis it binds the corresponding
+SPICE parameter at each corner using klt's `corners.params` and
+`corners.temperature_param`. These features require a fleet runner at klt
+0.8.0 or newer. Use `--klt-transport decks` on an older runner to ship the
+same point-specific parameters and options in precomposed decks.
+
 `decks` changes only the deck's file-reference strings (`dut.spice` /
 `tb_netlist.spice` staged beside the deck; the PDK path under the selected
 local root, or `$PDK_ROOT/<rel>` / `<--klt-pdk-root>/<rel>` for a fleet run). Unsupported shapes are errors, not drops: a
