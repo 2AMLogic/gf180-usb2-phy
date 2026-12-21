@@ -31,15 +31,18 @@
   "klt_supply_source": "vsup",
   "klt_measure": {
     "vth_cm080_mv": {
-      "spice": ".meas dc vth_cm080_mv WHEN v(rxd1)=v(mid) CROSS=1",
+      "spice": ".meas dc vth_cm080_mv MIN par('v(sw) + (v(rxd1) < v(mid))')",
+      "mc_spice": ".meas dc vth_cm080_mv WHEN v(rxd1)=v(mid) CROSS=1",
       "scale": 1000.0
     },
     "vth_cm165_mv": {
-      "spice": ".meas dc vth_cm165_mv WHEN v(rxd2)=v(mid) CROSS=1",
+      "spice": ".meas dc vth_cm165_mv MIN par('v(sw) + (v(rxd2) < v(mid))')",
+      "mc_spice": ".meas dc vth_cm165_mv WHEN v(rxd2)=v(mid) CROSS=1",
       "scale": 1000.0
     },
     "vth_cm250_mv": {
-      "spice": ".meas dc vth_cm250_mv WHEN v(rxd3)=v(mid) CROSS=1",
+      "spice": ".meas dc vth_cm250_mv MIN par('v(sw) + (v(rxd3) < v(mid))')",
+      "mc_spice": ".meas dc vth_cm250_mv WHEN v(rxd3)=v(mid) CROSS=1",
       "scale": 1000.0
     },
     "hi_cm080": {

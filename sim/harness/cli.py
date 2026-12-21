@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -19,7 +18,7 @@ from . import (
     runner,
     testbench as tb_mod,
 )
-from .pdk import PdkNotFound, find_pdk
+from .pdk import Pdk, PdkNotFound, find_pdk
 from .runner import NgspiceMissing
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -33,10 +32,6 @@ EXIT_ENVIRONMENT = 3
 #: Evidence could not be stored (no broker, no `klt artifact put`, put failed).
 #: Nothing is committed and, when raised before the grid, nothing is simulated.
 EXIT_STORE = 10
-
-#: Shared-host limit on in-process ngspice parallelism (host rules: never
-#: above 2). Not derived from the CPU count and not overridable.
-MAX_LOCAL_JOBS = 2
 
 
 def _has_manifest(candidate: Path) -> bool:
@@ -64,13 +59,13 @@ def _resolve_tb_path(argument: str) -> Path:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="run_corners.py",
-        description="Run a testbench across the gf180mcu PVT corner grid.",
+        description="Run a testbench across the gf180mcu PVT corner grid with klt sim.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  python3 sim/run_corners.py smoke-inverter\n"
+            "  KLT_SIM_BACKEND=batch python3 sim/run_corners.py smoke-inverter\n"
             "  python3 sim/run_corners.py smoke-inverter --corners tt --temps 27 \\\n"
-            "      --subset-reason 'debugging convergence, not evidence'\n"
+            "      --supply-tol 0 --backend klt:local --no-write\n"
             "  python3 sim/run_corners.py smoke-inverter --backend klt:batch\n"
             "  python3 sim/run_corners.py --list\n"
             "  python3 sim/run_corners.py --check-env\n"
@@ -124,15 +119,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="supply tolerance as a fraction, e.g. 0.10 (0 disables the V axis)",
     )
     parser.add_argument(
-        "-j",
-        "--jobs",
-        type=int,
-        default=0,
-        help=f"parallel in-process ngspice runs (default and maximum "
-        f"{MAX_LOCAL_JOBS}: the shared-host limit; a larger grid goes through "
-        "--backend klt)",
-    )
-    parser.add_argument(
         "--timeout",
         type=int,
         default=runner.DEFAULT_TIMEOUT_S,
@@ -178,33 +164,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--backend",
-        default=None,
+        default="klt",
         metavar="NAME",
-        help="run the grid through `klt sim` instead of hand-launching ngspice: "
-        "'klt' (honours $KLT_SIM_BACKEND, e.g. batch on a shared host), or "
-        "'klt:local' / 'klt:batch' to force one. A multi-point grid must resolve "
-        "to a fleet backend (batch/remote); klt:local or an unset "
-        "$KLT_SIM_BACKEND is refused for more than one point. Default: the "
-        "in-process ngspice runner (single-point probes only on a shared host).",
+        help="select a klt sim backend. The default, 'klt', uses $KLT_SIM_BACKEND. "
+        "Multi-point grids require batch or remote. Use 'klt:batch' or 'klt:remote' "
+        "to override the environment. For remote, set $KLT_SIM_REMOTE_CONFIG "
+        "to a JSON file containing klt's remote connection settings "
+        "(including ssh_key_path and key_name). A single point can use 'klt:local'.",
     )
     parser.add_argument(
         "--klt-pdk-root",
         default=None,
         metavar="PATH",
-        help="decks transport: the executing host's PDK root. Decks then name "
-        "PATH/<variant>/... verbatim (request models.pdk_root) instead of the "
-        "literal $PDK_ROOT/..., for an executor whose ngspice does not expand "
-        "environment variables in .include/.lib",
+        help="PDK root on the executor for the decks transport. A local probe "
+        "defaults to the discovered root and records the actual installation "
+        "used when overridden. Fleet decks use $PDK_ROOT unless an explicit "
+        "path is supplied.",
     )
     parser.add_argument(
         "--klt-transport",
         choices=klt_backend.TRANSPORTS,
         default="auto",
-        help="how --backend klt carries the grid: 'request' (klt corners request "
+        help="how klt sim carries the grid: 'request' (klt corners request "
         "from tb.json klt_measure), 'decks' (this harness's own composed decks "
         "shipped unchanged as a deck-list request; .control/derive/measure "
         "semantics identical to the local run), or 'auto' (request if the bench "
-        "declares klt_measure, else decks)",
+        "declares klt_measure and has no derive print output, else decks)",
     )
     parser.add_argument(
         "--klt-runner-version-check",
@@ -282,25 +267,10 @@ def cmd_print_env() -> int:
     return EXIT_OK
 
 
-def _klt_backend_name(backend: str | None) -> tuple[bool, str | None]:
-    """``--backend`` -> (use klt?, klt backend name or None for klt's default).
-
-    Raises ValueError for anything other than ``klt`` / ``klt:<name>``.
-    """
-    if not backend:
-        return False, None
-    head, _, name = backend.partition(":")
-    if head != "klt":
-        raise ValueError(f"unknown --backend {backend!r} (expected 'klt' or 'klt:<name>')")
-    return True, name or None
-
-
 def run(args: argparse.Namespace) -> int:
-    try:
-        use_klt, klt_name = _klt_backend_name(args.backend)
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_ENVIRONMENT
+    prefix, _, name = args.backend.partition(":")
+    if prefix != "klt":
+        raise ValueError(f"unknown --backend {args.backend!r} (expected 'klt' or 'klt:<name>')")
 
     tb_path = _resolve_tb_path(args.testbench)
     tb = tb_mod.load(tb_path, dut=args.dut)
@@ -310,15 +280,6 @@ def run(args: argparse.Namespace) -> int:
     except PdkNotFound as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
-    try:
-        ngspice = runner.ngspice_version()
-    except NgspiceMissing as exc:
-        # The klt backend runs ngspice wherever `klt sim` sends the job; a
-        # local ngspice is only provenance for the submitting host.
-        if not use_klt:
-            print(f"error: {exc}", file=sys.stderr)
-            return EXIT_ENVIRONMENT
-        ngspice = "no local ngspice"
 
     corner_names = args.corners or ([args.corner_set] if args.corner_set else list(tb.corners))
     corner_list = corners_mod.resolve_corners(corner_names)
@@ -346,22 +307,36 @@ def run(args: argparse.Namespace) -> int:
     experiment_dir = tb.experiment_dir
     records_dir = experiment_dir / report.RECORDS_DIR
 
-    if args.jobs > MAX_LOCAL_JOBS:
-        print(
-            f"error: -j/--jobs {args.jobs} exceeds the shared-host limit of "
-            f"{MAX_LOCAL_JOBS}; route a larger grid through --backend klt.",
-            file=sys.stderr,
-        )
-        return EXIT_ENVIRONMENT
-    jobs = args.jobs or min(MAX_LOCAL_JOBS, (os.cpu_count() or 1))
     try:
-        if use_klt:
-            klt_backend.effective_klt_backend(klt_name, len(points))
-        else:
-            klt_backend.check_local_fanout(len(points))
+        backend = klt_backend.effective_klt_backend(name or None, len(points))
+        manifest = json.loads((tb.directory / tb_mod.MANIFEST_NAME).read_text())
+        transport = klt_backend.select_transport(args.klt_transport, manifest)
+        pdk_root = args.klt_pdk_root
+        if transport == "decks":
+            local_root = klt_backend.local_pdk_root(pdk, backend)
+            if pdk_root is None:
+                pdk_root = local_root
+            elif local_root is not None:
+                # A local override selects the installation used by both the
+                # deck and the evidence record, including its SOURCES revision.
+                pdk_root = str(Path(pdk_root).expanduser().resolve())
+                pdk = Pdk(path=Path(pdk_root) / pdk.variant, variant=pdk.variant,
+                          source="--klt-pdk-root")
+                if not pdk.model_lib.is_file() or not pdk.design_include.is_file():
+                    raise klt_backend.KltError(
+                        f"--klt-pdk-root {pdk_root!r} has no usable {pdk.variant} "
+                        f"installation (expected {pdk.model_lib} and {pdk.design_include})"
+                    )
     except klt_backend.KltError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
+
+    try:
+        ngspice = runner.ngspice_version()
+    except NgspiceMissing:
+        # The submitting host's version is provenance. klt reports the executor's.
+        ngspice = "no local ngspice"
+
     if not args.no_write:
         # Evidence bytes go to the artifact store, never to git (issue #237):
         # prove a run could be stored before spending any simulation time.
@@ -394,7 +369,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"temps (C) : {', '.join(report.fmt(t) for t in temperatures)}")
         print(f"supply (V): {', '.join(report.fmt(v) for v in supplies)} "
               f"(nominal {report.fmt(nominal)} +/-{tolerance * 100:g}%)")
-        print(f"points    : {len(points)}  (jobs={jobs})")
+        print(f"points    : {len(points)}")
         print(f"record id : {record_id}")
         print()
 
@@ -417,46 +392,28 @@ def run(args: argparse.Namespace) -> int:
         print(f"[{completed:>3}/{len(points)}] {flag} {result.point.corner_id:<26} {detail}")
 
     wall_start = time.monotonic()
-    backend_info = None
     try:
-        if use_klt:
-            manifest = json.loads((tb.directory / tb_mod.MANIFEST_NAME).read_text())
-            transport = klt_backend.select_transport(args.klt_transport, manifest)
-            kwargs = dict(
-                backend=klt_name,
-                runner_version_check=args.klt_runner_version_check,
-                hosts=args.klt_hosts,
-                timeout_s=args.timeout,
-                on_result=progress,
-                log_dir=log_dir,
-            )
-            if transport == "decks":
-                results, backend_info = klt_backend.run_decks_klt(
-                    tb, pdk, points, workdir, pdk_root=args.klt_pdk_root, **kwargs
-                )
-            else:
-                results, backend_info = klt_backend.run_grid_klt(
-                    tb, pdk, points, workdir, manifest, **kwargs
-                )
-                backend_info["transport"] = "request"
-            ngspice = (
-                f"ngspice-{backend_info['engine_version']} via `klt sim` "
-                f"(backend {backend_info['backend']}; submitting host had {ngspice})"
+        kwargs = dict(
+            backend=backend,
+            runner_version_check=args.klt_runner_version_check,
+            hosts=args.klt_hosts,
+            timeout_s=args.timeout,
+            on_result=progress,
+            log_dir=log_dir,
+        )
+        if transport == "decks":
+            results, backend_info = klt_backend.run_decks_klt(
+                tb, pdk, points, workdir, pdk_root=pdk_root, **kwargs
             )
         else:
-            results = runner.run_grid(
-                tb,
-                pdk,
-                points,
-                workdir,
-                jobs=jobs,
-                timeout_s=args.timeout,
-                on_result=progress,
-                log_dir=log_dir,
+            results, backend_info = klt_backend.run_grid_klt(
+                tb, pdk, points, workdir, manifest, **kwargs
             )
-    except NgspiceMissing as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_ENVIRONMENT
+            backend_info["transport"] = "request"
+        ngspice = (
+            f"ngspice-{backend_info['engine_version']} via `klt sim` "
+            f"(backend {backend_info['backend']}; submitting host had {ngspice})"
+        )
     except klt_backend.KltError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT
@@ -478,9 +435,8 @@ def run(args: argparse.Namespace) -> int:
         subset_reason=subset_reason,
         git=git,
     )
-    if backend_info is not None:
-        record["environment"]["klt_sim"] = backend_info
-        print(f"klt sim   : {backend_info}")
+    record["environment"]["klt_sim"] = backend_info
+    print(f"klt sim   : {backend_info}")
 
     print()
     print(f"summary ({record['grid']['points_ok']}/{len(points)} points ok, {wall:.1f}s):")

@@ -84,15 +84,20 @@ actually lives.
 ### Running the full harness self-test
 
 ```bash
-bash sim/selftest.sh              # unit tests + a real 45-point PVT smoke run (writes nothing)
-bash sim/selftest.sh --record     # also mint a real evidence record under sim/smoke-inverter/records/
+KLT_SIM_BACKEND=batch bash sim/selftest.sh           # unit tests and full smoke grid
+KLT_SIM_BACKEND=batch bash sim/selftest.sh --record  # also store the evidence
+KLT_SIM_BACKEND=local bash sim/selftest.sh --quick   # probe one nominal point
 ```
 
-`sim/selftest.sh` degrades gracefully: if ngspice or the PDK are missing it
-still runs the harness's own unit tests (no PDK required) and reports `SKIP`
-for the simulation stage rather than failing outright — pass `--require-pdk`
-to make that a hard failure instead (useful in CI once ngspice/the PDK are
-provisioned there).
+The self-test uses `klt sim`. For a full grid, set `KLT_SIM_BACKEND` to
+`batch` or `remote`. For `remote`, also set `KLT_SIM_REMOTE_CONFIG` to your
+[remote connection configuration file](../sim/harness/README.md#remote-connection-configuration).
+Every backend needs the gf180mcu PDK, `klt` on `PATH`, and a runnable ngspice
+on the submitting host. Set `KLT_NGSPICE_BINARY` to select the ngspice
+executable, or leave it unset to use `ngspice` from `PATH`. If a prerequisite
+is missing, the script runs the unit tests and reports `SKIP` before the
+smoke stage. Pass `--require-pdk` to make a missing prerequisite fail the
+self-test.
 
 ## Digital toolchain
 

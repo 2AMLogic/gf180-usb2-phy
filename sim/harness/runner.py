@@ -6,7 +6,6 @@ import re
 import shutil
 import subprocess
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -264,34 +263,3 @@ def classify_output(
         deck=deck,
         log=log,
     )
-
-
-def run_grid(
-    tb: Testbench,
-    pdk: Pdk,
-    points: list[PvtPoint],
-    workdir: Path,
-    jobs: int = 1,
-    timeout_s: int = DEFAULT_TIMEOUT_S,
-    on_result=None,
-    log_dir: Path | None = None,
-) -> list[PointResult]:
-    """Run every PVT point; results come back in grid order regardless of jobs."""
-    results: list[PointResult | None] = [None] * len(points)
-
-    def _one(index_point):
-        index, point = index_point
-        result = run_point(tb, pdk, point, workdir, timeout_s=timeout_s, log_dir=log_dir)
-        results[index] = result
-        if on_result is not None:
-            on_result(result)
-        return result
-
-    if jobs <= 1:
-        for item in enumerate(points):
-            _one(item)
-    else:
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            list(pool.map(_one, enumerate(points)))
-
-    return [r for r in results if r is not None]

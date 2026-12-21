@@ -157,15 +157,15 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:b08c7502a2a8fa974a0fc945724f10f2992183567785a914e26d71db97893296"
+      "content_hash": "sha256:c40e8534cfa85cf8e29bad0dce3c939e6d212c8d184971c5fa3394ae189d71f3"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:b9ea31f10d2f2bd5d52515857f13aaa504e03474dd1447de98f668dbf8408be4"
+      "content_hash": "sha256:47492821becaefa2ec7bb964af2d414b6e0a51019750476d72dbdd054c3c4684"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
-      "content_hash": "sha256:44033ebce2cb73bc8fcc974466ba3ad15dfc29749e9aff8c5de96dc468d3df9b"
+      "content_hash": "sha256:a05538d26436aa295cc7fe6d0c1d3e673014ec01e15f0ce9f9dd524d95cf8a52"
     },
     "11.analog": [
       {

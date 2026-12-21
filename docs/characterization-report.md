@@ -157,12 +157,13 @@ does not require it; it is noted here as a known gap, not claimed.
 
 ```bash
 # Re-run any experiment (mints a new append-only record):
+export KLT_SIM_BACKEND=batch
 python3 sim/run_corners.py driver-signal-quality
 python3 sim/run_corners.py driver-jitter
 python3 sim/run_corners.py dplus-pullup-tolerance
 python3 sim/run_corners.py diff-receiver-sensitivity
-python3 sim/run_corners.py se-receiver-dp-thresholds
-python3 sim/run_corners.py se-receiver-dm-thresholds
+# Current common-cell bench for both lines (DR-0013):
+python3 sim/run_corners.py se-receiver-thresholds
 
 # Re-check the tool-fit finding above against the installed klt version:
 klt --version
