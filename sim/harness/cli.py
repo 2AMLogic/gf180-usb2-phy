@@ -189,7 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
         "from tb.json klt_measure), 'decks' (this harness's own composed decks "
         "shipped unchanged as a deck-list request; .control/derive/measure "
         "semantics identical to the local run), or 'auto' (request if the bench "
-        "declares klt_measure, else decks)",
+        "declares klt_measure and has no derive print output, else decks)",
     )
     parser.add_argument(
         "--klt-runner-version-check",

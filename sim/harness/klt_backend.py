@@ -2,8 +2,8 @@
 
 The harness submits one request and maps the results to ``PointResult`` objects
 for grading and evidence records. It ships precomposed decks by default for
-benches without a ``klt_measure`` mapping. Multi-point grids require a batch or
-remote backend.
+benches without a ``klt_measure`` mapping or with printed derived output.
+Multi-point grids require a batch or remote backend.
 
 A testbench opts in to the corners request transport by declaring ``klt_measure`` in ``tb.json``: a map of
 measurement name -> either ``{"spice": ".meas ...", "scale": k}`` (a ``.meas``
@@ -167,6 +167,7 @@ def build_request(
     runner_version_check: str | None = None,
 ) -> Path:
     """Write ``body.spice`` + ``request.json`` into ``workdir``; return the request path."""
+    select_transport("request", manifest)
     klt_measure = manifest.get("klt_measure")
     if not klt_measure:
         raise KltError(
@@ -413,11 +414,20 @@ DECK_DUT_NAME = "dut.spice"
 
 
 def select_transport(requested: str, manifest: dict) -> str:
-    """``auto`` -> ``request`` when the bench declares ``klt_measure``, else ``decks``."""
+    """Use decks when the bench needs control-block output in its corner logs."""
     if requested not in TRANSPORTS:
         raise KltError(f"unknown klt transport {requested!r} (expected one of {TRANSPORTS})")
+    prints_output = any(
+        statement.lower().split(maxsplit=1)[:1] == ["print"]
+        for statement in manifest.get("derive", ())
+    )
     if requested == "auto":
-        return "request" if manifest.get("klt_measure") else "decks"
+        return "request" if manifest.get("klt_measure") and not prints_output else "decks"
+    if requested == "request" and prints_output:
+        raise KltError(
+            "klt request transport cannot preserve 'print' output from derive; "
+            "use --klt-transport decks"
+        )
     return requested
 
 

@@ -108,7 +108,11 @@ the key path and name.
 ### Transports (`--klt-transport`)
 
 The default `auto` transport selects `request` when the bench declares
-`klt_measure` and `decks` otherwise.
+`klt_measure` and has no `print` statements in `derive`. Otherwise it selects
+`decks`. This preserves the full 32-code resistance table printed by
+`dplus-pullup-tolerance`, which `analyze_fixed_trim.py` reads from the corner
+logs to evaluate a fixed trim code. Explicit `--klt-transport request` is
+refused for benches with printed derived output.
 
 | transport | what ships | measurement semantics |
 |---|---|---|

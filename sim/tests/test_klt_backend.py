@@ -35,6 +35,7 @@ sys.path.insert(0, str(SIM_DIR))
 from harness import cli, corners, klt_backend, mc_requests, report, runner, testbench  # noqa: E402
 from harness.pdk import Pdk, find_pdk  # noqa: E402
 from test_harness import fake_pdk  # noqa: E402
+from test_fixed_trim import load_script as load_fixed_trim  # noqa: E402
 
 
 KLT_MEASURE = {
@@ -857,6 +858,62 @@ class KltCliTests(_KltFixture):
                     for name, value in actual.items():
                         self.assertAlmostEqual(value, values[0][name], places=4)
 
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for an offline pull-up probe")
+    def test_pullup_default_preserves_all_trim_codes_in_corner_log(self):
+        experiment = self.root / "dplus-pullup-tolerance"
+        bench = experiment / "testbench"
+        shutil.copytree(SIM_DIR / experiment.name / "testbench", bench)
+        # A model-independent DUT with a distinct, known resistance at every code.
+        dut = self.root / "pullup.spice"
+        dut.write_text(
+            ".subckt dplus_pullup dp vpu vss en t0 t1 t2 t3 t4\n"
+            "bpu vpu dp i=v(vpu,dp)/(2200-30*"
+            "(v(t0)+2*v(t1)+4*v(t2)+8*v(t3)+16*v(t4))/v(vpu))\n"
+            ".ends\n"
+        )
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        self.set_fleet_env("local")
+        os.environ["KLT_NGSPICE_BINARY"] = shutil.which("ngspice")
+        # Exercise the real recording path up to the store boundary, using
+        # scratch files only. No network call or historical evidence write.
+        args = [str(bench), "--dut", str(dut), "--corners", "tt", "--temps", "125",
+                "--supply", "2.97", "--supply-tol", "0", "--subset-reason", "unit test"]
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(cli, "REPO_ROOT", self.root), \
+             mock.patch.object(cli.evidence_store, "preflight"), \
+             mock.patch.object(cli.evidence_store, "refuse_tracked_stage"), \
+             mock.patch.object(cli.evidence_store, "store_files",
+                               return_value=self.root / "fixture.manifest.json"), \
+             mock.patch.object(report, "build_record", wraps=report.build_record) as build_record:
+            code = cli.main(args)
+        # A one-point probe cannot satisfy the manifest's spread check.
+        self.assertEqual(code, cli.EXIT_CHECK_FAILED, out.getvalue())
+        point, = build_record.call_args.kwargs["results"]
+        self.assertEqual(point.status, "ok", out.getvalue())
+        self.assertEqual(set(point.measurements), set(testbench.load(bench, dut=dut).measure))
+        log, = (self.root / ".work" / ".stage" / experiment.name).rglob("*.log")
+        analyzer = load_fixed_trim(experiment)
+        values, problems = analyzer.inspect_code_table(log)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(values), analyzer.CODE_COUNT)
+        for index, value in enumerate(values):
+            self.assertAlmostEqual(value, 2200 - 30 * index, delta=0.5)
+        self.assertAlmostEqual(point.measurements["r_code0_ohm"], values[0], places=1)
+        self.assertAlmostEqual(point.measurements["r_code31_ohm"], values[-1], places=1)
+
+    def test_explicit_request_refuses_printed_derived_output(self):
+        self._write_manifest(derive=["let rvec = v(vdd)", "  PRINT rvec"])
+        with mock.patch.object(klt_backend, "_invoke_klt") as invoke:
+            code, _, err = self.main("--klt-transport", "request", "--corners", "tt",
+                                     "--temps", "27", "--supply-tol", "0")
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+        self.assertIn("print", err.lower())
+        self.assertIn("decks", err)
+        invoke.assert_not_called()
+
     def test_job_flags_are_rejected(self):
         for flag in ("-j", "--jobs"):
             with self.subTest(flag=flag):
@@ -1300,6 +1357,11 @@ class KltDeckTests(_KltFixture):
         self.assertEqual(klt_backend.select_transport("auto", with_measure), "request")
         self.assertEqual(klt_backend.select_transport("auto", {}), "decks")
         self.assertEqual(klt_backend.select_transport("decks", with_measure), "decks")
+        printed = dict(with_measure, derive=["let vec = v(out)", "  PRINT vec"])
+        self.assertEqual(klt_backend.select_transport("auto", printed), "decks")
+        self.assertEqual(klt_backend.select_transport("decks", printed), "decks")
+        with self.assertRaisesRegex(klt_backend.KltError, "print"):
+            klt_backend.select_transport("request", printed)
         with self.assertRaises(klt_backend.KltError):
             klt_backend.select_transport("bogus", {})
 
@@ -1316,13 +1378,13 @@ class RepoManifestContractTests(unittest.TestCase):
         self.assertEqual(len(self.manifests()), 9)
 
     def test_every_bench_has_exactly_one_resolved_transport(self):
-        # Benches that declare klt_measure resolve to the request transport
-        # (their 45-corner envelopes are cited as item 5.analog, issue #188).
+        # Scalar-only mapped benches use requests. The pull-up needs its
+        # printed trim-code table and therefore uses decks despite its mapping.
         expected = {
             "diff-receiver-sensitivity": "request",
             "se-receiver-dp-thresholds": "request",
             "se-receiver-dm-thresholds": "request",
-            "dplus-pullup-tolerance": "request",
+            "dplus-pullup-tolerance": "decks",
         }
         for path in self.manifests():
             manifest = json.loads(path.read_text())
