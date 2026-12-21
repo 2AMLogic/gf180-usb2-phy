@@ -105,14 +105,19 @@ driver re-size (#166/#167) landed. See "Outcome per block" immediately below.
 Four of the streams committed today are the klt 0.9.2 regeneration of
 2026-11-20 (issue #483); `differential_driver` is the re-routed stream of
 issue #484 (see "Differential driver output paths" below). Delivery record
-`verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`,
-the head — 5/5 executed, 5/5 fully routed, 5/5 DRC-clean and `--check`
+`verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`
+— 5/5 executed, 5/5 fully routed, 5/5 DRC-clean and `--check`
 reproducing every committed hash, with the driver's `gds_sha256` moved from
 its issue #483 value and the other four unchanged; it supersedes, as dated
 history, the klt 0.9.2 delivery `20261120-191504-372cca1d` (issue #483)
 and, through the intervening klt 0.9.0-era re-mints (byte-identical
 re-deliveries, then source-only provenance-hash refreshes),
-`20261116-000742-8dff986` (the #406 re-run on those streams). The set is cited by T1 item `2.analog` through
+`20261116-000742-8dff986` (the #406 re-run on those streams). The head of
+the lineage is the replay record
+`verification/records/analog-layout/records/20261221-063533-df55018b.md`
+(PR #559: after the selected-block provenance fix, the unfiltered
+`--check` reproduced all five committed hashes), with one sibling record
+per other block. The set is cited by T1 item `2.analog` through
 `signoff/evidence/inventory-analog-layout.json`, and transistor-level LVS of
 all five is cited by T1 item `4.analog` (issue #247) from record
 `verification/records/analog-lvs/records/20261207-005002-0c9c9ef5.md` —
@@ -131,8 +136,10 @@ Supply-connectivity ERC of all five is *recorded* in
 (issue #248's check, re-measured at klt 0.9.2 on the re-routed driver and
 the four unchanged streams: all five `erc_status: clean`, `findings: 0`,
 every negative control still firing, each block paired with an LVS report
-on its own bytes; dated history: `20261202-012000-7c9721eb`, the #518
-re-mint, and `20261120-191502-372cca1d`, the klt 0.9.2 re-measurement of
+on its own bytes; re-run unchanged after the issue #504 generator change
+and its provenance fix (`20261221-063538-df55018b.md`, reports byte-identical);
+dated history: `20261202-012000-7c9721eb`, the #518 re-mint, and
+`20261120-191502-372cca1d`, the klt 0.9.2 re-measurement of
 issue #483, then `20261116-000746-8dff986`, the #406 re-run on
 byte-identical re-delivered streams with the clean verdict unchanged at the
 same finer asserted partition, which superseded `20261115-174000-5279711`,
@@ -694,12 +701,14 @@ combined `analog-layout-report.json` under `layout/analog/out/` (gitignored
 scratch), and prints one verdict line per block; A plan may declare `routing.nets[<net>].width_um` for a net klt's own
 router leaves unrouted; the scripted pass then draws that net first, on a
 metal-3 track of that width under the device row (issue #484 — the driver's
-`DP_OUTINT` and `DM_OUTINT`, 3.0 µm). `--deliver` copies the routed GDS of every block in
-`DELIVERABLE_BLOCKS` (now all five) to `layout/analog/` and merges their
-entries into `provenance.json`; `--blocks <name>` narrows a
-run, and the merge leaves the other blocks' entries untouched. A run with more
-than one plan executes **each plan in its own child interpreter** and merges
-the per-block results (issue #335), so no block's stream can depend on a
+`DP_OUTINT` and `DM_OUTINT`, 3.0 µm). For each selected plan under
+`layout/analog/plans/`, `--deliver` copies the final GDS to `layout/analog/`
+if it has at least one net, all nets are connected, and there are no shorts.
+It records the DRC result in `provenance.json` even when there are violations.
+With `--blocks <name>`, it preserves the other blocks' provenance entries.
+
+A run with more than one plan executes **each plan in its own child
+interpreter** and merges the per-block results (issue #335), so no block's stream can depend on a
 sibling; a lone plan already owns its interpreter and runs in-process. Its exit
 code is about *the run*, never about the quality of the
 layout: `0` means every plan executed (with `--check`: and every hash
