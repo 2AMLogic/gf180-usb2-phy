@@ -105,14 +105,20 @@ driver re-size (#166/#167) landed. See "Outcome per block" immediately below.
 Four of the streams committed today are the klt 0.9.2 regeneration of
 2026-11-20 (issue #483); `differential_driver` is the re-routed stream of
 issue #484 (see "Differential driver output paths" below). Delivery record
-`verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`,
-the head — 5/5 executed, 5/5 fully routed, 5/5 DRC-clean and `--check`
+`verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`
+— 5/5 executed, 5/5 fully routed, 5/5 DRC-clean and `--check`
 reproducing every committed hash, with the driver's `gds_sha256` moved from
 its issue #483 value and the other four unchanged; it supersedes, as dated
 history, the klt 0.9.2 delivery `20261120-191504-372cca1d` (issue #483)
 and, through the intervening klt 0.9.0-era re-mints (byte-identical
 re-deliveries, then source-only provenance-hash refreshes),
-`20261116-000742-8dff986` (the #406 re-run on those streams). The set is cited by T1 item `2.analog` through
+`20261116-000742-8dff986` (the #406 re-run on those streams). The head of
+the lineage is the replay record
+`verification/records/analog-layout/records/20261221-060646-9ecde4cc.md`
+(issue #504: the generator no longer selects plans by a hard-coded name
+list; `--check` with no block filter reproduced all five committed hashes
+and no stream was re-delivered), with four sibling pointers, one per other
+block's chain. The set is cited by T1 item `2.analog` through
 `signoff/evidence/inventory-analog-layout.json`, and transistor-level LVS of
 all five is cited by T1 item `4.analog` (issue #247) from record
 `verification/records/analog-lvs/records/20261207-005002-0c9c9ef5.md` —
@@ -131,7 +137,8 @@ Supply-connectivity ERC of all five is *recorded* in
 (issue #248's check, re-measured at klt 0.9.2 on the re-routed driver and
 the four unchanged streams: all five `erc_status: clean`, `findings: 0`,
 every negative control still firing, each block paired with an LVS report
-on its own bytes; dated history: `20261202-012000-7c9721eb`, the #518
+on its own bytes; re-run unchanged after the issue #504 generator change
+(`20261221-060832-9ecde4cc.md`, its reports byte-identical); dated history: `20261202-012000-7c9721eb`, the #518
 re-mint, and `20261120-191502-372cca1d`, the klt 0.9.2 re-measurement of
 issue #483, then `20261116-000746-8dff986`, the #406 re-run on
 byte-identical re-delivered streams with the clean verdict unchanged at the

@@ -1,0 +1,10 @@
+# committed provenance (layout/analog/provenance.json at 9ecde4cc, untouched by issue #504) vs this record's regeneration: gds_sha256 per block
+# regeneration: PDK_ROOT=$PWD/.venv/pdk .venv/bin/python scripts/gen_analog_layout.py  (default --out-dir, the gitignored layout/analog/out; hashes taken from the regenerated streams)
+# klt 0.9.2, klayout 0.30.12, gf180mcu c6d73a35f524070e85faff4a6a9eef49553ebc2b
+block                  provenance gds_sha256                                            this record gds_sha256                                            moved   bytes
+differential_driver    dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877 dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877 same 137452
+differential_receiver  d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be same 38428
+dplus_pullup           8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c 8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c same 189318
+se_receiver_dm         282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc 282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc same 40268
+se_receiver_dp         132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15 132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15 same 40268
+# post-change replay gate: gen_analog_layout.py --check exits 0 (every committed pin reproduces)
