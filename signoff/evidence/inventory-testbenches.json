@@ -419,7 +419,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:795e84c4ced399d4d15eaf088404fba71e75e00ea6c656405784ed2136c15eb2"
+      "sha256": "sha256:e2a33d6609309d6a04aa1a93a81a01b6ea446bdbb4012d78f38b5a948027f35d"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -443,7 +443,7 @@
     },
     {
       "path": "sim/harness/klt_backend.py",
-      "sha256": "sha256:bab27ff36a3bc4821685eed4ad21acea4479d4a73f006411ff9ff73bae7c6fc4"
+      "sha256": "sha256:082dfb2f257cfa56d0e39f91d1fe330d75ccfd33037944eb4d90b63183b49f1e"
     },
     {
       "path": "sim/harness/mc_requests.py",
@@ -503,7 +503,7 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:5c0ad85f23547e9d3bcf5eee4cad1f29a016cf6a14418bac5cc0e737c04aa47b"
+      "sha256": "sha256:4ca4d9f18c93956950d7743d4e14102f73ee395c8e4fe7e7f3b7ea1a7ace5b95"
     },
     {
       "path": "sim/tests/test_port_lint.py",
