@@ -4,7 +4,7 @@
   "evidence": {
     "1.analog": {
       "file": "signoff/evidence/t1-item-1-analog-design-sources.json",
-      "content_hash": "sha256:911bf07c91c642b6a13199b250f78864834e357dd83270d01288b276bfcb4331"
+      "content_hash": "sha256:d2ed15d9b5fe06f7f07e4b1ffb601302372a6f14caadb09d4281331eab3d4e7b"
     },
     "1.digital": {
       "file": "signoff/evidence/t1-item-1-digital-design-sources.json",
@@ -12,7 +12,7 @@
     },
     "2.analog": {
       "file": "signoff/evidence/t1-item-2-analog-layout.json",
-      "content_hash": "sha256:a5fbf59f2aed96537665ba67e221bb0bbc472c591031e38c81dba6b608721da5"
+      "content_hash": "sha256:c35a2c7d91c3580cdfcc1193df9696045ee3c3ce1353939ef6b0db6b5f9a915b"
     },
     "2.digital": {
       "file": "signoff/evidence/t1-item-2-digital-layout.json",
@@ -36,12 +36,8 @@
         "content_hash": "sha256:8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c"
       },
       {
-        "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dm-lvs-report.json",
-        "content_hash": "sha256:282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc"
-      },
-      {
-        "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dp-lvs-report.json",
-        "content_hash": "sha256:132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15"
+        "file": "verification/records/analog-lvs/artifacts/20261221-145443-d14cdf32/se_receiver-lvs-report.json",
+        "content_hash": "sha256:94ee957ad12416ad5228e2219f38afa46665233a9e67c1a84b6f843d3e95328b"
       }
     ],
     "4.digital": {
@@ -161,15 +157,15 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:848f6c29a9becbcbcabcfe9283a134acb40250b1153f508ba02e89dee03809b1"
+      "content_hash": "sha256:b08c7502a2a8fa974a0fc945724f10f2992183567785a914e26d71db97893296"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:c2a9a73f1b0f041bd49c2364ab1d829ab913a555c6153638178efa056898fe05"
+      "content_hash": "sha256:b9ea31f10d2f2bd5d52515857f13aaa504e03474dd1447de98f668dbf8408be4"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
-      "content_hash": "sha256:b2f18bf1c5eba31b007d3fae267298b66d6f312f8af32edc04f1b697ece3494e"
+      "content_hash": "sha256:44033ebce2cb73bc8fcc974466ba3ad15dfc29749e9aff8c5de96dc468d3df9b"
     },
     "11.analog": [
       {
@@ -179,6 +175,14 @@
       {
         "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
         "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
+      },
+      {
+        "file": "verification/records/analog-erc/artifacts/20261221-145652-30dd27c7/se_receiver-erc-supply-report.json",
+        "content_hash": "sha256:94ee957ad12416ad5228e2219f38afa46665233a9e67c1a84b6f843d3e95328b"
+      },
+      {
+        "file": "verification/records/analog-lvs/artifacts/20261221-145443-d14cdf32/se_receiver-lvs-report.json",
+        "content_hash": "sha256:94ee957ad12416ad5228e2219f38afa46665233a9e67c1a84b6f843d3e95328b"
       }
     ],
     "11.digital": [

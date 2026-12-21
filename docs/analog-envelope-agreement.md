@@ -40,7 +40,11 @@ table of the evidence record named below. Every (corner, row) pair is in
 
 ## Findings
 
-All five benches pass at all 45 corners in the envelopes, and no cited
+These comparisons refer to the original recorded runs. The two per-line
+receiver envelopes are historical after DR-0013. The `se-receiver-thresholds`
+bench requires a fresh 45-corner record before a new comparison can be made.
+
+All five benches passed at all 45 corners in the historical envelopes, and no cited
 envelope disagrees with its record about a pass/fail verdict. Agreement by
 bench:
 

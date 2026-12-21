@@ -347,33 +347,18 @@
         }
       ]
     },
-    "se-receiver-dm-thresholds": {
+    "se-receiver-thresholds": {
       "testbench_dirs": [
         "testbench"
       ],
       "files": [
         {
-          "path": "sim/se-receiver-dm-thresholds/testbench/se_rx_dm_tb.spice",
-          "sha256": "sha256:494c24b25b3e261c3fd88a3c2894fa7f1950db6166135a0e9329633c2b84448a"
+          "path": "sim/se-receiver-thresholds/testbench/se_rx_tb.spice",
+          "sha256": "sha256:2cd4561c58e80c3ec6d7fa41001de14ac549037f8cb84ba373a7ecf8fa23bbab"
         },
         {
-          "path": "sim/se-receiver-dm-thresholds/testbench/tb.json",
-          "sha256": "sha256:e17398fe7045b3d0dd9ec1951f95cb2548e5aa724921c7ca75931ec47ef6594a"
-        }
-      ]
-    },
-    "se-receiver-dp-thresholds": {
-      "testbench_dirs": [
-        "testbench"
-      ],
-      "files": [
-        {
-          "path": "sim/se-receiver-dp-thresholds/testbench/se_rx_dp_tb.spice",
-          "sha256": "sha256:b08262ba2337612342e14ac075f11733a0579203a06693287be503b173b03f1d"
-        },
-        {
-          "path": "sim/se-receiver-dp-thresholds/testbench/tb.json",
-          "sha256": "sha256:cecaa33b0d29ae3fb0ec3e30fb619bdc7799e46a839b441ad69a59210aff9394"
+          "path": "sim/se-receiver-thresholds/testbench/tb.json",
+          "sha256": "sha256:2387b569fc40521c3b849b3a000f9239611f8c8de515e70f1f474ad709973f81"
         }
       ]
     },
@@ -384,11 +369,11 @@
       "files": [
         {
           "path": "sim/shared-pad-bus/testbench/shared_pad_dut.spice",
-          "sha256": "sha256:1b7aadac5c9b2dfde3e24b112be99637c5ee8849e0fc416dcbd6a3f6e6967612"
+          "sha256": "sha256:c1489d6a741883a8cbb04df924496967a94ee4ff5576eeefa5842112f9e1258a"
         },
         {
           "path": "sim/shared-pad-bus/testbench/shared_pad_tb.spice",
-          "sha256": "sha256:db033733ab619e80300f7c6d4fc2d528028fa34aa8fb401e226cc4184a38e9af"
+          "sha256": "sha256:125d5abbdd7cfcee29bac1de77e4232877b47fd6f2c36253a6861cddff6d1b37"
         },
         {
           "path": "sim/shared-pad-bus/testbench/tb.json",
@@ -419,7 +404,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:a163448747ae772eb2ad11491c3ee00da37b92993b360511533108338792d25d"
+      "sha256": "sha256:6ea22aff72b146375a209045af64d6e4db0bada32bcb451f51fa45451fde6cd4"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -483,7 +468,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:77783db3fe8f573bee530d6d09b0190f096dc374056c9720a3797e646dc8a751"
+      "sha256": "sha256:2580e26c12e3e7610bd1a8e247b38a9c129db1556c40a116435e86275c4f3a5a"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",
@@ -503,7 +488,7 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:eab428a79c29312484693cb8da1d5a6e5b47934047b9154f3f4fb0c419834b43"
+      "sha256": "sha256:736b09cecd96de06264547d3e0e803a43d177808438025e19af4c30f9829c63d"
     },
     {
       "path": "sim/tests/test_port_lint.py",
@@ -511,13 +496,15 @@
     },
     {
       "path": "sim/tests/test_shared_pad_dut.py",
-      "sha256": "sha256:e1e3b47bf5b10fed66c9b20bbce91975b2f8378054c7bf7c28ec446e099d20c0"
+      "sha256": "sha256:556791c44078cb23ca79d2ddb909fcfb9fa1773def70ef2af1f6389d3cd6b3c3"
     }
   ],
   "dirs_without_testbench": {
     "diff-receiver-mc": "Monte Carlo request builder (build_requests.py) for the fleet; ships no testbench of its own, reuses sim/diff-receiver-sensitivity/ and takes its request shape from sim/harness/mc_requests.py",
     "harness": "shared corner-runner support code, not an experiment",
     "notes": "dated comparison notes between evidence records (prose only), not an experiment",
+    "se-receiver-dm-thresholds": "retired D\u2212 receiver bench; append-only historical evidence remains",
+    "se-receiver-dp-thresholds": "retired D+ receiver bench; append-only historical evidence remains",
     "se-receiver-mc": "Monte Carlo request builder (build_requests.py) for the fleet; ships no testbench of its own, reuses the single-ended receiver deck and takes its request shape from sim/harness/mc_requests.py",
     "tests": "harness unit tests, not an experiment"
   }
