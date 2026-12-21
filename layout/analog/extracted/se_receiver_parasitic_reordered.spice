@@ -7,12 +7,12 @@
 * - substrate tie: 1e+12 ohm to ground -- the substrate is capacitively floating in transient analysis (DC reference only); see --substrate-tie-ohms
 .GLOBAL vsubs
 
-* cell se_receiver_dm
-* pin DM
-* pin RXDM
+* cell se_receiver
+* pin IN
+* pin OUT
 * pin VDD
 * pin VSS
-.SUBCKT se_receiver_dm VDD VSS DM RXDM
+.SUBCKT se_receiver VDD VSS IN OUT
 * device instance $1 r0 *1 417.49,3.23 nfet
 X$1 \$6__t1 \$6__t2 VSS__t1 VSS__t8 nfet_03v3 L=0.5U W=4U AS=2P AD=2P PS=9U
 + PD=9U
@@ -20,13 +20,13 @@ X$1 \$6__t1 \$6__t2 VSS__t1 VSS__t8 nfet_03v3 L=0.5U W=4U AS=2P AD=2P PS=9U
 X$2 \$7__t2 \$9__t1 VSS__t2 VSS__t9 nfet_03v3 L=0.28U W=4U AS=2P AD=2P PS=9U
 + PD=9U
 * device instance $3 r0 *1 428.24,5.23 nfet
-X$3 RXDM__t0 \$7__t3 VSS__t3 VSS__t10 nfet_03v3 L=0.28U W=8U AS=4P AD=4P PS=17U
+X$3 OUT__t0 \$7__t3 VSS__t3 VSS__t10 nfet_03v3 L=0.28U W=8U AS=4P AD=4P PS=17U
 + PD=17U
 * device instance $4 r0 *1 468.07,5.23 nfet
 X$4 \$5__t1 \$6__t0 VSS__t0 VSS__t11 nfet_03v3 L=0.5U W=8U AS=4P AD=4P PS=17U
 + PD=17U
 * device instance $5 r0 *1 433.77,11.23 nfet
-X$5 \$8__t2 DM__t0 \$5__t0 VSS__t12 nfet_03v3 L=0.28U W=20U AS=10P AD=10P
+X$5 \$8__t2 IN__t0 \$5__t0 VSS__t12 nfet_03v3 L=0.28U W=20U AS=10P AD=10P
 + PS=41U PD=41U
 * device instance $6 r0 *1 439.51,11.23 nfet
 X$6 \$9__t2 \$2__t0 \$5__t2 VSS__t13 nfet_03v3 L=0.28U W=20U AS=10P AD=10P
@@ -35,7 +35,7 @@ X$6 \$9__t2 \$2__t0 \$5__t2 VSS__t13 nfet_03v3 L=0.28U W=20U AS=10P AD=10P
 X$7 \$7__t0 \$9__t0 VDD__t0 VDD__t1 pfet_03v3 L=0.28U W=8U AS=4P AD=4P PS=17U
 + PD=17U
 * device instance $8 r0 *1 450.96,9.23 pfet
-X$8 RXDM__t1 \$7__t1 VDD__t2 VDD__t3 pfet_03v3 L=0.28U W=16U AS=8P AD=8P PS=33U
+X$8 OUT__t1 \$7__t1 VDD__t2 VDD__t3 pfet_03v3 L=0.28U W=16U AS=8P AD=8P PS=33U
 + PD=33U
 * device instance $9 r0 *1 456.69,21.23 pfet
 X$9 \$8__t0 \$8__t1 VDD__t4 VDD__t5 pfet_03v3 L=0.28U W=40U AS=20P AD=20P
@@ -105,16 +105,16 @@ R_9_t2 \$9__t2 \$9 9.33732448782
 R_9_t3 \$9__t3 \$9 66.8505636665
 * device instance _9 r0 *1 0,0 
 C_9 \$9 vsubs 2.3415031e-14
-* device instance DM_t0 r0 *1 0,0 
-RDM_t0 DM__t0 DM 30.8541
-* device instance DM r0 *1 0,0 
-CDM DM vsubs 3.40243e-16
-* device instance RXDM_t0 r0 *1 0,0 
-RRXDM_t0 RXDM__t0 RXDM 8.5773
-* device instance RXDM_t1 r0 *1 0,0 
-RRXDM_t1 RXDM__t1 RXDM 8.5773
-* device instance RXDM r0 *1 0,0 
-CRXDM RXDM vsubs 4.765452e-15
+* device instance IN_t0 r0 *1 0,0 
+RIN_t0 IN__t0 IN 30.8541
+* device instance IN r0 *1 0,0 
+CIN IN vsubs 3.40243e-16
+* device instance OUT_t0 r0 *1 0,0 
+ROUT_t0 OUT__t0 OUT 8.5773
+* device instance OUT_t1 r0 *1 0,0 
+ROUT_t1 OUT__t1 OUT 8.5773
+* device instance OUT r0 *1 0,0 
+COUT OUT vsubs 4.765452e-15
 * device instance VDD_t0 r0 *1 0,0 
 RVDD_t0 VDD__t0 VDD 24.9002952665
 * device instance VDD_t1 r0 *1 0,0 
@@ -181,8 +181,8 @@ Ccc__2_VSS \$2 VSS 9.255e-18
 Ccc__5__7 \$5 \$7 9.255e-18
 * device instance cc__5__8 r0 *1 0,0 
 Ccc__5__8 \$5 \$8 4.628e-18
-* device instance cc__5_RXDM r0 *1 0,0 
-Ccc__5_RXDM \$5 RXDM 9.255e-18
+* device instance cc__5_OUT r0 *1 0,0 
+Ccc__5_OUT \$5 OUT 9.255e-18
 * device instance cc__5_VDD r0 *1 0,0 
 Ccc__5_VDD \$5 VDD 4.4624e-17
 * device instance cc__5_VSS r0 *1 0,0 
@@ -201,32 +201,32 @@ Ccc__6_VSS \$6 VSS 1.3883e-17
 Ccc__7__8 \$7 \$8 4.628e-18
 * device instance cc__7__9 r0 *1 0,0 
 Ccc__7__9 \$7 \$9 2.1486e-17
-* device instance cc__7_RXDM r0 *1 0,0 
-Ccc__7_RXDM \$7 RXDM 4.628e-18
+* device instance cc__7_OUT r0 *1 0,0 
+Ccc__7_OUT \$7 OUT 4.628e-18
 * device instance cc__7_VDD r0 *1 0,0 
 Ccc__7_VDD \$7 VDD 2.9915e-17
 * device instance cc__7_VSS r0 *1 0,0 
 Ccc__7_VSS \$7 VSS 3.2394e-17
 * device instance cc__8__9 r0 *1 0,0 
 Ccc__8__9 \$8 \$9 9.255e-18
-* device instance cc__8_RXDM r0 *1 0,0 
-Ccc__8_RXDM \$8 RXDM 4.628e-18
+* device instance cc__8_OUT r0 *1 0,0 
+Ccc__8_OUT \$8 OUT 4.628e-18
 * device instance cc__8_VDD r0 *1 0,0 
 Ccc__8_VDD \$8 VDD 5.3053e-17
 * device instance cc__8_VSS r0 *1 0,0 
 Ccc__8_VSS \$8 VSS 9.255e-18
-* device instance cc__9_RXDM r0 *1 0,0 
-Ccc__9_RXDM \$9 RXDM 4.628e-18
+* device instance cc__9_OUT r0 *1 0,0 
+Ccc__9_OUT \$9 OUT 4.628e-18
 * device instance cc__9_VDD r0 *1 0,0 
 Ccc__9_VDD \$9 VDD 5.429e-17
 * device instance cc__9_VSS r0 *1 0,0 
 Ccc__9_VSS \$9 VSS 4.628e-18
-* device instance cc_RXDM_VDD r0 *1 0,0 
-Ccc_RXDM_VDD RXDM VDD 2.6114e-17
-* device instance cc_RXDM_VSS r0 *1 0,0 
-Ccc_RXDM_VSS RXDM VSS 1.3883e-17
+* device instance cc_OUT_VDD r0 *1 0,0 
+Ccc_OUT_VDD OUT VDD 2.6114e-17
+* device instance cc_OUT_VSS r0 *1 0,0 
+Ccc_OUT_VSS OUT VSS 1.3883e-17
 * device instance cc_VDD_VSS r0 *1 0,0 
 Ccc_VDD_VSS VDD VSS 7.5862e-17
 * device instance vsubs_dctie r0 *1 0,0 
 Rvsubs_dctie vsubs 0 1e+12
-.ENDS se_receiver_dm
+.ENDS se_receiver
