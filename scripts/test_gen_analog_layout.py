@@ -200,6 +200,59 @@ class IsolationDispatchTests(unittest.TestCase):
                 self.assertEqual(entry["status"], "executed", block)
 
 
+class ProvenanceCheckTests(unittest.TestCase):
+    def test_check_requires_provenance_for_every_selected_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plans = root / "plans"
+            plans.mkdir()
+            for block in ("recorded", "new_receiver", "new_driver"):
+                (plans / f"{block}.json").write_text("{}", encoding="utf-8")
+            netlist = root / "recorded.spice"
+            netlist.write_text(".subckt recorded IN OUT\n.ends\n", encoding="utf-8")
+            stream = b"fixture stream"
+            recorded_gds = root / "recorded.gds"
+            recorded_gds.write_bytes(stream)
+            provenance = root / "provenance.json"
+            provenance.write_text(json.dumps({"schema_version": 1, "blocks": [{
+                "block": "recorded",
+                "gds_sha256": gal._sha256(recorded_gds),
+                "netlist_sha256": gal._sha256(netlist),
+                "plan_sha256": gal._sha256(plans / "recorded.json"),
+            }]}), encoding="utf-8")
+
+            def regenerate(plan_path, out_dir, keep_work):
+                block = Path(plan_path).stem
+                gds = Path(out_dir) / f"{block}.gds"
+                gds.write_bytes(stream)
+                return {**_entry(block), "gds_path": os.path.relpath(gds, root)}
+
+            cases = (
+                ([], ["new_driver", "new_receiver"]),
+                (["--blocks", "new_receiver"], ["new_receiver"]),
+                (["--blocks", "recorded"], []),
+            )
+            with _Stubs(), patch.multiple(
+                gal,
+                REPO_ROOT=root,
+                PLAN_DIR=plans,
+                NETLIST_DIR=root,
+                PROVENANCE_PATH=provenance,
+                _execute_plan=regenerate,
+                _execute_plan_isolated=regenerate,
+            ):
+                for args, missing in cases:
+                    with self.subTest(args=args):
+                        stdout, stderr = io.StringIO(), io.StringIO()
+                        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                            rc = gal.main(["--check", *args])
+                        self.assertEqual(rc, 3 if missing else 0)
+                        self.assertEqual(stderr.getvalue().splitlines(), [
+                            f"CHECK FAILED: {block}: missing from provenance" for block in missing
+                        ])
+                        self.assertEqual("CHECK OK:" in stdout.getvalue(), not missing)
+
+
 class IsolatedRunContractTests(unittest.TestCase):
     """What ``_execute_plan_isolated`` asks of the child, and how it fails."""
 

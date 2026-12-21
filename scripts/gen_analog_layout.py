@@ -1149,7 +1149,10 @@ def _check_provenance(blocks: list[dict], partial: bool) -> list[str]:
     with open(PROVENANCE_PATH, encoding="utf-8") as handle:
         recorded = {e["block"]: e for e in json.load(handle)["blocks"]}
     fresh = {entry["block"]: entry for entry in blocks}
-    mismatches: list[str] = []
+    mismatches = [
+        f"{block}: missing from provenance"
+        for block in sorted(fresh.keys() - recorded.keys())
+    ]
     for block, record in sorted(recorded.items()):
         entry = fresh.get(block)
         if entry is None:
