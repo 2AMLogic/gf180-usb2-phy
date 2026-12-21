@@ -384,9 +384,8 @@ def run(args: argparse.Namespace) -> int:
         )
         if transport == "decks":
             pdk_root = args.klt_pdk_root
-            if pdk_root is None and backend in (None, "local"):
-                # Discovery can succeed locally even when $PDK_ROOT is unset.
-                pdk_root = str(pdk.path.parent)
+            if pdk_root is None:
+                pdk_root = klt_backend.local_pdk_root(pdk, backend)
             results, backend_info = klt_backend.run_decks_klt(
                 tb, pdk, points, workdir, pdk_root=pdk_root, **kwargs
             )

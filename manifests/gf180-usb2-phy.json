@@ -161,11 +161,11 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:848f6c29a9becbcbcabcfe9283a134acb40250b1153f508ba02e89dee03809b1"
+      "content_hash": "sha256:2a8f124ec2e5d5aabacf22ce0bcd316a7a59165ee5786f4e62877a2ee1e804b7"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:6a3dc9355aa083af75053b3fee5dab898fbc8919a29ff0f554f62f3095242a53"
+      "content_hash": "sha256:cc1009a071855702531063a00cb0622523f889c639645ba0df82b995dfe7b3bf"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",

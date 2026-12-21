@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for the klt sim backend (sim/harness/klt_backend.py) and its CLI dispatch.
 
-No PDK, no ngspice and no klt: the `klt sim` subprocess is stubbed with canned
-JSON reports, so these exercise only the harness side of the protocol.
+These tests use a fixture PDK and stub simulations with canned JSON reports.
+When klt is installed, a dry-run also checks local model-library resolution.
 
     python3 -m unittest discover -s sim/tests -v
 
@@ -17,6 +17,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,8 +30,8 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import cli, corners, klt_backend, mc_requests, runner, testbench  # noqa: E402
-from harness.pdk import Pdk  # noqa: E402
+from harness import cli, corners, klt_backend, mc_requests, report, runner, testbench  # noqa: E402
+from harness.pdk import Pdk, find_pdk  # noqa: E402
 from test_harness import fake_pdk  # noqa: E402
 
 
@@ -195,6 +196,35 @@ class KltRequestTests(_KltFixture):
         req = self._request(backend="local")
         self.assertEqual(req["backend"], "local")
         self.assertNotIn("batch", req)
+
+    def test_only_local_measurement_requests_pin_the_discovered_pdk_root(self):
+        for backend in (None, "local", "local-parallel", "batch", "remote"):
+            with self.subTest(backend=backend):
+                models = self._request(backend=backend, points=self.points[:1])["models"]
+                if backend in ("batch", "remote"):
+                    self.assertNotIn("pdk_root", models)
+                else:
+                    self.assertEqual(Path(models["pdk_root"]), self.pdk.path.parent.resolve())
+
+    @unittest.skipUnless(shutil.which("klt"), "requires klt for offline model resolution")
+    def test_klt_resolves_local_models_from_the_recorded_pdk(self):
+        other = fake_pdk(self.root / "other" / self.pdk.variant)
+        os.environ.update(GF180_PDK_PATH=str(self.pdk.path), PDK_ROOT=str(other.path.parent))
+        self.set_fleet_env("local")
+        self.pdk = find_pdk()
+        recorded = report.environment(self.pdk, "fixture", self.root, git={})["pdk"]
+        self.assertEqual(recorded["discovered_via"], "GF180_PDK_PATH")
+        self._request(points=self.points[:1], backend="local")
+
+        dry_run = subprocess.run(
+            ["klt", "sim", str(self.workdir / "request.json"), "--dry-run", "--format", "json"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(dry_run.returncode, 0, dry_run.stderr or dry_run.stdout)
+        self.assertEqual(
+            Path(json.loads(dry_run.stdout)["models_lib"]).resolve(),
+            (Path(recorded["path"]) / klt_backend.MODELS_LIB).resolve(),
+        )
 
     def test_supply_source_name_comes_from_the_manifest(self):
         manifest = self._write_manifest(klt_supply_source="vdd_src")
@@ -593,7 +623,9 @@ class KltCliTests(_KltFixture):
         self.clear_fleet_env()
         self._write_manifest(klt_measure=None)
         args = ("--corners", "tt", "--temps", "27", "--supply-tol", "0")
-        for flags, expected in (((), str(self.pdk.path.parent)),
+        discovered_root = str(self.pdk.path.parent.resolve())
+        for flags, expected in (((), discovered_root),
+                                (("--backend", "klt:local-parallel"), discovered_root),
                                 (("--klt-pdk-root", "/override"), "/override")):
             with self.subTest(flags=flags):
                 with mock.patch.object(cli.klt_backend, "run_decks_klt",

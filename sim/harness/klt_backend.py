@@ -90,6 +90,13 @@ def effective_klt_backend(backend: str | None, n_points: int) -> str | None:
     return name
 
 
+def local_pdk_root(pdk: Pdk, backend: str | None) -> str | None:
+    """Use the recorded PDK installation when klt executes on this host."""
+    if backend in (None, "local", "local-parallel"):
+        return str(pdk.path.parent.resolve())
+    return None
+
+
 def measurement(name: str, entry, check: dict | None = None) -> dict:
     """A ``klt_measure`` entry: a ``.meas`` card dict, or a bare expression string.
 
@@ -192,10 +199,14 @@ def build_request(
         raise KltError("grid is not a full factorial; klt backend cannot express it")
 
     analysis = tb.analyses[0].split(None, 1)
+    models = {"pdk": pdk.variant, "lib": MODELS_LIB}
+    pdk_root = local_pdk_root(pdk, backend)
+    if pdk_root is not None:
+        models["pdk_root"] = pdk_root
     request = {
         "netlist": "body.spice",
         "engine": "ngspice",
-        "models": {"pdk": pdk.variant, "lib": MODELS_LIB},
+        "models": models,
         "corners": {
             "process": process,
             "supply_v": {source: supplies},
