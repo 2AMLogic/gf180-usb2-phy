@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Emit `klt sim` Monte Carlo requests for the single-ended D+/D- receiver rows.
 
-Statistical row classified in spec/decisions/0007-analog-statistical-rows.md
+Statistical row classified in spec/decisions/0011-analog-statistical-rows.md
 (§4): the single-ended thresholds VIL < 0.8 V / VIH > 2.0 V depend on the
 input-stage MOS mismatch, so the 45-corner matrix alone cannot validate them.
 This script expresses the Monte Carlo campaign as `klt sim` requests
@@ -11,7 +11,7 @@ ngspice. It takes the request shape and the deck layout from
 `sim/harness/mc_requests.py`, so the two campaigns stay identical apart from
 the testbench.
 
-For each of the two receivers (``dp``, ``dm``) four variants are written,
+For the shared single-ended receiver four variants are written,
 differing only in the deck's mismatch switch:
 
 * ``mismatch`` -- ``sw_stat_mismatch = 1``: the measurement campaign.
@@ -45,8 +45,7 @@ from harness import testbench as tb_mod  # noqa: E402
 from harness.pdk import find_pdk  # noqa: E402
 
 SOURCES = {
-    "dp": SIM / "se-receiver-dp-thresholds",
-    "dm": SIM / "se-receiver-dm-thresholds",
+    "se_receiver": SIM / "se-receiver-thresholds",
 }
 # The ratified window is 0.8-2.0 V and the measured threshold sits at 1.2-1.5 V
 # over the 45 corners, so the offset has to exceed the 0.5 V of margin to push
@@ -65,7 +64,7 @@ def inject_offset(fragment: str, offset_v: float) -> str:
     """Put a series DC source between the swept input `IN` and the receiver."""
     out, n = [], 0
     for line in fragment.splitlines():
-        m = re.match(r"^(Xrx\w+)\s+(VDD)\s+(0)\s+IN\s+(.*)$", line)
+        m = re.match(r"^(X\w+)\s+(VDD)\s+(0)\s+IN\s+(OUT\s+se_receiver)\s*$", line)
         if m:
             name, vdd, gnd, rest = m.groups()
             out.append(f"{name} {vdd} {gnd} INI {rest}")

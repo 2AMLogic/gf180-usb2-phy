@@ -61,8 +61,14 @@ Usage
 
 Discovers every `layout/analog/*.gds` (rather than hard-coding block names),
 requires a matching `design/netlist/<block>.spice` for each, and writes its
-artifacts to `layout/analog/lvs/` (gitignored scratch -- the frozen copies
-live under `verification/records/analog-lvs/`).
+artifacts to a scratch directory **outside the repository**
+(`<tempdir>/gf180-usb2-phy/analog-lvs/` by default; the frozen copies live
+under `verification/records/analog-lvs/`). The default must stay out of the
+repo: `klt lvs` cites the run's layout copy in the envelope's `layout`
+field, and a copy inside a git checkout is cited `scope: "repo"` with its
+repo-relative path, which `klt signoff` re-hashes when replaying -- so an
+in-repo scratch tree made the frozen report's `input_verified` depend on
+whether the gitignored directory happened to exist (issue #493).
 
 **Not standalone**: `sh()`, `sha256()`, `discover_blocks()` and the
 `REPO_ROOT`/`DECK` constants live in `scripts/analog_common.py` (issue
@@ -82,19 +88,41 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 
 from analog_common import DECK, REPO_ROOT, discover_blocks, sh, sha256
 from klt_resolve import (
-    KltVersionError,
+    gate_klt_version,
     klt_argv,
     pinned_klt_version,
-    require_pinned_klt_version,
 )
 
 #: `klt extract` names a net it found no label for `$<n>`, which the SPICE
 #: writer escapes as `\$<n>`. Such a net exists in the geometry but has no
 #: name of its own, so it can never correspond to a reference net by name.
 ANON_NET_RE = re.compile(r"^\\?\$\d+$")
+
+#: Default scratch parent, deliberately **outside the repository**: the
+#: envelope's `layout` field cites the run's layout copy, and a copy inside
+#: a git checkout is cited `scope: "repo"` -- re-hashable by `klt signoff`
+#: only while the gitignored tree happens to exist, which made the signoff
+#: render environment-dependent (issue #493). Outside any checkout it is
+#: cited `scope: "external"` and no path is committed at all.
+DEFAULT_OUT_PARENT = os.path.join(tempfile.gettempdir(), "gf180-usb2-phy")
+
+
+def default_out_dir() -> str:
+    """A fresh scratch dir under `DEFAULT_OUT_PARENT`, one per run.
+
+    The leaf is `mkdtemp`-unique (issue #495): a fixed default made two
+    concurrent replays on one host resolve to the same ``<out-dir>/<block>``
+    work dir, and `run_block()` neither clears nor locks that dir, so
+    overlapping runs byte-copied over each other's inputs. A unique leaf
+    makes the sharing unreachable; the cost is that scratch is not reused
+    between runs, which is fine for cheap byte copies.
+    """
+    os.makedirs(DEFAULT_OUT_PARENT, exist_ok=True)
+    return tempfile.mkdtemp(prefix="analog-lvs-", dir=DEFAULT_OUT_PARENT)
 
 
 def _is_number(token: str) -> bool:
@@ -273,18 +301,6 @@ def analyze_cause(block: str, layout_spice: str, reference_spice: str) -> dict:
     }
 
 
-def gate_klt_version(report: dict, pinned: str, context: str) -> str:
-    """Refuse a `klt extract` / `klt lvs` report rendered by anything but
-    the pinned klt (issue #438, closing the class PR #430 opened: a report
-    from the `$PATH` fallback branch froze silently). Returns the report's
-    normalized klt version.
-    """
-    try:
-        return require_pinned_klt_version(report, pinned, context)
-    except KltVersionError as exc:
-        raise SystemExit(str(exc)) from exc
-
-
 def run_block(block: str, gds_src: str, ref_src: str, out_dir: str, *,
               analyze: bool, also_preextracted: bool, pinned: str) -> dict:
     """Extract, compare, and (optionally) analyse one block. Returns a summary."""
@@ -433,9 +449,10 @@ def main() -> int:
     ap.add_argument("--netlist-dir",
                     default=os.path.join(REPO_ROOT, "design", "netlist"),
                     help="directory of schematic netlists (default: design/netlist)")
-    ap.add_argument("--out-dir",
-                    default=os.path.join(REPO_ROOT, "layout", "analog", "lvs"),
-                    help="scratch out-dir (gitignored; default: layout/analog/lvs)")
+    ap.add_argument("--out-dir", default=None,
+                    help="scratch out-dir, outside the repository "
+                         "(default: a fresh analog-lvs-* dir per run under "
+                         f"{DEFAULT_OUT_PARENT})")
     ap.add_argument("--blocks", nargs="*", default=None,
                     help="limit to these blocks (default: every committed stream)")
     ap.add_argument("--no-analyze", dest="analyze", action="store_false",
@@ -468,6 +485,10 @@ def main() -> int:
             + ", ".join(f"{b} ({args.netlist_dir}/{b}.spice)" for b in missing)
         )
 
+    if args.out_dir is None:
+        # Per-run unique scratch (issue #495): resolved here, after the
+        # missing-netlist check, so a failing run does not litter a dir.
+        args.out_dir = default_out_dir()
     os.makedirs(args.out_dir, exist_ok=True)
     pinned = pinned_klt_version()
     summaries = []

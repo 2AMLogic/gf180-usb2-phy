@@ -17,6 +17,9 @@ halves, shared here so they cannot drift per script:
   of truth (``KLT_VERSION=`` in ``scripts/setup-env.sh``; never a second
   hard-coded copy), and :func:`require_pinned_klt_version` refuses a
   report rendered by any other klt, loudly, naming both versions.
+  :func:`gate_klt_version` is that refusal in the harness exit idiom
+  (``SystemExit``), shared so the per-script wrappers cannot drift
+  (issue #518).
 
 Zero dependencies beyond the Python 3 standard library.
 """
@@ -24,20 +27,19 @@ Zero dependencies beyond the Python 3 standard library.
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 SETUP_ENV = SCRIPTS_DIR / "setup-env.sh"
 
-#: ``KLT_VERSION="0.9.0"`` in scripts/setup-env.sh -- the pin every harness
+#: ``KLT_VERSION="0.9.2"`` in scripts/setup-env.sh -- the pin every harness
 #: gates its reports against.
 _PIN_LINE = re.compile(r'^\s*KLT_VERSION="([^"]+)"', re.MULTILINE)
 
 
 class KltVersionError(Exception):
-    """A report's klt version does not match the repo pin (or is absent)."""
+    """The repository pin is unavailable or a report fails its version check."""
 
 
 def klt_argv() -> list[str]:
@@ -60,39 +62,16 @@ def normalize_version(version: str) -> str:
     return version.split("+", 1)[0].strip()
 
 
-def pinned_klt_version(setup_env: Path = SETUP_ENV,
-                       klt: list[str] | None = None) -> str:
-    """The repo's pinned klt version, parsed from ``KLT_VERSION=`` in
-    ``scripts/setup-env.sh`` (one source of truth).
-
-    Falls back to asking the resolved klt itself (``<klt> --version``)
-    only if the pin cannot be parsed from the file; raises
-    :class:`KltVersionError` if both routes fail.
-    """
+def pinned_klt_version(setup_env: Path = SETUP_ENV) -> str:
+    """Read KLT_VERSION from the setup file or raise KltVersionError."""
     try:
         text = setup_env.read_text(encoding="utf-8")
-    except OSError:
-        text = ""
+    except (OSError, UnicodeDecodeError) as exc:
+        raise KltVersionError(f"cannot read KLT_VERSION from {setup_env}: {exc}") from exc
     match = _PIN_LINE.search(text)
-    if match:
-        return match.group(1)
-
-    argv = (klt if klt is not None else klt_argv()) + ["--version"]
-    try:
-        proc = subprocess.run(argv, capture_output=True, text=True)
-    except OSError as exc:
-        raise KltVersionError(
-            f"cannot determine the pinned klt version: no KLT_VERSION in "
-            f"{setup_env} and `{' '.join(argv)}` did not run: {exc}"
-        ) from exc
-    tokens = (proc.stdout or "").strip().split()
-    if proc.returncode != 0 or not tokens:
-        raise KltVersionError(
-            "cannot determine the pinned klt version: no KLT_VERSION in "
-            f"{setup_env} and `{' '.join(argv)}` failed (exit "
-            f"{proc.returncode}): {(proc.stderr or proc.stdout or '').strip()[:200]}"
-        )
-    return tokens[-1]
+    if not match:
+        raise KltVersionError(f'expected KLT_VERSION="<version>" in {setup_env}')
+    return match.group(1)
 
 
 def report_klt_version(report: dict) -> str | None:
@@ -131,3 +110,19 @@ def require_pinned_klt_version(report: dict, pinned: str, context: str) -> str:
             "re-run inside the pinned environment (./scripts/setup-env.sh)"
         )
     return normalize_version(found)
+
+
+def gate_klt_version(report: dict, pinned: str, context: str) -> str:
+    """Refuse a `klt erc` / `klt extract` / `klt lvs` report rendered by
+    anything but the pinned klt, in the harness exit idiom.
+
+    The one wrapper every harness imports (analog_erc, analog_lvs and
+    digital_lvs -- issue #518 folded their three drifted copies back into
+    this module): :func:`require_pinned_klt_version` raises, and this turns
+    the refusal into ``SystemExit`` carrying the message, so the script
+    exits 1 with it on stderr. Returns the report's normalized klt version.
+    """
+    try:
+        return require_pinned_klt_version(report, pinned, context)
+    except KltVersionError as exc:
+        raise SystemExit(str(exc)) from exc

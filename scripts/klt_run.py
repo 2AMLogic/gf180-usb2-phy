@@ -50,11 +50,11 @@ def resolve_gated_klt() -> list[str]:
     whose ``--version`` does not report the repo pin. Returns the argv,
     or raises ``SystemExit`` with an actionable message.
     """
-    klt = klt_argv()
     try:
-        pinned = pinned_klt_version(klt=klt)
+        pinned = pinned_klt_version()
     except KltVersionError as exc:
         raise SystemExit(f"error: {exc}") from exc
+    klt = klt_argv()
     try:
         proc = subprocess.run(klt + ["--version"], capture_output=True, text=True)
     except OSError as exc:

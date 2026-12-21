@@ -11,6 +11,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,6 +43,17 @@ def entry(data: bytes, name="sim/b/records/r1.json", sha=None, size=None):
 
 
 class Schema(unittest.TestCase):
+    def test_schema_is_the_writer_s(self):
+        # Issue #528: one validator, not two. The checker imports the schema
+        # from sim/harness/evidence_store.py, so a manifest put_files() accepts
+        # is exactly one this check accepts, and a local copy cannot creep back.
+        sys.path.insert(0, str(ROOT / "sim" / "harness"))
+        evidence_store = importlib.import_module("evidence_store")
+        for name in ("manifest_problems", "entry_problems", "canonical_name",
+                     "repo_from_key", "uri_key", "EVIDENCE_ROOTS", "ENV_BROKER"):
+            with self.subTest(name):
+                self.assertIs(getattr(chk, name), getattr(evidence_store, name))
+
     def test_valid(self):
         self.assertEqual(chk.manifest_problems({"schema_version": 1,
                                                 "entries": [entry(b"x")]}), [])

@@ -1,0 +1,1570 @@
+{
+  "schema_version": 2,
+  "file": {
+    "path": "layout/analog/differential_driver.gds",
+    "scope": "repo"
+  },
+  "spec": "layout/analog/erc/differential_driver-erc-control-spec.json",
+  "pdk": null,
+  "findings_only": false,
+  "gate_role": "poly2",
+  "gate_count": 8,
+  "antenna_tables_omitted": false,
+  "gates": [
+    {
+      "gate_id": "gate0",
+      "net": "TXDM",
+      "gate_area_um2": 8.82,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 10.8696,
+          "cumulative_area_um2": 10.8696,
+          "antenna_ratio": 1.232381,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 16.6797,
+          "cumulative_area_um2": 27.5493,
+          "antenna_ratio": 3.123503,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 27.5493,
+          "antenna_ratio": 3.123503,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 27.5493,
+          "antenna_ratio": 3.123503,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    },
+    {
+      "gate_id": "gate1",
+      "net": "TXOE",
+      "gate_area_um2": 8.96,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 12.0344,
+          "cumulative_area_um2": 12.0344,
+          "antenna_ratio": 1.343125,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 1.0584,
+          "cumulative_area_um2": 13.0928,
+          "antenna_ratio": 1.46125,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 137.3932,
+          "cumulative_area_um2": 150.486,
+          "antenna_ratio": 16.795313,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 47.656,
+          "cumulative_area_um2": 198.142,
+          "antenna_ratio": 22.114063,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    },
+    {
+      "gate_id": "gate2",
+      "net": null,
+      "gate_area_um2": 10.36,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 12.4096,
+          "cumulative_area_um2": 12.4096,
+          "antenna_ratio": 1.197838,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 3.2256,
+          "cumulative_area_um2": 15.6352,
+          "antenna_ratio": 1.509189,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 122.213,
+          "cumulative_area_um2": 137.8482,
+          "antenna_ratio": 13.305811,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 61.3452,
+          "cumulative_area_um2": 199.1934,
+          "antenna_ratio": 19.227162,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    },
+    {
+      "gate_id": "gate3",
+      "net": "TXDP",
+      "gate_area_um2": 8.82,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 10.8696,
+          "cumulative_area_um2": 10.8696,
+          "antenna_ratio": 1.232381,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 21.366225,
+          "cumulative_area_um2": 32.235825,
+          "antenna_ratio": 3.654855,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 32.235825,
+          "antenna_ratio": 3.654855,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 0.0,
+          "cumulative_area_um2": 32.235825,
+          "antenna_ratio": 3.654855,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    },
+    {
+      "gate_id": "gate4",
+      "net": null,
+      "gate_area_um2": 33.6,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 36.1696,
+          "cumulative_area_um2": 36.1696,
+          "antenna_ratio": 1.076476,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 7.94055,
+          "cumulative_area_um2": 44.11015,
+          "antenna_ratio": 1.312802,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 90.615,
+          "cumulative_area_um2": 134.72515,
+          "antenna_ratio": 4.009677,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 42.2884,
+          "cumulative_area_um2": 177.01355,
+          "antenna_ratio": 5.26826,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    },
+    {
+      "gate_id": "gate5",
+      "net": null,
+      "gate_area_um2": 33.6,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 36.1696,
+          "cumulative_area_um2": 36.1696,
+          "antenna_ratio": 1.076476,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 7.94055,
+          "cumulative_area_um2": 44.11015,
+          "antenna_ratio": 1.312802,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 86.695,
+          "cumulative_area_um2": 130.80515,
+          "antenna_ratio": 3.89301,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 28.0644,
+          "cumulative_area_um2": 158.86955,
+          "antenna_ratio": 4.72826,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    },
+    {
+      "gate_id": "gate6",
+      "net": null,
+      "gate_area_um2": 89.6,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 92.1696,
+          "cumulative_area_um2": 92.1696,
+          "antenna_ratio": 1.028679,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 7.94055,
+          "cumulative_area_um2": 100.11015,
+          "antenna_ratio": 1.117301,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 35.987,
+          "cumulative_area_um2": 136.09715,
+          "antenna_ratio": 1.518941,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 34.4484,
+          "cumulative_area_um2": 170.54555,
+          "antenna_ratio": 1.90341,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    },
+    {
+      "gate_id": "gate7",
+      "net": null,
+      "gate_area_um2": 89.6,
+      "antenna_verdict": "unchecked",
+      "levels": [
+        {
+          "layer": "poly2",
+          "step_area_um2": 92.1696,
+          "cumulative_area_um2": 92.1696,
+          "antenna_ratio": 1.028679,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal1",
+          "step_area_um2": 7.94055,
+          "cumulative_area_um2": 100.11015,
+          "antenna_ratio": 1.117301,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal2",
+          "step_area_um2": 32.067,
+          "cumulative_area_um2": 132.17715,
+          "antenna_ratio": 1.475191,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        },
+        {
+          "layer": "Metal3",
+          "step_area_um2": 33.082,
+          "cumulative_area_um2": 165.25915,
+          "antenna_ratio": 1.84441,
+          "antenna_ratio_max": null,
+          "antenna_ratio_source": null,
+          "verdict": "unchecked",
+          "remedy": null
+        }
+      ]
+    }
+  ],
+  "nets": [
+    {
+      "name": "VDD",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "VSS",
+      "matched_islands": 1,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    },
+    {
+      "name": "VSS_NOT_IN_LAYOUT",
+      "matched_islands": 0,
+      "expected_islands": 1,
+      "roles": [],
+      "unlabelled_islands": null,
+      "unlabelled_area_um2": null,
+      "unlabelled_bbox": null,
+      "unlabelled_allowed_islands": null
+    }
+  ],
+  "erc_findings": [
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 327480,
+        "bottom": 16320,
+        "right": 333480,
+        "top": 22460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 19560,
+        "bottom": 16320,
+        "right": 25560,
+        "top": 23460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 30200,
+        "bottom": 16320,
+        "right": 36200,
+        "top": 23460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 359400,
+        "bottom": 16320,
+        "right": 365400,
+        "top": 23460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 370040,
+        "bottom": 16320,
+        "right": 376040,
+        "top": 23460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 327480,
+        "bottom": 26600,
+        "right": 328320,
+        "top": 27440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 332640,
+        "bottom": 26600,
+        "right": 333480,
+        "top": 27440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 19560,
+        "bottom": 27600,
+        "right": 20400,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 24720,
+        "bottom": 27600,
+        "right": 25560,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 30200,
+        "bottom": 27600,
+        "right": 31040,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 35360,
+        "bottom": 27600,
+        "right": 36200,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 359400,
+        "bottom": 27600,
+        "right": 360240,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 364560,
+        "bottom": 27600,
+        "right": 365400,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 370040,
+        "bottom": 27600,
+        "right": 370880,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 375200,
+        "bottom": 27600,
+        "right": 376040,
+        "top": 28440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": -1720,
+        "bottom": 16320,
+        "right": 4280,
+        "top": 28460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 8920,
+        "bottom": 16320,
+        "right": 14920,
+        "top": 28460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 338120,
+        "bottom": 16320,
+        "right": 344120,
+        "top": 28460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 348760,
+        "bottom": 16320,
+        "right": 354760,
+        "top": 28460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": -1720,
+        "bottom": 32600,
+        "right": -880,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 3440,
+        "bottom": 32600,
+        "right": 4280,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 8920,
+        "bottom": 32600,
+        "right": 9760,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 14080,
+        "bottom": 32600,
+        "right": 14920,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 338120,
+        "bottom": 32600,
+        "right": 338960,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 343280,
+        "bottom": 32600,
+        "right": 344120,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 348760,
+        "bottom": 32600,
+        "right": 349600,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 353920,
+        "bottom": 32600,
+        "right": 354760,
+        "top": 33440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 86600,
+        "bottom": 16320,
+        "right": 93440,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 98080,
+        "bottom": 16320,
+        "right": 104920,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 109560,
+        "bottom": 16320,
+        "right": 116400,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 121040,
+        "bottom": 16320,
+        "right": 127880,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 224360,
+        "bottom": 16320,
+        "right": 231200,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 235840,
+        "bottom": 16320,
+        "right": 242680,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 247320,
+        "bottom": 16320,
+        "right": 254160,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 258800,
+        "bottom": 16320,
+        "right": 265640,
+        "top": 78460
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 87020,
+        "bottom": 82600,
+        "right": 87860,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 92180,
+        "bottom": 82600,
+        "right": 93020,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 98500,
+        "bottom": 82600,
+        "right": 99340,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 103660,
+        "bottom": 82600,
+        "right": 104500,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 109980,
+        "bottom": 82600,
+        "right": 110820,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 115140,
+        "bottom": 82600,
+        "right": 115980,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 121460,
+        "bottom": 82600,
+        "right": 122300,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 126620,
+        "bottom": 82600,
+        "right": 127460,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 224780,
+        "bottom": 82600,
+        "right": 225620,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 229940,
+        "bottom": 82600,
+        "right": 230780,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 236260,
+        "bottom": 82600,
+        "right": 237100,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 241420,
+        "bottom": 82600,
+        "right": 242260,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 247740,
+        "bottom": 82600,
+        "right": 248580,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 252900,
+        "bottom": 82600,
+        "right": 253740,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 259220,
+        "bottom": 82600,
+        "right": 260060,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.missing_tie",
+      "description": "well/tub tap is not connected to declared net 'VDD'",
+      "net": "VDD",
+      "other_net": null,
+      "gate_id": null,
+      "layer": "substrate_neg_tap",
+      "bbox": {
+        "left": 264380,
+        "bottom": 82600,
+        "right": 265220,
+        "top": 83440
+      },
+      "islands": null
+    },
+    {
+      "rule": "erc.unconnected_net",
+      "description": "declared net 'VSS_NOT_IN_LAYOUT' matches no labelled geometry in this layout",
+      "net": "VSS_NOT_IN_LAYOUT",
+      "other_net": null,
+      "gate_id": null,
+      "layer": null,
+      "bbox": null,
+      "islands": null
+    }
+  ],
+  "erc_finding_count": 52,
+  "erc_status": "violations",
+  "status": "violations",
+  "coverage": {
+    "scope": "antenna",
+    "schema_version": 1,
+    "known": true,
+    "checked": [],
+    "skipped": [
+      {
+        "id": "antenna:[\"gate0\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate0\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate0\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate1\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate1\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate1\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate2\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate2\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate2\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate3\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate3\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate3\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate4\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate4\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate4\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate5\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate5\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate5\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate6\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate6\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate6\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate7\",\"Metal1\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate7\",\"Metal2\"]",
+        "reason": "missing_antenna_pdk"
+      },
+      {
+        "id": "antenna:[\"gate7\",\"Metal3\"]",
+        "reason": "missing_antenna_pdk"
+      }
+    ],
+    "inapplicable": [
+      {
+        "id": "antenna:[\"gate0\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      },
+      {
+        "id": "antenna:[\"gate1\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      },
+      {
+        "id": "antenna:[\"gate2\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      },
+      {
+        "id": "antenna:[\"gate3\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      },
+      {
+        "id": "antenna:[\"gate4\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      },
+      {
+        "id": "antenna:[\"gate5\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      },
+      {
+        "id": "antenna:[\"gate6\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      },
+      {
+        "id": "antenna:[\"gate7\",\"poly2\"]",
+        "reason": "gate_reference_level"
+      }
+    ],
+    "unknown": [],
+    "nothing_checked": true,
+    "nothing_checked_reasons": [
+      "gate_reference_level",
+      "missing_antenna_pdk"
+    ]
+  },
+  "erc_coverage": {
+    "scope": "connectivity",
+    "schema_version": 1,
+    "known": true,
+    "checked": [
+      "erc.floating_gate:[\"gate0\"]",
+      "erc.floating_gate:[\"gate1\"]",
+      "erc.floating_gate:[\"gate2\"]",
+      "erc.floating_gate:[\"gate3\"]",
+      "erc.floating_gate:[\"gate4\"]",
+      "erc.floating_gate:[\"gate5\"]",
+      "erc.floating_gate:[\"gate6\"]",
+      "erc.floating_gate:[\"gate7\"]",
+      "erc.missing_tie:[\"nwell_pos_tap\"]",
+      "erc.missing_tie:[\"substrate_neg_tap\"]",
+      "erc.net_connectivity:[\"VDD\"]",
+      "erc.net_connectivity:[\"VSS\"]",
+      "erc.net_connectivity:[\"VSS_NOT_IN_LAYOUT\"]",
+      "erc.supply_short",
+      "erc.supply_short.substrate"
+    ],
+    "skipped": [],
+    "inapplicable": [],
+    "unknown": [],
+    "nothing_checked": false,
+    "nothing_checked_reasons": [],
+    "missing_tie_checked": true,
+    "checked_by_assertion": [],
+    "checked_by_well_assertion": [
+      "erc.missing_tie:[\"substrate_neg_tap\"]"
+    ],
+    "layers_in_stream_without_declaration": [],
+    "well_assertion_coverage": [
+      {
+        "id": "erc.missing_tie:[\"substrate_neg_tap\"]",
+        "tap_layer": "22/0",
+        "drawn_tap_area_um2": 1333.4624,
+        "uncovered_tap_area_um2": 970.4848,
+        "uncovered_tap_fraction": 0.727793,
+        "extent_uncovered_fraction": 0.989954
+      }
+    ]
+  },
+  "ties_disclosure": null,
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.12",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+      "released": true
+    },
+    "input": {
+      "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
+      "role": "layout"
+    },
+    "spec": {
+      "content_hash": "sha256:03a2f4789f32f67f62b6f1b851126663e64c0afcfe0b7a0e57ad9c0190a501c6"
+    },
+    "devices": [
+      {
+        "name": "ppolyf_u",
+        "body_layer": "30/0",
+        "on": "poly2",
+        "body_area_um2": 24.0,
+        "source": "deck",
+        "superseded_by": null
+      },
+      {
+        "name": "rm1",
+        "body_layer": "34/0",
+        "on": "Metal1",
+        "body_area_um2": 3200.0,
+        "source": "deck",
+        "superseded_by": null
+      }
+    ],
+    "net_exclusions": [],
+    "label_layers": [
+      {
+        "name": "Metal1",
+        "label_layer": "34/10",
+        "label_text_count": 7
+      }
+    ],
+    "substrate_bodies": [
+      {
+        "kind": "substrate",
+        "id": "vsubs",
+        "ties": []
+      },
+      {
+        "kind": "well",
+        "id": "132220,16020,139660,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "143700,16020,151140,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "155180,16020,162620,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "166660,16020,174100,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "178140,16020,185580,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "189620,16020,197060,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "201100,16020,208540,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "212580,16020,220020,183740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "269960,16020,277400,31740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "281400,16020,288840,39740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "292840,16020,300280,39740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "304280,16020,311720,55740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "315720,16020,323160,55740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "40520,16020,47960,39740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "51960,16020,59400,39740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "63400,16020,70840,55740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      },
+      {
+        "kind": "well",
+        "id": "74840,16020,82280,55740",
+        "ties": [
+          "nwell_pos_tap"
+        ]
+      }
+    ]
+  }
+}

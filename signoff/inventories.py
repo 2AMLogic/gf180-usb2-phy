@@ -245,20 +245,35 @@ def build_digital_design_inventory(root: Path = REPO_ROOT) -> dict:
 
 def _pins(root: Path) -> dict:
     ci = _read(root, CI_WORKFLOW)
-    # a released `klayout-tools==X` or a git revision `klayout-tools @ git+...@<40-hex>`
-    klt = re.search(r'"klayout-tools(?:==([0-9][0-9A-Za-z.+!-]*)| @ git\+[^"@]+@([0-9a-f]{40}))"', ci)
+    klt = re.search(r'"klayout-tools==([0-9][0-9A-Za-z.+!-]*)"', ci)
+    if not klt:
+        raise AuditError(f"{CI_WORKFLOW}: no pinned `klayout-tools==X` install")
+    klt_pin = klt.group(1)
     cocotb = re.search(r'"cocotb==([0-9][0-9A-Za-z.]*)"', ci)
-    if not klt or not cocotb:
-        raise AuditError(f"{CI_WORKFLOW}: no pinned `klayout-tools` (==X or git revision) / `cocotb==X` install")
-    klt_pin = klt.group(1) or klt.group(2)
+    if not cocotb:
+        raise AuditError(f"{CI_WORKFLOW}: no pinned `cocotb==X` install")
     setup = _read(root, SETUP_ENV)
-    # `KLT_VERSION="X"` (a PyPI release) or the older `KLT_REV="<40-hex>"` (a git revision)
-    rev = re.search(r'KLT_(?:VERSION="([0-9][0-9A-Za-z.+!-]*)"|REV="([0-9a-f]{40})")', setup)
-    if not rev:
-        raise AuditError(f"{SETUP_ENV}: no KLT_VERSION (or KLT_REV) pin")
-    setup_klt = rev.group(1) or rev.group(2)
+    version = re.search(
+        r'^\s*KLT_VERSION="([0-9][0-9A-Za-z.+!-]*)"', setup, re.MULTILINE
+    )
+    if not version:
+        raise AuditError(f"{SETUP_ENV}: no KLT_VERSION pin")
+    setup_klt = version.group(1)
     if setup_klt != klt_pin:
         raise AuditError(f"{SETUP_ENV} pins klt {setup_klt}, but {CI_WORKFLOW} pins {klt_pin}")
+    # the klayout ENGINE wheel: `"klayout==X"` in CI (the opening quote anchors
+    # it, so `klayout-tools==X` cannot match) vs `KLAYOUT_VERSION="X"` in setup-env
+    engine_ci = re.search(r'"klayout==([0-9][0-9A-Za-z.]*)"', ci)
+    if not engine_ci:
+        raise AuditError(f"{CI_WORKFLOW}: no pinned `klayout==X` engine install")
+    engine_setup = re.search(r'KLAYOUT_VERSION="([0-9][0-9A-Za-z.]*)"', setup)
+    if not engine_setup:
+        raise AuditError(f"{SETUP_ENV}: no KLAYOUT_VERSION pin")
+    if engine_setup.group(1) != engine_ci.group(1):
+        raise AuditError(
+            f"{SETUP_ENV} pins the klayout engine {engine_setup.group(1)}, "
+            f"but {CI_WORKFLOW} pins {engine_ci.group(1)}"
+        )
     if f'COCOTB_PIN="{cocotb.group(1)}"' not in setup:
         raise AuditError(f"{SETUP_ENV} does not pin the same cocotb as {CI_WORKFLOW}")
     volare = re.search(r'VOLARE_GF180MCU_VERSION="([0-9a-f]{40})"', setup)
@@ -269,9 +284,12 @@ def _pins(root: Path) -> dict:
     env_doc = _read(root, ENV_DOC)
     if klt_pin not in env_doc:
         raise AuditError(f"{ENV_DOC} does not record the klt pin {klt_pin}")
+    if engine_setup.group(1) not in env_doc:
+        raise AuditError(f"{ENV_DOC} does not record the klayout engine pin {engine_setup.group(1)}")
     return {
         "klayout_tools_ci_and_grader": klt_pin,
         "klayout_tools_setup_env": setup_klt,
+        "klayout_engine": engine_setup.group(1),
         "cocotb": cocotb.group(1),
         "gf180mcu_open_pdks": volare.group(1),
     }

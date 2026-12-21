@@ -115,10 +115,9 @@ import subprocess
 import sys
 
 from klt_resolve import (
-    KltVersionError,
+    gate_klt_version,
     klt_argv,
     pinned_klt_version,
-    require_pinned_klt_version,
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -126,18 +125,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def _sh(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, check=False)
-
-
-def gate_klt_version(report: dict, pinned: str, context: str) -> str:
-    """Refuse a `klt extract` / `klt lvs` report rendered by anything but
-    the pinned klt (issue #438, closing the class PR #430 opened: a report
-    from the `$PATH` fallback branch froze silently). Returns the report's
-    normalized klt version.
-    """
-    try:
-        return require_pinned_klt_version(report, pinned, context)
-    except KltVersionError as exc:
-        raise SystemExit(str(exc)) from exc
 
 
 def parse_verilog(path: str) -> list[str]:

@@ -1,0 +1,92 @@
+* extracted by klt extract --deck gf180mcu
+
+* cell differential_driver
+* pin DM
+* pin DP
+* pin TXDM
+* pin TXDP
+* pin TXOE
+* pin VDD
+* pin VSS
+.SUBCKT differential_driver DM DP TXDM TXDP TXOE VDD VSS
+* device instance $1 r0 *1 165.24,10.23 nfet
+M$1 \$16 TXOE VSS VSS nfet L=0.28U W=2U AS=1P AD=1P PS=5U PD=5U
+* device instance $2 r0 *1 11.28,10.48 nfet
+M$2 \$10 TXDM VSS VSS nfet L=0.28U W=2.5U AS=1.25P AD=1.25P PS=6U PD=6U
+* device instance $3 r0 *1 16.6,10.48 nfet
+M$3 \$10 \$16 VSS VSS nfet L=0.28U W=2.5U AS=1.25P AD=1.25P PS=6U PD=6U
+* device instance $4 r0 *1 181.2,10.48 nfet
+M$4 \$4 TXDP VSS VSS nfet L=0.28U W=2.5U AS=1.25P AD=1.25P PS=6U PD=6U
+* device instance $5 r0 *1 186.52,10.48 nfet
+M$5 \$4 \$16 VSS VSS nfet L=0.28U W=2.5U AS=1.25P AD=1.25P PS=6U PD=6U
+* device instance $6 r0 *1 0.64,11.73 nfet
+M$6 \$9 TXDM \$8 VSS nfet L=0.28U W=5U AS=2.5P AD=2.5P PS=11U PD=11U
+* device instance $7 r0 *1 5.96,11.73 nfet
+M$7 \$8 TXOE VSS VSS nfet L=0.28U W=5U AS=2.5P AD=2.5P PS=11U PD=11U
+* device instance $8 r0 *1 170.56,11.73 nfet
+M$8 \$3 TXDP \$5 VSS nfet L=0.28U W=5U AS=2.5P AD=2.5P PS=11U PD=11U
+* device instance $9 r0 *1 175.88,11.73 nfet
+M$9 \$5 TXOE VSS VSS nfet L=0.28U W=5U AS=2.5P AD=2.5P PS=11U PD=11U
+* device instance $10 r0 *1 45.01,24.23 nfet
+M$10 \$11 \$19 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $11 r0 *1 50.75,24.23 nfet
+M$11 \$11 \$19 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $12 r0 *1 56.49,24.23 nfet
+M$12 \$11 \$19 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $13 r0 *1 62.23,24.23 nfet
+M$13 \$11 \$19 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $14 r0 *1 113.89,24.23 nfet
+M$14 \$12 \$20 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $15 r0 *1 119.63,24.23 nfet
+M$15 \$12 \$20 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $16 r0 *1 125.37,24.23 nfet
+M$16 \$12 \$20 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $17 r0 *1 131.11,24.23 nfet
+M$17 \$12 \$20 VSS VSS nfet L=0.28U W=30U AS=15P AD=15P PS=61U PD=61U
+* device instance $18 r0 *1 136.84,11.23 pfet
+M$18 \$16 TXOE VDD VDD pfet L=0.28U W=4U AS=2P AD=2P PS=9U PD=9U
+* device instance $19 r0 *1 22.12,13.23 pfet
+M$19 \$9 TXDM VDD VDD pfet L=0.28U W=8U AS=4P AD=4P PS=17U PD=17U
+* device instance $20 r0 *1 27.84,13.23 pfet
+M$20 \$9 TXOE VDD VDD pfet L=0.28U W=8U AS=4P AD=4P PS=17U PD=17U
+* device instance $21 r0 *1 142.56,13.23 pfet
+M$21 \$3 TXDP VDD VDD pfet L=0.28U W=8U AS=4P AD=4P PS=17U PD=17U
+* device instance $22 r0 *1 148.28,13.23 pfet
+M$22 \$3 TXOE VDD VDD pfet L=0.28U W=8U AS=4P AD=4P PS=17U PD=17U
+* device instance $23 r0 *1 33.56,17.23 pfet
+M$23 \$17 TXDM VDD VDD pfet L=0.28U W=16U AS=8P AD=8P PS=33U PD=33U
+* device instance $24 r0 *1 39.28,17.23 pfet
+M$24 \$10 \$16 \$17 VDD pfet L=0.28U W=16U AS=8P AD=8P PS=33U PD=33U
+* device instance $25 r0 *1 154,17.23 pfet
+M$25 \$18 TXDP VDD VDD pfet L=0.28U W=16U AS=8P AD=8P PS=33U PD=33U
+* device instance $26 r0 *1 159.72,17.23 pfet
+M$26 \$4 \$16 \$18 VDD pfet L=0.28U W=16U AS=8P AD=8P PS=33U PD=33U
+* device instance $27 r0 *1 67.97,49.23 pfet
+M$27 \$11 \$21 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $28 r0 *1 73.71,49.23 pfet
+M$28 \$11 \$21 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $29 r0 *1 79.45,49.23 pfet
+M$29 \$11 \$21 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $30 r0 *1 85.19,49.23 pfet
+M$30 \$11 \$21 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $31 r0 *1 90.93,49.23 pfet
+M$31 \$12 \$22 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $32 r0 *1 96.67,49.23 pfet
+M$32 \$12 \$22 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $33 r0 *1 102.41,49.23 pfet
+M$33 \$12 \$22 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $34 r0 *1 108.15,49.23 pfet
+M$34 \$12 \$22 VDD VDD pfet L=0.28U W=80U AS=40P AD=40P PS=161U PD=161U
+* device instance $35 r0 *1 191.7,8.72 ppolyf_u
+X$35 \$21 \$3 VSS ppolyf_u r=700 L=2U W=1U
+* device instance $36 r0 *1 200.74,8.72 ppolyf_u
+X$36 \$19 \$4 VSS ppolyf_u r=3500 L=10U W=1U
+* device instance $37 r0 *1 209.78,8.72 ppolyf_u
+X$37 \$22 \$9 VSS ppolyf_u r=700 L=2U W=1U
+* device instance $38 r0 *1 218.82,8.72 ppolyf_u
+X$38 \$20 \$10 VSS ppolyf_u r=3500 L=10U W=1U
+* device instance $39 r0 *1 -335.16,1 rm1
+R$39 DP \$11 36 rm1 L=800U W=2U
+* device instance $40 r0 *1 -289.24,5 rm1
+R$40 \$12 DM 36 rm1 L=800U W=2U
+.ENDS differential_driver

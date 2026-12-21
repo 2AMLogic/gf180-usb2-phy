@@ -90,15 +90,13 @@ the same harness and the same stream.
 
 The tap-wiring census
 ---------------------
-`klt erc` joins conductors only through the declared `stackup`/`vias`; it has
-no device recognition and does not model substrate conduction (its own
-`erc_coverage.inapplicable` says so). So "the substrate is tied" from this
-run means *each asserted patch holds a tap wired up to the ground rail in
-metal*, not *every drawn tap pad is wired up*. Those differ in this layout,
-measurably, so the census counts it rather than leaving it to prose: per
-block, how many drawn substrate tap pads are contacted, and how many of
-those reach the ground rail through `Contact`/`Metal1`/`Via*`/`Metal2-3`.
-The record quotes those numbers as the stated limit of this evidence.
+At klt 0.9.2 all five supply reports list `erc.supply_short` and
+`erc.supply_short.substrate` in `erc_coverage.checked`, with no inapplicable
+checks. Item 11.analog records substrate continuity as checked without an
+assertion. The separate missing-tie check uses the asserted `well_boxes`.
+The census counts the drawn substrate tap pads contacted and wired to the
+ground rail through `Contact`/`Metal1`/`Via*`/`Metal2-3`, both per block
+and per asserted polygon.
 
 Usage
 -----
@@ -133,9 +131,9 @@ import sys
 from analog_common import DECK, REPO_ROOT, discover_blocks, sh, sha256
 from klt_resolve import (
     KltVersionError,
+    gate_klt_version,
     klt_argv,
     pinned_klt_version,
-    require_pinned_klt_version,
 )
 
 GDS_DIR = "layout/analog"
@@ -354,9 +352,8 @@ def tap_wiring_census(kdb, layout, top, ground: str, boxes: list[list[float]]) -
     Two things come out of that, and both matter to the verdict:
 
     * the **census**: how many drawn pads are contacted and how many of those
-      reach the rail in metal. `klt erc`'s clean verdict does not state this
-      (it has no device recognition and does not model substrate conduction),
-      so the record states it instead;
+      reach the rail in metal. This counts each pad individually, including
+      pads that share an asserted polygon;
     * the **per-asserted-polygon distribution**: how many metal-wired pads
       sit in each asserted substrate polygon. This is what makes the chosen
       granularity checkable rather than tuned -- a partition finer than the
@@ -662,20 +659,12 @@ def grade_control(report: dict, absent_net: str, asserted_polygons: int) -> dict
 
 
 def grade_lvs_pairing(root: str, block: str, positive: str, ground: str) -> dict:
-    """Item 11's other half: both declared supplies paired in item 4's own LVS.
-
-    Reads the newest committed `analog-lvs` artifacts directory, so the
-    compound citation is *verified* here rather than asserted in prose. The
-    pairing is a participation test, not a second opinion (the item's own
-    text says so) -- hence `status == "match"` is gated too.
-    """
-    candidates = sorted(glob.glob(os.path.join(root, LVS_ARTIFACTS, "*")))
-    if not candidates:
-        raise HarnessError(f"{LVS_ARTIFACTS}: no committed analog-lvs artifacts")
-    newest = candidates[-1]
-    path = os.path.join(newest, f"{block}-lvs-report.json")
-    if not os.path.exists(path):
-        raise HarnessError(f"{path}: no committed LVS report for block {block!r}")
+    """Pair both supplies using the latest LVS report for this block's GDS."""
+    pattern = os.path.join(root, LVS_ARTIFACTS, "*", f"{glob.escape(block)}-lvs-report.json")
+    reports = sorted(glob.glob(pattern))
+    if not reports:
+        raise HarnessError(f"{LVS_ARTIFACTS}: no committed LVS report for block {block!r}")
+    path = reports[-1]
     with open(path) as fh:
         report = json.load(fh)
     paired = {
@@ -683,7 +672,10 @@ def grade_lvs_pairing(root: str, block: str, positive: str, ground: str) -> dict
         for entry in report.get("net_correspondence") or []
         if entry.get("layout") == entry.get("reference")
     }
+    measured_hash = (report.get("environment") or {}).get("layout_sha256")
+    current_hash = sha256(os.path.join(root, GDS_DIR, f"{block}.gds"))
     gates = {
+        "layout_hash_matches": measured_hash == current_hash,
         "lvs_status_match": report.get("status") == "match",
         "positive_supply_paired": positive in paired,
         "ground_supply_paired": ground in paired,
@@ -703,15 +695,6 @@ def resolve_klt_command(explicit: str | None) -> list[str]:
     never a bare `klt` from $PATH, which is how PR #430 graded with an
     unpinned klt."""
     return [explicit] if explicit else klt_argv()
-
-
-def gate_klt_version(block: str, report: dict, pinned: str) -> str:
-    """Refuse a `klt erc` report rendered by anything but the pinned klt
-    (issue #431). Returns the report's normalized klt version."""
-    try:
-        return require_pinned_klt_version(report, pinned, f"{block}")
-    except KltVersionError as exc:
-        raise HarnessError(str(exc)) from exc
 
 
 def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float]) -> int:
@@ -735,7 +718,7 @@ def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float
     """
     global CLUSTER_GAP_UM
     original = CLUSTER_GAP_UM
-    pinned = pinned_klt_version(klt=klt)
+    pinned = pinned_klt_version()
     try:
         print(f"{'gap_um':>7}  {'block':24} {'polygons':>8} {'missing_tie':>11}  erc_status")
         for gap in gaps:
@@ -760,7 +743,7 @@ def gap_scan(kdb, root: str, blocks: list[str], klt: list[str], gaps: list[float
                     print(f"error: klt erc failed for {block} at gap {gap}", file=sys.stderr)
                     return 1
                 report = json.loads(proc.stdout)
-                gate_klt_version(block, report, pinned)
+                gate_klt_version(report, pinned, block)
                 missing = sum(
                     1
                     for f in report.get("erc_findings") or []
@@ -834,7 +817,7 @@ def run_block(
     if not proc.stdout.strip():
         raise HarnessError(f"{block}: klt erc produced no report (exit {proc.returncode})\n{proc.stderr}")
     report = json.loads(proc.stdout)
-    klt_version = gate_klt_version(block, report, pinned)
+    klt_version = gate_klt_version(report, pinned, block)
     with open(os.path.join(root, report_rel), "w") as fh:
         json.dump(report, fh, indent=2)
         fh.write("\n")
@@ -874,7 +857,7 @@ def run_block(
                 f"{block}: control klt erc produced no report (exit {cproc.returncode})\n{cproc.stderr}"
             )
         creport = json.loads(cproc.stdout)
-        gate_klt_version(f"{block} (control)", creport, pinned)
+        gate_klt_version(creport, pinned, f"{block} (control)")
         with open(os.path.join(root, control_report_rel), "w") as fh:
             json.dump(creport, fh, indent=2)
             fh.write("\n")
@@ -945,7 +928,7 @@ def main(argv: list[str] | None = None) -> int:
 
     klt = resolve_klt_command(args.klt)
     try:
-        pinned = pinned_klt_version(klt=klt)
+        pinned = pinned_klt_version()
     except KltVersionError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1

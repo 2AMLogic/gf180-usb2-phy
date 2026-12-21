@@ -1,0 +1,42 @@
+differential_driver output path under klt extract --parasitics (lumped star, issue #592):
+per-terminal series arms in ohm, read from the extracted netlists' own R cards.
+A = superseded stream, extracted netlist 020a7168bdde2ee6180c7c82958298d541855f9284bd2bdf00ce0aa54d42c303 (origin/main 616951b7)
+B = this record's stream, extracted netlist 46b1247ca5141bada7e235efbcfd0d6ee7fab3afb7dbac05e2daff30ee40021f
+
+A net's arms are its lumped wire R split by device-centre distance from the terminal centroid;
+the resistor arm is the one feeding rm1's wired head (X$<n>, terminal on the internal net).
+'parallel' is 1/sum(1/arm) over the four output devices of one kind.
+
+quantity                                          A (ohm)      B (ohm)
+--- DP: internal output net (A hub \$6, series $39 | B hub \$11, series $39)
+DP pad-side net arm (rm1 terminal A)                0.412        0.412
+DP_OUTINT resistor-head arm                       211.129       51.064
+DP_OUTINT NMOS drain arms, min                     44.318        3.693
+DP_OUTINT NMOS drain arms, max                     52.071        6.071
+DP_OUTINT NMOS drain arms, parallel                12.005        1.178
+DP_OUTINT PMOS drain arms, min                      7.089        7.166
+DP_OUTINT PMOS drain arms, max                     11.112        9.525
+DP_OUTINT PMOS drain arms, parallel                 2.142        2.062
+output NMOS VSS source arms, min                    6.003        8.175
+output NMOS VSS source arms, max                    7.620       11.181
+output NMOS VSS source arms, parallel               1.689        2.387
+output PMOS VDD source arms, min                   11.729        9.810
+output PMOS VDD source arms, max                   16.508       15.567
+output PMOS VDD source arms, parallel               3.356        3.025
+    P-minus-N path balance (PMOS-NMOS drain parallel + VDD-VSS source parallel): A -8.197  B +1.522
+--- DM: internal output net (A hub \$10, series $40 | B hub \$12, series $40)
+DM pad-side net arm (rm1 terminal A)                0.412        0.412
+DM_OUTINT resistor-head arm                       337.523       48.104
+DM_OUTINT NMOS drain arms, min                     53.952        6.495
+DM_OUTINT NMOS drain arms, max                     58.971        8.786
+DM_OUTINT NMOS drain arms, parallel                14.100        1.886
+DM_OUTINT PMOS drain arms, min                     25.857        3.933
+DM_OUTINT PMOS drain arms, max                     30.818        6.009
+DM_OUTINT PMOS drain arms, parallel                 7.054        1.209
+output NMOS VSS source arms, min                    1.922        1.705
+output NMOS VSS source arms, max                    3.483        4.298
+output NMOS VSS source arms, parallel               0.642        0.656
+output PMOS VDD source arms, min                   22.609        9.177
+output PMOS VDD source arms, max                   33.101       12.576
+output PMOS VDD source arms, parallel               6.813        2.586
+    P-minus-N path balance (PMOS-NMOS drain parallel + VDD-VSS source parallel): A -0.876  B +1.253

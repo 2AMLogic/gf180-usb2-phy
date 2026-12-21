@@ -1,7 +1,7 @@
 {
   "name": "se-receiver-thresholds",
   "description": "Single-ended receiver (one cell, instantiated for D+ and D-): switching threshold and output levels at the ratified VIL/VIH input voltages (spec/usb2-device-phy.md §4, §8.2).",
-  "claim": "spec/usb2-device-phy.md#4-receiver-set -- single-ended receiver on each line, VIH > 2.0 V and VIL < 0.8 V; and spec/usb2-device-phy.md#82-what-gets-measured-and-against-which-section row 'Receiver thresholds' (both lines, since D+ and D- instantiate the same cell (DR-0011)).",
+  "claim": "spec/usb2-device-phy.md#4-receiver-set -- single-ended receiver on each line, VIH > 2.0 V and VIL < 0.8 V; and spec/usb2-device-phy.md#82-what-gets-measured-and-against-which-section row 'Receiver thresholds' (both lines, since D+ and D- instantiate the same cell (DR-0013)).",
   "netlist": "se_rx_tb.spice",
   "dut": "design/netlist/se_receiver.spice",
   "nominal_supply_v": 3.3,

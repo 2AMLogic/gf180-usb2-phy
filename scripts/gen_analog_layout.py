@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
 """Generate analog-block layout from committed klt layout plans (issue #25).
 
-Drives klayout-tools' netlist-driven layout-plan executor (Phase C,
-``klayout_tools.layout_plan_execute``) over every plan under
-``layout/analog/plans/``, then runs ``klt drc`` on whatever GDS each plan
-produced, and prints one honest per-block verdict.
+For each selected plan under ``layout/analog/plans/``, run klayout-tools'
+netlist-driven layout-plan executor (Phase C), then finish the routing with
+the scripted channel router. A flat conductivity extraction checks each net
+before it counts as routed. Run ``klt drc`` on the final GDS and report the
+results per block.
 
-For every block in ``DELIVERABLE_BLOCKS`` -- all five, since issue #252 added
-``differential_driver`` to the four of issue #251 -- it also finishes the
-routing klt's plan path cannot complete: every net klt leaves unrouted is
-completed by a scripted channel route (see "Scripted routing" below), and the
-result is re-checked by a flat conductivity extraction -- never by the
-router's own bookkeeping -- before a net counts as routed. ``--deliver``
-writes the routed GDS per block to ``layout/analog/<block>.gds`` plus
-``layout/analog/provenance.json`` (merging per block, so ``--blocks <name>``
-leaves the other entries untouched); ``--check`` regenerates into a scratch
-directory and compares every ``gds_sha256`` against that sidecar.
+``--deliver`` copies each fully routed, short-free GDS to
+``layout/analog/<block>.gds`` and records its DRC status in
+``layout/analog/provenance.json``. Delivery with ``--blocks <name>`` preserves
+the other entries. ``--check`` regenerates into a scratch directory and
+compares each selected stream to its recorded ``gds_sha256``.
 
 One process per plan. The byte order of a stream depends on what ran earlier
 in the same interpreter: ``dplus_pullup``'s records changed order the day
@@ -27,21 +23,14 @@ therefore never shares a process with a sibling: a run with more than one
 plan executes each in a child interpreter (``_execute_plan_isolated``) and
 merges the per-block entries, so a block's GDS is a function of its own
 inputs and not of which blocks were selected or in what order. ``--check``
-reproduces all five committed streams. See ``layout/README.md`` and
+reproduces all four committed streams. See ``layout/README.md`` and
 ``verification/records/analog-layout/`` for the measurement.
 
-Scripted routing. Every plan places one row of tall vertical devices: MOS
-source/drain are full-height metal-1 strips, gates end in a metal-1 pad on
-top, resistors end in metal-1 heads. A pin gets a via1 on its metal-1 and a
-metal-2 stub. Gate pins escape *up* to a per-net metal-3 track above the row,
-everything else escapes *down* to a per-net metal-3 track below it (gate and
-source/drain stubs of one device sit 0.43 um apart, closer than metal-2
-spacing allows, so they never share a side). A net that has both kinds is
-joined by one metal-2 corridor in a gap between two devices. Tracks never
-share a y, so the only same-layer interactions are stub-vs-stub at distinct
-pin x. No device is moved or re-sized. klt 0.9.0 places instance origins on the
-0.005 um manufacturing grid (klayout-tools#4202, PR #4244); the generator
-asserts that and fails the run, naming the instance, if an origin is off-grid.
+Scripted routing: that geometry layer lives in ``gen_analog_routing.py`` (issue #372); see its docstring.
+A plan's ``routing.nets[<net>].width_um`` (klt 0.9.2) widens the metal-3
+track of a net the scripted pass completes, drawn first so its stubs are the
+shortest (issue #484: the driver's two internal output nets, which carry the
+whole 50 pF load current); the sidecar records the widths it drew.
 
 Body ties and pin labels (issue #346). klt's layout-plan executor derives
 ``connectivity[]`` from source/drain/gate terminals only -- its
@@ -50,7 +39,7 @@ never in a plan net and the contacted tap pads ``mos_array`` draws for
 gf180mcu's tap-distance rule stay floating. And the only labels a plan run
 leaves behind are the ones klt's own router writes: one per net it drew a
 leg for, partially-routed nets included, which is neither the schematic's
-port set nor a subset of it. LVS saw both: all five committed streams
+port set nor a subset of it. LVS saw both: the five original committed streams
 mismatched, with every PMOS body on its own anonymous well, every NMOS body
 on the deck-synthesized ``vsubs``, and internal nodes exported as pins.
 
@@ -99,6 +88,25 @@ import tempfile
 
 from klt_resolve import klt_argv
 
+# The scripted-routing layer (issue #251) has lived in gen_analog_routing.py
+# since issue #372; this import is its whole public surface. The layer
+# constants it also defines (GRID_UM / WIRE_UM / TAP_PAD_PREFIX / M1) are
+# imported back for the orchestration code below.
+from gen_analog_routing import (  # noqa: E402
+    GRID_UM,
+    M1,
+    TAP_PAD_PREFIX,
+    WIRE_UM,
+    _Geometry,
+    _connectivity,
+    _device_region,
+    _l2n_net_count,
+    _route_scripted,
+    _snap,
+    _write_gds,
+    scripted_width_hints,
+)
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAN_DIR = os.path.join(REPO_ROOT, "layout", "analog", "plans")
 DEFAULT_OUT_DIR = os.path.join(REPO_ROOT, "layout", "analog", "out")
@@ -106,46 +114,17 @@ DELIVER_DIR = os.path.join(REPO_ROOT, "layout", "analog")
 PROVENANCE_PATH = os.path.join(DELIVER_DIR, "provenance.json")
 NETLIST_DIR = os.path.join(REPO_ROOT, "design", "netlist")
 
-# Every analog block is delivered: the four of child A (issue #251) plus
-# differential_driver, child B (issue #252), added once the driver re-size
-# (#166/#167) landed and its plan routed 20/20.
-DELIVERABLE_BLOCKS = (
-    "differential_driver",
-    "differential_receiver",
-    "dplus_pullup",
-    "se_receiver",
-)
-
-# gf180mcuD layers (klt deck): metal1 34/0, via1 35/0, metal2 36/0,
-# via2 38/0, metal3 42/0.
-M1, VIA1, M2, VIA2, M3 = (34, 0), (35, 0), (36, 0), (38, 0), (42, 0)
 # gf180mcu's label purposes (datatype 10 on each metal). A kdb.Text on one of
 # these names the conductor it sits on; `klt extract` reads nothing else, and
 # a net with no text extracts as an anonymous `$<n>` (issue #346 cause C).
 M1_LABEL = (34, 10)
 LABEL_LAYERS = ((34, 10), (36, 10), (42, 10))
-# `mos_array`'s contacted well/substrate tap pads (klayout-tools #3648/#4143).
-TAP_PAD_PREFIX = "TAP_PAD"
 # One drawn tap pad's metal-1 square on the committed streams. This is the
 # *checked default*, not the geometry's source of truth: `_strap_body_pads`
 # derives each pad's actual square from the stream at its port coordinate
 # and refuses a group whose pads drift from this value (the standard
 # `scripts/analog_erc.py` holds itself to), never silently trusting it.
 PAD_SQUARE_UM = 0.42
-# The digest terminal that names a device's body. klt's own layout-plan
-# connectivity derivation deliberately drops it (_TERMINAL_SUFFIXES has no
-# "B" entry), which is why the committed streams had untied wells and an
-# untied substrate -- see _body_ties().
-BULK_TERMINAL = "B"
-GRID_UM = 0.005  # manufacturing grid
-WIRE_UM = 0.28  # metal2 / metal3 minimum width and spacing
-VIA_UM = 0.26  # via1 / via2 fixed size
-TRACK_PITCH_UM = 0.70  # metal-3 track pitch (min is 0.56; headroom for the grid)
-CHANNEL_MARGIN_UM = 2.0  # clear distance between the row and its first track
-PIN_VIA_INSET_UM = 0.30  # via centre above the bottom of a source/drain strip
-# A wire end reaches this far past a via centre: half the 0.26 um cut plus the
-# 0.01 um metal overlap the deck's *.enclosing.via*.1 rules ask for.
-END_EXT_UM = 0.14
 
 def _fail(message: str) -> None:
     print(f"FATAL: {message}", file=sys.stderr)
@@ -210,9 +189,7 @@ def _stream_bbox_um(gds_path: str) -> dict | None:
     return {"x0": box.left, "y0": box.bottom, "x1": box.right, "y1": box.top}
 
 
-def _execute_plan(
-    plan_path: str, out_dir: str, keep_work: bool, final_dir: str | None
-) -> dict:
+def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
     import klayout_tools.layout_plan_execute as lpe
     from klayout_tools.layout_plan import LayoutPlanError
     from klayout_tools.layout_plan_execute import (
@@ -225,9 +202,7 @@ def _execute_plan(
     with open(plan_path, encoding="utf-8") as handle:
         request = json.load(handle)
 
-    scripted = final_dir is not None and block in DELIVERABLE_BLOCKS
-    # klt's own result; the scripted-routing pass writes <block>.gds on top.
-    klt_gds = os.path.join(out_dir, f"{block}.klt.gds" if scripted else f"{block}.gds")
+    klt_gds = os.path.join(out_dir, f"{block}.klt.gds")
     # The committed plan's own options.output is a bare filename (it documents
     # intent); the runner decides where artifacts actually land.
     request.setdefault("options", {})["output"] = klt_gds
@@ -266,20 +241,17 @@ def _execute_plan(
 
     nets = response.get("nets") or []
     klt_routed = {net["net"] for net in nets if net.get("routed")}
-    gds_path = klt_gds
-    routing: dict | None = None
-    routed_names = set(klt_routed)
-    if scripted:
-        gds_path = os.path.join(final_dir, f"{block}.gds")
-        routing = _complete_routing(
-            klt_gds,
-            gds_path,
-            response,
-            captured.get("request"),
-            klt_routed,
-            _netlist_digest(plan_path, request),
-        )
-        routed_names = {n for n, ok in routing["routed"].items() if ok}
+    gds_path = os.path.join(out_dir, f"{block}.gds")
+    routing = _complete_routing(
+        klt_gds,
+        gds_path,
+        response,
+        captured.get("request"),
+        klt_routed,
+        _netlist_digest(plan_path, request),
+        scripted_width_hints(request.get("routing")),
+    )
+    routed_names = {name for name, routed in routing["routed"].items() if routed}
 
     result.update(
         status="executed",
@@ -299,16 +271,16 @@ def _execute_plan(
         plan_bbox_um=response.get("bbox_um"),
         warning_count=len(response.get("warnings") or []),
         drc=_run_drc(gds_path),
-    )
-    if routing is not None:
-        result["routing"] = {
+        routing={
             "l2n_net_count": routing["l2n_net_count"],
             "shorts": routing["shorts"],
             "problems": routing["problems"],
             "methods": routing["methods"],
-        }
-        result["body_ties"] = routing["body_ties"]
-        result["pin_labels"] = routing["pin_labels"]
+            "track_widths_um": routing.get("track_widths_um", {}),
+        },
+        body_ties=routing["body_ties"],
+        pin_labels=routing["pin_labels"],
+    )
     return result
 
 
@@ -475,8 +447,8 @@ def _strap_body_pads(
 
     What a leg may touch of its own group is measured too: each tap pad's
     port coordinate is probed in the device metal (the lookup
-    ``_pin_geometry`` uses for a via host) and the hit polygons themselves
-    are the only metal-1 a leg may touch besides clear space;
+    ``gen_analog_routing._pin_geometry`` uses for a via host) and the hit
+    polygons themselves are the only metal-1 a leg may touch besides clear space;
     ``PAD_SQUARE_UM`` is only the committed size that measurement is
     checked against. A tap pad with no metal-1 at its port, pads that
     disagree on their square, or a square drifted from the committed size
@@ -549,8 +521,8 @@ def _strap_body_pads(
         # Only this group's own pad metal may touch a leg; everything else
         # must clear the metal-1 spacing rule. The pads are *measured*: each
         # tap pad's port coordinate is probed in the device metal (the same
-        # lookup `_pin_geometry` uses for a via host) and the hit polygons
-        # themselves become `allowed` -- PAD_SQUARE_UM is only the committed
+        # lookup `gen_analog_routing._pin_geometry` uses for a via host) and the
+        # hit polygons themselves become `allowed` -- PAD_SQUARE_UM is only the committed
         # size that measurement is checked against. A pad with no metal-1 at
         # its port, pads that disagree on their square, or a square drifted
         # from the committed size is a generator this rule does not
@@ -737,7 +709,7 @@ def _netlist_pin_map(response: dict, compose_request, digest: dict) -> dict:
     """
     from klayout_tools.layout_plan_execute import (
         _TERMINAL_SUFFIXES,
-        _device_owned_port_names,
+        device_owned_port_names,
     )
 
     reports = {
@@ -760,7 +732,7 @@ def _netlist_pin_map(response: dict, compose_request, digest: dict) -> dict:
         ports = reports.get(group["id"], {}).get("ports") or []
         suffixes = _TERMINAL_SUFFIXES.get(group["generator"], {})
         candidates = {
-            suffix: _device_owned_port_names(ports, suffix)
+            suffix: device_owned_port_names(ports, suffix)
             for suffix in set(suffixes.values())
         }
         bodies: set[str] = set()
@@ -893,9 +865,16 @@ def _complete_routing(
     compose_request,
     klt_routed: set[str],
     digest: dict,
+    hints: tuple[dict[str, float], dict[str, list[str]]] | None = None,
 ) -> dict:
     """Check origins, tie every body, route the nets klt left open, label the
-    schematic's ports, re-verify every net, write ``out_gds``."""
+    schematic's ports, re-verify every net, write ``out_gds``.
+
+    ``hints`` is the plan's ``routing.nets`` as
+    :func:`gen_analog_routing.scripted_width_hints` splits it: the declared
+    ``width_um`` per net, which the scripted route honours on the net's
+    track, and the fields that steer klt's own router only, which are
+    reported for every net the scripted pass ended up drawing."""
     import klayout.db as kdb
 
     layout = kdb.Layout()
@@ -903,6 +882,7 @@ def _complete_routing(
     top = layout.top_cell()
     geo = _Geometry(layout)
     _assert_origins_on_grid(layout, top)
+    widths, unsupported = hints if hints is not None else ({}, {})
 
     ports: dict[tuple[str, str], tuple[float, float]] = {}
     origins = compose_request["placement"]["origins_um"]
@@ -945,13 +925,21 @@ def _complete_routing(
         )
         for net in nets
     ]
-    routed = _route_scripted(geo, top, route_nets, ports, force=set(ties), dev_m1=dev_m1)
+    routed = _route_scripted(
+        geo, top, route_nets, ports, force=set(ties), dev_m1=dev_m1, widths=widths
+    )
     check = _connectivity(geo, top, nets, ports)
     labels = _write_pin_labels(geo, top, dev_m1, digest, pin_map, ports)
     l2n_nets = _l2n_net_count(layout, top)
     os.makedirs(os.path.dirname(out_gds), exist_ok=True)
     _write_gds(layout, out_gds)
 
+    hint_problems = [
+        f"{net}: routing.nets {', '.join(keys)} steer klt's own router only; "
+        "the scripted route that drew this net honours width_um alone"
+        for net, keys in sorted(unsupported.items())
+        if routed["nets"].get(net, {}).get("scripted")
+    ]
     methods = {"klt-plan": 0, "scripted": 0}
     for net in nets:
         if net["net"] in klt_routed and net["net"] not in ties:
@@ -961,10 +949,15 @@ def _complete_routing(
     return {
         "routed": check["routed"],
         "shorts": check["shorts"],
-        "problems": tie_problems + strap_problems + routed["problems"],
+        "problems": tie_problems + strap_problems + routed["problems"] + hint_problems,
         "methods": methods,
         "l2n_net_count": l2n_nets,
         "per_net": routed["nets"],
+        "track_widths_um": {
+            net: routed["nets"][net]["track_width_um"]
+            for net in sorted(routed["nets"])
+            if "track_width_um" in routed["nets"][net]
+        },
         "body_ties": {
             "nets": {
                 net: sorted(pin["block"] for pin in pins)
@@ -979,39 +972,6 @@ def _complete_routing(
     }
 
 
-# --------------------------------------------------------------------------
-# Scripted routing (issue #251)
-# --------------------------------------------------------------------------
-
-
-def _snap(um: float) -> float:
-    return round(um / GRID_UM) * GRID_UM
-
-
-class _Geometry:
-    """Micron <-> dbu helpers bound to one layout."""
-
-    def __init__(self, layout) -> None:
-        import klayout.db as kdb
-
-        self.db = kdb
-        self.layout = layout
-        self.dbu = layout.dbu
-
-    def d(self, um: float) -> int:
-        return int(round(um / self.dbu))
-
-    def box(self, x0: float, y0: float, x1: float, y1: float):
-        return self.db.Box(self.d(x0), self.d(y0), self.d(x1), self.d(y1))
-
-    def centred(self, cx: float, cy: float, size: float):
-        half = size / 2.0
-        return self.box(cx - half, cy - half, cx + half, cy + half)
-
-    def region(self, cell, layer: tuple[int, int]):
-        return self.db.Region(cell.begin_shapes_rec(self.layout.layer(*layer)))
-
-
 def _assert_origins_on_grid(layout, top) -> None:
     """Fail the run if any top-level instance origin is off the 0.005 um grid.
 
@@ -1019,333 +979,22 @@ def _assert_origins_on_grid(layout, top) -> None:
     that protection without silently moving geometry the tool owns.
     """
     step = int(round(GRID_UM / layout.dbu))
+    # ``each_trans()`` yields every repetition of an array instance (a single
+    # element for a plain one), so an off-grid array step is caught too, not
+    # only the base displacement. ``disp`` is the origin whatever the
+    # instance's rotation / mirror (issue #458).
     bad = [
-        f"{inst.cell.name} at ({inst.trans.disp.x * layout.dbu:.6f}, "
-        f"{inst.trans.disp.y * layout.dbu:.6f}) um"
+        f"{inst.cell.name} at ({t.disp.x * layout.dbu:.6f}, "
+        f"{t.disp.y * layout.dbu:.6f}) um"
         for inst in top.each_inst()
-        if inst.trans.disp.x % step or inst.trans.disp.y % step
+        for t in inst.cell_inst.each_trans()
+        if t.disp.x % step or t.disp.y % step
     ]
     if bad:
         _fail(
             f"instance origin(s) off the {GRID_UM} um manufacturing grid: "
             + "; ".join(bad)
         )
-
-
-def _device_region(geo: _Geometry, top, layer: tuple[int, int]):
-    """Merged ``layer`` geometry of the placed devices only -- not the
-    top-cell shapes klt's own router drew."""
-    region = geo.db.Region()
-    li = geo.layout.layer(*layer)
-    for inst in top.each_inst():
-        sub = geo.db.Region(inst.cell.begin_shapes_rec(li))
-        region += sub.transformed(inst.trans)
-    return region.merged()
-
-
-def _pin_anchor(port: str) -> tuple[str, str]:
-    """``(channel side, via anchor)`` for one generated port name.
-
-    Gate pins escape up, everything else down (a device's gate and
-    source/drain stubs sit 0.43 um apart, closer than metal-2 spacing
-    allows, so they never share a side). A tap pad escapes down like a
-    source/drain, but takes its via on the port point the way a gate pad
-    does: the pad is a 0.42 um square on the committed cells (measured and
-    drift-checked by ``_strap_body_pads``, not trusted from a constant) and
-    the via 0.26 um, so an inset via -- right for a full-height
-    source/drain strip -- would not fit inside it.
-    """
-    if port.endswith("_G"):
-        return "top", "centre"
-    if port.startswith(TAP_PAD_PREFIX):
-        return "bottom", "centre"
-    return "bottom", "inset"
-
-
-def _pin_geometry(geo: _Geometry, dev_m1, port_x: float, port_y: float, anchor: str):
-    """Via centre (um) and the host metal-1 polygon for one pin, or ``None``.
-
-    ``anchor="centre"`` puts the via on the port point itself -- right for a
-    gate pad and for a tap pad, both of which are squares barely wider than
-    the via. ``anchor="inset"`` puts it on the port's x,
-    ``PIN_VIA_INSET_UM`` above the bottom of the metal-1 shape that owns the
-    port, so the stub leaves from the lower end of a full-height
-    source/drain strip.
-    """
-    probe = geo.db.Region(geo.centred(port_x, port_y, 0.01))
-    hits = dev_m1.interacting(probe)
-    polys = list(hits.each())
-    if not polys:
-        return None
-    poly = polys[0]
-    cx = _snap(port_x)
-    if anchor == "centre":
-        cy = _snap(port_y)
-    else:
-        cy = _snap(poly.bbox().bottom * geo.dbu + PIN_VIA_INSET_UM)
-    via = geo.db.Region(geo.centred(cx, cy, VIA_UM))
-    if not (via - geo.db.Region(poly)).is_empty():
-        return None
-    return cx, cy
-
-
-def _slot_candidates(geo: _Geometry, top) -> list[float]:
-    """Metal-2 corridor x candidates: slots inside the gaps between
-    neighbouring devices, plus one either side of the row."""
-    boxes = sorted(
-        (inst.bbox().left * geo.dbu, inst.bbox().right * geo.dbu)
-        for inst in top.each_inst()
-    )
-    slots: list[float] = []
-    pitch = 0.7
-    for (_, prev_right), (next_left, _) in zip(boxes, boxes[1:]):
-        lo, hi = prev_right + 0.6, next_left - 0.6
-        x = lo
-        while x <= hi:
-            slots.append(_snap(x))
-            x += pitch
-    slots.append(_snap(boxes[0][0] - 1.5))
-    slots.append(_snap(boxes[-1][1] + 1.5))
-    return sorted(set(slots))
-
-
-def _route_scripted(
-    geo: _Geometry,
-    top,
-    nets: list[dict],
-    ports: dict,
-    force: set[str] | None = None,
-    dev_m1=None,
-) -> dict:
-    """Complete every net klt left unrouted, plus every net in ``force``.
-
-    ``ports`` maps ``(block, port)`` to an absolute ``(x_um, y_um)``.
-    ``force`` names the nets that must be re-drawn even though klt reports
-    them routed -- a body tie adds a tap pad klt's own route never reached.
-    """
-    if dev_m1 is None:
-        dev_m1 = _device_region(geo, top, M1)
-    existing_m2 = geo.region(top, M2).merged()
-    bbox = top.bbox()
-    y_low = bbox.bottom * geo.dbu - CHANNEL_MARGIN_UM
-    y_high = bbox.top * geo.dbu + CHANNEL_MARGIN_UM
-
-    force = force or set()
-    todo = [
-        net for net in nets if not net.get("routed") or net["net"] in force
-    ]
-    todo.sort(key=lambda net: net["net"])
-    slots = _slot_candidates(geo, top)
-    reserved = geo.db.Region()  # new metal-2, to keep corridors apart
-    reserved += existing_m2
-    drawn: dict[str, dict] = {}
-    low_k = 0
-    high_k = 0
-    problems: list[str] = []
-
-    for net in todo:
-        name = net["net"]
-        pins = {"top": [], "bottom": []}
-        for pin in net["pins"]:
-            key = (pin["block"], pin["port"])
-            if key not in ports:
-                problems.append(f"{name}: no geometry for pin {key}")
-                continue
-            kind, anchor = _pin_anchor(pin["port"])
-            at = _pin_geometry(geo, dev_m1, *ports[key], anchor)
-            if at is None:
-                problems.append(f"{name}: no metal-1 landing for pin {key}")
-                continue
-            pins[kind].append(at)
-        if not pins["top"] and not pins["bottom"]:
-            drawn[name] = {"scripted": False, "problems": problems}
-            continue
-
-        ys: dict[str, float] = {}
-        if pins["bottom"]:
-            ys["bottom"] = _snap(y_low - low_k * TRACK_PITCH_UM)
-            low_k += 1
-        if pins["top"]:
-            ys["top"] = _snap(y_high + high_k * TRACK_PITCH_UM)
-            high_k += 1
-
-        corridor_x = None
-        if len(ys) == 2:
-            mean_x = sum(p[0] for k in pins.values() for p in k) / sum(
-                len(k) for k in pins.values()
-            )
-            for x in sorted(slots, key=lambda s: (abs(s - mean_x), s)):
-                strip = geo.db.Region(
-                    geo.box(
-                        x - WIRE_UM / 2, ys["bottom"] - END_EXT_UM,
-                        x + WIRE_UM / 2, ys["top"] + END_EXT_UM,
-                    )
-                )
-                if reserved.sized(geo.d(WIRE_UM)).interacting(strip).is_empty():
-                    corridor_x = x
-                    reserved += strip
-                    break
-            else:
-                problems.append(f"{name}: no free metal-2 corridor slot")
-                continue
-
-        shapes = {M2: [], M3: [], VIA1: [], VIA2: []}
-        for kind, points in pins.items():
-            if not points:
-                continue
-            track_y = ys[kind]
-            xs = [p[0] for p in points]
-            stub_xs: list[float] = []
-            for cx, cy in points:
-                shapes[VIA1].append(geo.centred(cx, cy, VIA_UM))
-                # A same-net stub landing within one via width of a kept
-                # stub's column overlaps that stub's metal-2 band end to end,
-                # so it rides the kept via-2: its own cut would sit 0.21 um
-                # from the kept one, merging into an over-wide via that
-                # fails ``via2.width.1``.
-                rides = any(abs(cx - px) < VIA_UM for px in stub_xs)
-                if not rides:
-                    shapes[VIA2].append(geo.centred(cx, track_y, VIA_UM))
-                stub_xs.append(cx)
-                lo, hi = sorted((cy, track_y))
-                shapes[M2].append(
-                    geo.box(cx - WIRE_UM / 2, lo - END_EXT_UM, cx + WIRE_UM / 2, hi + END_EXT_UM)
-                )
-            if corridor_x is not None:
-                xs.append(corridor_x)
-                shapes[VIA2].append(geo.centred(corridor_x, track_y, VIA_UM))
-            half = WIRE_UM / 2
-            shapes[M3].append(
-                geo.box(
-                    min(xs) - END_EXT_UM, track_y - half,
-                    max(xs) + END_EXT_UM, track_y + half,
-                )
-            )
-        if corridor_x is not None:
-            shapes[M2].append(
-                geo.box(
-                    corridor_x - WIRE_UM / 2,
-                    ys["bottom"] - END_EXT_UM,
-                    corridor_x + WIRE_UM / 2,
-                    ys["top"] + END_EXT_UM,
-                )
-            )
-        for layer, boxes in shapes.items():
-            target = top.shapes(geo.layout.layer(*layer))
-            for box in boxes:
-                target.insert(box)
-        drawn[name] = {
-            "scripted": True,
-            "scripted_pins": len(pins["top"]) + len(pins["bottom"]),
-            "tracks_um": ys,
-            "corridor_x_um": corridor_x,
-        }
-    return {"nets": drawn, "problems": problems}
-
-
-def _connectivity(geo: _Geometry, top, nets: list[dict], ports: dict) -> dict:
-    """Flat conductivity check over metal1/via1/metal2/via2/metal3.
-
-    Contacts, poly and diffusion are deliberately not part of the graph: a
-    plan pin is a metal-1 shape, and what is being proven is the wiring.
-    Returns ``{"routed": {net: bool}, "shorts": [[netA, netB], ...],
-    "components": {net: n}}``; a net is routed when all its pins fall in one
-    component that no other net's pin shares.
-    """
-    kdb = geo.db
-    conductors = {}
-    for name, layer in (("m1", M1), ("m2", M2), ("m3", M3)):
-        conductors[name] = list(geo.region(top, layer).merged().each())
-    parent: dict[tuple[str, int], tuple[str, int]] = {}
-
-    def find(node):
-        parent.setdefault(node, node)
-        while parent[node] != node:
-            parent[node] = parent[parent[node]]
-            node = parent[node]
-        return node
-
-    def union(a, b):
-        parent[find(a)] = find(b)
-
-    def poly_at(layer_name: str, x: int, y: int):
-        point = kdb.Point(x, y)
-        for index, poly in enumerate(conductors[layer_name]):
-            if poly.bbox().contains(point) and poly.inside(point):
-                return (layer_name, index)
-        return None
-
-    for via_layer, lower, upper in ((VIA1, "m1", "m2"), (VIA2, "m2", "m3")):
-        for shape in geo.region(top, via_layer).merged().each():
-            centre = shape.bbox().center()
-            a = poly_at(lower, centre.x, centre.y)
-            b = poly_at(upper, centre.x, centre.y)
-            if a and b:
-                union(a, b)
-
-    owner: dict[tuple[str, int], set[str]] = {}
-    comps: dict[str, set[tuple[str, int]]] = {}
-    for net in nets:
-        for pin in net["pins"]:
-            key = (pin["block"], pin["port"])
-            if key not in ports:
-                comps.setdefault(net["net"], set()).add(("missing", hash(key)))
-                continue
-            x, y = ports[key]
-            node = poly_at("m1", geo.d(x), geo.d(y))
-            if node is None:
-                comps.setdefault(net["net"], set()).add(("missing", hash(key)))
-                continue
-            root = find(node)
-            comps.setdefault(net["net"], set()).add(root)
-            owner.setdefault(root, set()).add(net["net"])
-    shorts = sorted(
-        {tuple(sorted(names)) for names in owner.values() if len(names) > 1}
-    )
-    shorted_nets = {n for pair in shorts for n in pair}
-    routed = {
-        net: len(roots) == 1
-        and not any(r[0] == "missing" for r in roots)
-        and net not in shorted_nets
-        for net, roots in comps.items()
-    }
-    return {
-        "routed": routed,
-        "shorts": [list(pair) for pair in shorts],
-        "components": {net: len(roots) for net, roots in comps.items()},
-    }
-
-
-def _l2n_net_count(layout, top) -> int:
-    """Independent cross-check of ``_connectivity``: KLayout's own
-    LayoutToNetlist over the same five layers. With every plan net routed and
-    nothing shorted, the top circuit carries exactly one net per plan net (an
-    open adds one, a short removes one)."""
-    import klayout.db as kdb
-
-    l2n = kdb.LayoutToNetlist(kdb.RecursiveShapeIterator(layout, top, []))
-    conductors = {
-        name: l2n.make_layer(layout.layer(*pair), name)
-        for name, pair in (
-            ("m1", M1), ("v1", VIA1), ("m2", M2), ("v2", VIA2), ("m3", M3)
-        )
-    }
-    for name in conductors:
-        l2n.connect(conductors[name])
-    for lower, via, upper in (("m1", "v1", "m2"), ("m2", "v2", "m3")):
-        l2n.connect(conductors[lower], conductors[via])
-        l2n.connect(conductors[via], conductors[upper])
-    l2n.extract_netlist()
-    return sum(1 for _ in l2n.netlist().top_circuit().each_net())
-
-
-def _write_gds(layout, path: str) -> None:
-    import klayout.db as kdb
-
-    options = kdb.SaveLayoutOptions()
-    options.format = "GDS2"
-    options.gds2_write_timestamps = False
-    layout.write(path, options)
 
 
 def _sha256(path: str) -> str:
@@ -1409,10 +1058,7 @@ def _print_text(report: dict) -> None:
     print(
         f"SUMMARY: {summary['executed']}/{summary['total']} blocks executed, "
         f"{summary['fully_routed']} fully routed, "
-        f"{summary['drc_clean']} DRC-clean; "
-        f"of the four child-A blocks {summary['deliverable_routed']}/"
-        f"{summary['deliverable_total']} fully routed, "
-        f"{summary['deliverable_ok']}/{summary['deliverable_total']} also DRC-clean"
+        f"{summary['drc_clean']} DRC-clean"
     )
     print(f"VERDICT: {summary['verdict']}")
 
@@ -1435,10 +1081,6 @@ def _routed_ok(entry: dict) -> bool:
     )
 
 
-def _block_ok(entry: dict) -> bool:
-    return _routed_ok(entry) and entry["drc"]["status"] == "clean"
-
-
 def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
     """Copy each fully routed, short-free block into ``layout/analog/`` and
     merge its entry into provenance.json. Returns the blocks refused.
@@ -1455,8 +1097,6 @@ def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
     os.makedirs(DELIVER_DIR, exist_ok=True)
     for entry in blocks:
         block = entry["block"]
-        if block not in DELIVERABLE_BLOCKS:
-            continue
         if not _routed_ok(entry):
             refused.append(block)
             continue
@@ -1476,6 +1116,9 @@ def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
                 f"scripts/gen_analog_layout.py --deliver{selector}"
             ),
             "routing_method": _routing_method(entry["routing"]["methods"]),
+            # The plan-declared track widths the scripted pass drew (issue
+            # #484): empty unless `routing.nets` declares a `width_um`.
+            "scripted_track_widths_um": entry["routing"].get("track_widths_um", {}),
             "net_count": entry["net_count"],
             # Issue #346: what the stream ties and what it names. Both are
             # the difference between this stream and the one that mismatched
@@ -1505,7 +1148,10 @@ def _check_provenance(blocks: list[dict], partial: bool) -> list[str]:
     with open(PROVENANCE_PATH, encoding="utf-8") as handle:
         recorded = {e["block"]: e for e in json.load(handle)["blocks"]}
     fresh = {entry["block"]: entry for entry in blocks}
-    mismatches: list[str] = []
+    mismatches = [
+        f"{block}: missing from provenance"
+        for block in sorted(fresh.keys() - recorded.keys())
+    ]
     for block, record in sorted(recorded.items()):
         entry = fresh.get(block)
         if entry is None:
@@ -1553,7 +1199,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--deliver",
         action="store_true",
-        help="copy each fully routed, short-free child-A block to "
+        help="copy each fully routed, short-free selected block to "
         "layout/analog/<block>.gds and merge it into layout/analog/provenance.json "
         "(DRC status is recorded there, not gated on)",
     )
@@ -1606,6 +1252,7 @@ def main(argv: list[str] | None = None) -> int:
         os.makedirs(out_dir, exist_ok=True)
 
         plans = sorted(glob.glob(os.path.join(PLAN_DIR, "*.json")))
+        plan_count = len(plans)
         if args.blocks:
             wanted = set(args.blocks)
             known = {os.path.splitext(os.path.basename(p))[0] for p in plans}
@@ -1620,7 +1267,7 @@ def main(argv: list[str] | None = None) -> int:
             ]
         else:
             blocks = [
-                _execute_plan(plan, out_dir, args.keep_work, out_dir) for plan in plans
+                _execute_plan(plan, out_dir, args.keep_work) for plan in plans
             ]
         blocks.sort(key=lambda entry: entry["block"])
 
@@ -1633,17 +1280,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         executed = [entry for entry in blocks if entry["status"] == "executed"]
-        fully_routed = [
-            entry
-            for entry in executed
-            if entry["net_count"] and entry["routed_net_count"] == entry["net_count"]
-        ]
+        fully_routed = [entry for entry in executed if _routed_ok(entry)]
         drc_clean = [entry for entry in executed if entry["drc"]["status"] == "clean"]
-        deliverable = [e for e in blocks if e["block"] in DELIVERABLE_BLOCKS]
-        all_plans = len(glob.glob(os.path.join(PLAN_DIR, "*.json")))
         verdict = (
             "analog layout DELIVERED"
-            if len(blocks) == all_plans
+            if len(blocks) == plan_count
             and len(fully_routed) == len(blocks)
             and len(drc_clean) == len(blocks)
             else "analog layout NOT delivered -- see layout/README.md"
@@ -1659,9 +1300,6 @@ def main(argv: list[str] | None = None) -> int:
                 "executed": len(executed),
                 "fully_routed": len(fully_routed),
                 "drc_clean": len(drc_clean),
-                "deliverable_total": len(deliverable),
-                "deliverable_routed": sum(1 for e in deliverable if _routed_ok(e)),
-                "deliverable_ok": sum(1 for e in deliverable if _block_ok(e)),
                 "verdict": verdict,
             },
         }

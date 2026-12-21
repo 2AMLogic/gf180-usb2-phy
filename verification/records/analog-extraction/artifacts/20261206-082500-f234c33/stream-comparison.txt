@@ -1,0 +1,181 @@
+Stream comparison and re-extraction evidence for record 20261206-082500-f234c33 (issue #53)
+==========================================================================
+
+A = layout/analog/<block>.gds as committed at git 5ad97605134da274e4b43309f90e5d6f123b8a3d
+    (the merge of PR #432, issue #51): the klt 0.9.0-era stream that the
+    2026-11-15/17 parasitic extractions measured and that the eight post-layout
+    45-corner records of issue #51 were run from, through its extracted netlist.
+B = layout/analog/<block>.gds committed at git f234c330a7d96bf917713e39b710f07344443e6b
+    (this record's base revision): the klt 0.9.2 re-emission of issue
+    #483, delivery record 20261120-191504-372cca1d. layout/analog/provenance.json
+    pins B per block.
+
+Tooling: a throwaway venv holding the repo pin -- klayout-tools 0.9.2, klayout
+0.30.12 -- on Python 3.12.16; PDK gf180mcuD at open_pdks
+c6d73a35f524070e85faff4a6a9eef49553ebc2b ($PDK_ROOT). No host-wide tool was used.
+
+--------------------------------------------------------------------------
+1. Stream digests (sha256)
+
+block                  A: sha256 at 5ad97605                                             B: sha256 committed                                               bytes A/B
+differential_driver    8db96dcd4eef2d388293298b948f25f765b48d80d3340892d06ca1051a76d010  77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d  138138/138138
+dplus_pullup           69a6310d5fbf2b29ba39e3ec4c581b29860f6df2ba8794afc46973b5d42d5ed9  8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c  189318/189318
+se_receiver_dm         653fd721daf443512c589ce4fa7bb1b5f606b7b4c5d2aa37e196f15924ea2784  282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc  40268/40268
+se_receiver_dp         4ef694777f5ce99b485c2f3024137918c0d82730e023129485afcbb25317cd2e  132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15  40268/40268
+
+The A digests equal the `layout/analog/<block>.gds` content hashes recorded in the
+`provenance.inputs[]` of the source extraction record named in section 5 (checked by
+digest for every block while writing this file). The B digests equal `gds_sha256` in
+layout/analog/provenance.json.
+
+--------------------------------------------------------------------------
+2. klt diff A B --format json   (klt 0.9.2; ignores stream timestamps, element
+   order and library name; never coordinates, path widths, text, instance
+   transforms, the database unit or cell names. Exit 0 = equivalent.)
+
+block                  exit status     equiv stream-ident cells A/B  diff cells differences canonical_hash shared
+differential_driver    0    equivalent True  False        81/81      0          0           bb69eb58ce17605aae9f03da23ffe8609a67c5c2ba05fdf53a1c2a2d02b3f055
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+dplus_pullup           0    equivalent True  False        49/49      0          0           473463e99d36145a04a90f97851b08c2fab6a95029f387061b9b9b7d7ad74860
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+se_receiver_dm         0    equivalent True  False        27/27      0          0           454db5b2a2fcc8c5293cb6a5fec7468ff18ccaa6a100391c502fe0c5cf760164
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+se_receiver_dp         0    equivalent True  False        27/27      0          0           70af7c347830d819d7e308440ef11a99bde6767ea69d8ce3e615ef35a7eeeaeb
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+
+Full output per block: `<block>-klt-diff.json`.
+
+--------------------------------------------------------------------------
+3. klayout.db comparison, xor_check.py A B   (independent of klt: dbu, top-cell
+   name, cell-name sets, per-cell bbox; top-cell-flattened per-layer shape
+   count / area / Boolean XOR area; per cell own shapes, instance list, text
+   list). Exit 0 only when every comparison is equal.)
+
+block                  exit result    cells A/B  layers bbox-diff XOR area (dbu^2) content-diff order-only instances texts
+differential_driver    0    EQUAL     81/81      15     0         0                0            0          80        7
+dplus_pullup           0    EQUAL     49/49      14     0         0                0            0          48        9
+se_receiver_dm         0    EQUAL     27/27      15     0         0                0            0          26        4
+se_receiver_dp         0    EQUAL     27/27      15     0         0                0            0          26        4
+
+Full per-layer output (every layer's shape count, area and XOR area) per block:
+`<block>-xor.txt`. The script itself is frozen beside this file as `xor_check.py`.
+
+--------------------------------------------------------------------------
+4. Fresh extraction at the pin: klt extract <request> --format json on B,
+   compared with the committed as-written netlist under layout/analog/extracted/
+
+Request: the frozen `extract-request.json` of the source record (section 5) with
+only its two path fields changed -- `file` re-expressed relative to this artifact
+directory (it resolves to the committed B), `output` pointed at a scratch directory
+so the committed netlist is not overwritten. `deck`, `top`, `pdk` and `parasitics`
+are unchanged (asserted while issuing the request).
+
+block                  exit status     dev/net/pin R/C/CC     integrity fresh==committed cmp as-written sha256 (fresh == committed == report)
+differential_driver    0    extracted  40/22/7     152/22/74  0         True            0   99b9926c6193788ef7b4f5481659d4bcc69822bfb9a96e808af4176acd16a84e
+dplus_pullup           0    extracted  78/21/9     306/21/46  0         True            0   4eda63c14d0bc17435c78cbd756052ba732de02d6b14d2a0d61a73eca9dc7e35
+se_receiver_dm         0    extracted  13/10/4     49/10/30   0         True            0   110e5985d8675ab3ea8997ce11d8443d9b3066cbc03822b496f3ad73ecba9e16
+se_receiver_dp         0    extracted  13/10/4     49/10/30   0         True            0   cf3526decde73d937958e768b9aaf8878e19f61b8f27ff3af8eabd97ea6b2320
+
+integrity = nets_with_findings + open_nets + island_components + orphan_nodes +
+suspicious_resistors + short_candidates + capacitance_mismatches from the report's
+`parasitics.integrity` block. One warning on every block, the same one the frozen
+0.9.0 reports carry: the deck's '06v0' MOS flavour marker layer 55/0 has no shapes, so
+every MOS device binds to the deck's default flavour. `unsupported_devices` is empty.
+
+klt provenance reported by the extraction: klt 0.9.2 (git 046ba74652fc096bd97071fc3237f7159dd40183),
+klayout 0.30.12, deck gf180mcu content hash sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1,
+PDK gf180mcuD open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b.
+`provenance.pdk.compatibility` reads `mismatch` (the deck expects open_pdks
+f6eeac7d..., the pinned volare PDK is c6d73a35...) -- the disclosure the frozen
+analog-lvs and digital-lvs reports already carry; not new to this run. Extraction
+stderr was empty on every block.
+
+Reproduction (repository root, pinned klt on PATH, a scratch directory for $OUT):
+
+  PDK_ROOT=$HOME/.volare klt extract verification/records/analog-extraction/artifacts/20261206-082500-f234c33/differential_driver/extract-request.json --format json > $OUT/differential_driver-extract-report.json
+  cmp layout/analog/extracted/differential_driver_parasitic.spice $OUT/differential_driver_parasitic.spice
+  PDK_ROOT=$HOME/.volare klt extract verification/records/analog-extraction/artifacts/20261206-082500-f234c33/dplus_pullup/extract-request.json --format json > $OUT/dplus_pullup-extract-report.json
+  cmp layout/analog/extracted/dplus_pullup_parasitic.spice $OUT/dplus_pullup_parasitic.spice
+  PDK_ROOT=$HOME/.volare klt extract verification/records/analog-extraction/artifacts/20261206-082500-f234c33/se_receiver_dm/extract-request.json --format json > $OUT/se_receiver_dm-extract-report.json
+  cmp layout/analog/extracted/se_receiver_dm_parasitic.spice $OUT/se_receiver_dm_parasitic.spice
+  PDK_ROOT=$HOME/.volare klt extract verification/records/analog-extraction/artifacts/20261206-082500-f234c33/se_receiver_dp/extract-request.json --format json > $OUT/se_receiver_dp-extract-report.json
+  cmp layout/analog/extracted/se_receiver_dp_parasitic.spice $OUT/se_receiver_dp_parasitic.spice
+(the frozen request names the scratch path this session used; re-point `output` to
+$OUT/<block>_parasitic.spice, or run the request as frozen after creating
+/tmp/issue53-scratch/fresh/20261206-082500-f234c33.)
+
+--------------------------------------------------------------------------
+5. What binds this record to the 2026-11-17 extraction and the eight post-layout
+   records of issue #51
+
+Source extraction record: 20261117-011552-45b284d (klt 0.9.0). It cites each A stream, and each committed as-written and reordered netlist, by content hash;
+  its own replay re-produced the four as-written netlists byte-identically (`cmp`, as that
+  record states).
+  Checked by digest while writing this file: for every block below, that record's
+  `provenance.inputs[]` hash of layout/analog/<block>.gds equals the A digest in
+  section 1, and its hashes of the as-written and reordered extracted netlists equal
+  the committed files. This record supersedes the no-run chain head that followed it.
+
+block                  as-written sha256                                                 reordered sha256                                                  differing lines
+differential_driver    99b9926c6193788ef7b4f5481659d4bcc69822bfb9a96e808af4176acd16a84e  020a7168bdde2ee6180c7c82958298d541855f9284bd2bdf00ce0aa54d42c303  1 (the .SUBCKT header)
+dplus_pullup           4eda63c14d0bc17435c78cbd756052ba732de02d6b14d2a0d61a73eca9dc7e35  265e02b8a575a83b5c6385464808b694da9b3ff7341c1411d6a4a135c1b29a35  1 (the .SUBCKT header)
+se_receiver_dm         110e5985d8675ab3ea8997ce11d8443d9b3066cbc03822b496f3ad73ecba9e16  096ef31dca92f25a3094792e1e77d7b5ea068485c9c8ba42d703f09ba31f2e5c  1 (the .SUBCKT header)
+se_receiver_dp         cf3526decde73d937958e768b9aaf8878e19f61b8f27ff3af8eabd97ea6b2320  85477af5d624ec2cd6d355b69a54833b49acfb5a0b056036085017918ed9cfec  1 (the .SUBCKT header)
+
+So: B --klt 0.9.2 extract (section 4)--> as-written netlist, byte-identical to the
+committed file --one-line .SUBCKT port reorder--> the reordered netlist the
+post-layout testbenches consumed. Each post-layout record names its DUT by hash:
+
+post-layout record                                     overall DUT sha256 == tree DUT
+se-receiver-dp-thresholds/records/20261117-004923-45b284d PASS    True              se_receiver_dp_parasitic_reordered.spice
+se-receiver-dm-thresholds/records/20261117-005048-45b284d PASS    True              se_receiver_dm_parasitic_reordered.spice
+diff-receiver-sensitivity/records/20261117-013614-7cd74e7 PASS    True              differential_receiver_parasitic_reordered.spice
+dplus-pullup-tolerance/records/20261117-005250-45b284d PASS    True              dplus_pullup_parasitic_reordered.spice
+driver-signal-quality/records/20261117-005434-45b284d  FAIL    True              differential_driver_parasitic_reordered.spice
+driver-disabled-leakage/records/20261117-005846-45b284d PASS    True              differential_driver_parasitic_reordered.spice
+driver-jitter/records/20261117-010413-45b284d          PASS    True              differential_driver_parasitic_reordered.spice
+shared-pad-bus/records/20261117-010802-45b284d         PASS    True              shared_pad_dut_extracted.spice
+
+The composite DUT `shared_pad_dut_extracted.spice` holds every non-blank line of all
+five reordered netlists (non-blank lines of each not found in the composite: differential_driver 0, differential_receiver 0, dplus_pullup 0, se_receiver_dm 0, se_receiver_dp 0),
+so it is bound through them.
+
+--------------------------------------------------------------------------
+6. Instrument controls   (frozen under 20261206-082500-f234c33/controls/, run in the same session)
+
+klt diff klt-diff-two-committed-blocks  exit=3  status=different  equivalent=False stream_identical=False different_cell_count=2
+                                         expectation: two different committed streams must differ
+klt diff klt-diff-same-file-twice       exit=0  status=equivalent equivalent=True  stream_identical=True  different_cell_count=0
+                                         expectation: one committed stream against itself must be stream-identical
+klt diff klt-diff-instance-shifted-copy exit=3  status=different  equivalent=False stream_identical=False different_cell_count=1
+                                         expectation: a committed stream against a copy with every top-cell instance moved 5 nm must differ
+xor_check.py xor-instance-shifted-copy  exit=3  RESULT: DIFFERENT  total XOR area (dbu^2): 44386000
+                                         expectation: the 5 nm-shifted copy must compare DIFFERENT (exit 3)
+xor_check.py xor-two-committed-blocks   exit=3  RESULT: DIFFERENT  total XOR area (dbu^2): not reached: cell-name sets differ, comparison stops after step 1
+                                         expectation: two different committed streams must compare DIFFERENT (exit 3)
+
+The instance-shifted copy is described in `instance-shifted-copy-how.txt`. Both
+instruments report it DIFFERENT from the committed stream, so a real geometry change
+is not invisible to the comparisons in sections 2 and 3.
+
+--------------------------------------------------------------------------
+Reading
+
+* A and B are not byte-identical (section 1) but are the same layout: klt's own
+  comparison finds no differing cell and one canonical hash per block (section 2),
+  and an independent klayout.db comparison finds zero XOR area on every layer with
+  no cell differing in shapes, instances or texts (section 3).
+* The pinned tool's parasitic extraction of the committed streams is byte-identical
+  to the committed as-written extracted netlists (section 4). The DUTs the eight
+  post-layout 45-corner records ran are those netlists with each .SUBCKT header
+  reordered into testbench pin order (one changed line per block; the shared-pad
+  record runs the composite of all five reordered subcircuits), so they are what the
+  repo pin produces from the committed streams today up to that header reorder, not
+  only from the replaced 0.9.0-era streams.
+* No 45-corner grid was re-run for this record, and none is needed to attach those
+  records to the committed streams: each record pins its DUT bytes (section 5) and
+  the pinned klt reproduces those bytes from B.
+* Not claimed: any `klt pex` report or T1 `7.analog` citation; a signoff-grade driver
+  route (the driver section 6 post-layout failures stand, issue #484); that the eight
+  records were driven by klt 0.9.2 -- they were driven by `klt sim` 0.9.0 on
+  ngspice-47 and were not re-driven here.

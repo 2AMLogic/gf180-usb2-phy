@@ -4,14 +4,18 @@
     {
       "block": "differential_driver",
       "gds": "layout/analog/differential_driver.gds",
-      "gds_sha256": "8db96dcd4eef2d388293298b948f25f765b48d80d3340892d06ca1051a76d010",
+      "gds_sha256": "dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
       "netlist_sha256": "b5dda5306f4636451ffc047c3792151f0a5c49d87082e6304cc065831c9f0b72",
-      "plan_sha256": "4a8b1ed420ff93de0f2847927a4a7337f46d4545f6690f7a6f7ccf912417ea4f",
-      "klt_version": "0.9.0",
-      "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver",
+      "plan_sha256": "e8a48988af99e9cf353ba594002bd5f60866b03405f7c9b4cf756c4cc2b28a29",
+      "klt_version": "0.9.2",
+      "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver --blocks differential_driver",
       "routing_method": {
-        "klt-plan": 2,
-        "scripted": 18
+        "klt-plan": 4,
+        "scripted": 16
+      },
+      "scripted_track_widths_um": {
+        "DM_OUTINT": 3.0,
+        "DP_OUTINT": 3.0
       },
       "net_count": 20,
       "body_tie_nets": {
@@ -36,10 +40,10 @@
     {
       "block": "differential_receiver",
       "gds": "layout/analog/differential_receiver.gds",
-      "gds_sha256": "b7bb3c859b3fc9655e7320d990bd484c133908099cff2a0b41e70e0902c46eba",
+      "gds_sha256": "d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be",
       "netlist_sha256": "76a1e6f9263a115f9103461a03d1f796ec92644e15398a463659c25cce78b13d",
       "plan_sha256": "77c62e64b32eeb81732dedd2ec841a6e584aa64bcebbd598cd0586081694abdf",
-      "klt_version": "0.9.0",
+      "klt_version": "0.9.2",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver",
       "routing_method": "scripted",
       "net_count": 8,
@@ -63,10 +67,10 @@
     {
       "block": "dplus_pullup",
       "gds": "layout/analog/dplus_pullup.gds",
-      "gds_sha256": "69a6310d5fbf2b29ba39e3ec4c581b29860f6df2ba8794afc46973b5d42d5ed9",
+      "gds_sha256": "8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c",
       "netlist_sha256": "9c645ecf0da6d80fb05d85c33d2941cc48bc328a00cd427f0c11bdf980b2cceb",
       "plan_sha256": "769f4bdfbf6d8ca2cba147fb354e2f929264f11b94de6e71ded4c9f2f10935aa",
-      "klt_version": "0.9.0",
+      "klt_version": "0.9.2",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver",
       "routing_method": {
         "klt-plan": 6,
@@ -97,12 +101,13 @@
     {
       "block": "se_receiver",
       "gds": "layout/analog/se_receiver.gds",
-      "gds_sha256": "572c151eb14d6c1f18ee84ca33e324692fb4c17a4e9759a358afc90396e188c1",
+      "gds_sha256": "94ee957ad12416ad5228e2219f38afa46665233a9e67c1a84b6f843d3e95328b",
       "netlist_sha256": "2bf42b45808d1f39a1afd6f204c97d44b8b907530644f846f15a7c0707587234",
       "plan_sha256": "d95c4e0bb8293a2612ec0cc4c875282fdf1e91289f32b76de97a73991e06ad16",
-      "klt_version": "0.9.0",
+      "klt_version": "0.9.2",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver --blocks se_receiver",
       "routing_method": "scripted",
+      "scripted_track_widths_um": {},
       "net_count": 9,
       "body_tie_nets": {
         "VDD": 24,

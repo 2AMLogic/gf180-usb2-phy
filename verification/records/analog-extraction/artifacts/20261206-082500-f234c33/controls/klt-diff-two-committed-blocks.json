@@ -1,0 +1,983 @@
+{
+  "schema_version": 1,
+  "top": null,
+  "status": "different",
+  "equivalent": false,
+  "stream_identical": false,
+  "a": {
+    "file": "layout/analog/differential_receiver.gds",
+    "stream_sha256": "d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be",
+    "canonical_hash": "0fb8986dfdbc0352ec9c26d8b5368d0f2b2c7d33fbe8749973fba84c15afc9af",
+    "dbu_um": 0.0005,
+    "cell_count": 23
+  },
+  "b": {
+    "file": "layout/analog/se_receiver_dm.gds",
+    "stream_sha256": "282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc",
+    "canonical_hash": "454db5b2a2fcc8c5293cb6a5fec7468ff18ccaa6a100391c502fe0c5cf760164",
+    "dbu_um": 0.0005,
+    "cell_count": 27
+  },
+  "dbu_equal": true,
+  "cells_only_in_a": [
+    "differential_receiver"
+  ],
+  "cells_only_in_b": [
+    "r_1_0__core",
+    "r_1__r_1_0",
+    "r_2_0__core",
+    "r_2__r_2_0",
+    "se_receiver_dm"
+  ],
+  "different_cell_count": 2,
+  "differences": [
+    {
+      "cell": "mn_n_b1_0__core",
+      "layers": [
+        {
+          "layer": 22,
+          "datatype": 0,
+          "only_in_a_count": 3,
+          "only_in_b_count": 3,
+          "only_in_a": [
+            {
+              "bbox": [
+                -1720,
+                8140,
+                -880,
+                8980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                2560,
+                4000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                8140,
+                4280,
+                8980
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -1720,
+                12140,
+                -880,
+                12980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                2560,
+                8000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                12140,
+                4280,
+                12980
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 30,
+          "datatype": 0,
+          "only_in_a_count": 3,
+          "only_in_b_count": 3,
+          "only_in_a": [
+            {
+              "bbox": [
+                1000,
+                -500,
+                1560,
+                4000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1000,
+                4000,
+                1560,
+                4700
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                4700,
+                1700,
+                6340
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                1000,
+                -500,
+                1560,
+                8000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1000,
+                8000,
+                1560,
+                8700
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                8700,
+                1700,
+                10340
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 31,
+          "datatype": 0,
+          "only_in_a_count": 2,
+          "only_in_b_count": 2,
+          "only_in_a": [
+            {
+              "bbox": [
+                -2040,
+                7820,
+                -560,
+                9300
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3120,
+                7820,
+                4600,
+                9300
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -2040,
+                11820,
+                -560,
+                13300
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3120,
+                11820,
+                4600,
+                13300
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 32,
+          "datatype": 0,
+          "only_in_a_count": 1,
+          "only_in_b_count": 1,
+          "only_in_a": [
+            {
+              "bbox": [
+                -500,
+                -500,
+                3060,
+                4500
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -500,
+                -500,
+                3060,
+                8500
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 33,
+          "datatype": 0,
+          "only_in_a_count": 5,
+          "only_in_b_count": 5,
+          "only_in_a": [
+            {
+              "bbox": [
+                -1520,
+                8340,
+                -1080,
+                8780
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1060,
+                5700,
+                1500,
+                6140
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1920,
+                1780,
+                2360,
+                2220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                200,
+                1780,
+                640,
+                2220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3640,
+                8340,
+                4080,
+                8780
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -1520,
+                12340,
+                -1080,
+                12780
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1060,
+                9700,
+                1500,
+                10140
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1920,
+                3780,
+                2360,
+                4220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                200,
+                3780,
+                640,
+                4220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3640,
+                12340,
+                4080,
+                12780
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 34,
+          "datatype": 0,
+          "only_in_a_count": 5,
+          "only_in_b_count": 5,
+          "only_in_a": [
+            {
+              "bbox": [
+                -1720,
+                8140,
+                -880,
+                8980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                840,
+                4000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1720,
+                0,
+                2560,
+                4000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                8140,
+                4280,
+                8980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                5500,
+                1700,
+                6340
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -1720,
+                12140,
+                -880,
+                12980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                840,
+                8000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1720,
+                0,
+                2560,
+                8000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                12140,
+                4280,
+                12980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                9500,
+                1700,
+                10340
+              ],
+              "type": "box"
+            }
+          ]
+        }
+      ],
+      "instances": {
+        "only_in_a_count": 0,
+        "only_in_b_count": 0,
+        "only_in_a": [],
+        "only_in_b": []
+      },
+      "truncated": false
+    },
+    {
+      "cell": "mp_p_b1_0__core",
+      "layers": [
+        {
+          "layer": 21,
+          "datatype": 0,
+          "only_in_a_count": 2,
+          "only_in_b_count": 2,
+          "only_in_a": [
+            {
+              "bbox": [
+                -2440,
+                -2440,
+                5000,
+                69280
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                -300,
+                -300,
+                2860,
+                67140
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -2440,
+                -2440,
+                5000,
+                21280
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                -300,
+                -300,
+                2860,
+                19140
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 22,
+          "datatype": 0,
+          "only_in_a_count": 5,
+          "only_in_b_count": 3,
+          "only_in_a": [
+            {
+              "bbox": [
+                -1720,
+                68140,
+                -880,
+                68980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                -2140,
+                33000,
+                -1300,
+                33840
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                2560,
+                64000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                68140,
+                4280,
+                68980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3860,
+                33000,
+                4700,
+                33840
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -1720,
+                20140,
+                -880,
+                20980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                2560,
+                16000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                20140,
+                4280,
+                20980
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 30,
+          "datatype": 0,
+          "only_in_a_count": 3,
+          "only_in_b_count": 3,
+          "only_in_a": [
+            {
+              "bbox": [
+                1000,
+                -500,
+                1560,
+                64000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1000,
+                64000,
+                1560,
+                64700
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                64700,
+                1700,
+                66340
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                1000,
+                -500,
+                1560,
+                16000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1000,
+                16000,
+                1560,
+                16700
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                16700,
+                1700,
+                18340
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 31,
+          "datatype": 0,
+          "only_in_a_count": 1,
+          "only_in_b_count": 1,
+          "only_in_a": [
+            {
+              "bbox": [
+                -500,
+                -500,
+                3060,
+                64500
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -500,
+                -500,
+                3060,
+                16500
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 32,
+          "datatype": 0,
+          "only_in_a_count": 4,
+          "only_in_b_count": 2,
+          "only_in_a": [
+            {
+              "bbox": [
+                -2040,
+                67820,
+                -560,
+                69300
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                -2460,
+                32680,
+                -980,
+                34160
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3120,
+                67820,
+                4600,
+                69300
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3540,
+                32680,
+                5020,
+                34160
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -2040,
+                19820,
+                -560,
+                21300
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3120,
+                19820,
+                4600,
+                21300
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 33,
+          "datatype": 0,
+          "only_in_a_count": 7,
+          "only_in_b_count": 5,
+          "only_in_a": [
+            {
+              "bbox": [
+                -1520,
+                68340,
+                -1080,
+                68780
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                -1940,
+                33200,
+                -1500,
+                33640
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1060,
+                65700,
+                1500,
+                66140
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1920,
+                31780,
+                2360,
+                32220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                200,
+                31780,
+                640,
+                32220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3640,
+                68340,
+                4080,
+                68780
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                4060,
+                33200,
+                4500,
+                33640
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -1520,
+                20340,
+                -1080,
+                20780
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1060,
+                17700,
+                1500,
+                18140
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1920,
+                7780,
+                2360,
+                8220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                200,
+                7780,
+                640,
+                8220
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3640,
+                20340,
+                4080,
+                20780
+              ],
+              "type": "box"
+            }
+          ]
+        },
+        {
+          "layer": 34,
+          "datatype": 0,
+          "only_in_a_count": 7,
+          "only_in_b_count": 5,
+          "only_in_a": [
+            {
+              "bbox": [
+                -1720,
+                68140,
+                -880,
+                68980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                -2140,
+                33000,
+                -1300,
+                33840
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                840,
+                64000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1720,
+                0,
+                2560,
+                64000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                68140,
+                4280,
+                68980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3860,
+                33000,
+                4700,
+                33840
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                65500,
+                1700,
+                66340
+              ],
+              "type": "box"
+            }
+          ],
+          "only_in_b": [
+            {
+              "bbox": [
+                -1720,
+                20140,
+                -880,
+                20980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                0,
+                0,
+                840,
+                16000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                1720,
+                0,
+                2560,
+                16000
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                3440,
+                20140,
+                4280,
+                20980
+              ],
+              "type": "box"
+            },
+            {
+              "bbox": [
+                860,
+                17500,
+                1700,
+                18340
+              ],
+              "type": "box"
+            }
+          ]
+        }
+      ],
+      "instances": {
+        "only_in_a_count": 0,
+        "only_in_b_count": 0,
+        "only_in_a": [],
+        "only_in_b": []
+      },
+      "truncated": false
+    }
+  ],
+  "truncated": false,
+  "max_items": 50
+}

@@ -10,7 +10,7 @@
 * What this substantiates (spec/usb2-device-phy.md):
 *   §4   single-ended receiver: VIH > 2.0 V, VIL < 0.8 V
 *   §8.2 "Receiver thresholds ... DC/parametric analysis across the 45 corners"
-*        (one cell serves D+ and D-, DR-0011; it supersedes the per-line
+*        (one cell serves D+ and D-, DR-0013; it supersedes the per-line
 *        benches sim/se-receiver-d{p,m}-thresholds/, which stay as records)
 *
 * Reading of the row: "VIH > 2.0 V, VIL < 0.8 V" means an input at or above

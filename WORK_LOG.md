@@ -4,10 +4,114 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Archives
 
+- [2026-10](work_log/WORK_LOG_2026-10.md)
 - [2026-09](work_log/WORK_LOG_2026-09.md)
+
+## Entries
+
+### 2026-12-16
+
+- **PR #556**: Bump Repo Skills 0.27.3 -> 0.29.20
+
+### 2026-12-11
+
+- **PR #554**: fix(signoff): require klayout-tools release pins in the item 9 audit
+- **Issue #553** (closed): Remove legacy Git-revision pins from the T1 item 9 inventory audit
+
+### 2026-12-10
+
+- **PR #552**: fix: require a readable repository pin for klt verification
+- **Issue #486** (closed): Remove the executable fallback when the repository klt version pin is missing
+
+### 2026-12-08
+
+- **PR #550**: docs: describe DR-0003 as direction-selected in its downstream references
+- **PR #546**: docs(spec): record DR-0003 oversampling direction, phase budget and gates
+- **Issue #547** (closed): Downstream references still describe DR-0003 as awaiting an operator ruling
+- **Issue #126** (closed): Resolve DR-0003: transition-resynchronized RX oversampling for independent host clocks
+
+### 2026-12-07
+
+- **PR #519**: docs(chipalooza): re-point proposal citations to the klt 0.9.2 record heads and scope the post-layout verdicts to the streams they measured
+- **PR #545**: fix(sim): dispatch stored-evidence manifests by entry name root in the sim/ evidence lint
+- **Issue #51** (closed): [Epic #542] 3A — gf180-usb2-phy maturation + Challenge #5 brief
+- **Issue #543** (closed): sim/check_records.py flags a stored-evidence manifest for a verification record as an orphan
+- **Issue #484** (closed): differential_driver fails spec section 6 timing post-layout: cut the output-path Metal1 series resistance in the committed routing
+- **PR #542**: fix(layout): reroute the driver output path for section 6
+
+### 2026-12-06
+
+- **PR #535**: docs: bind the analog post-layout records to the committed streams
+- **Issue #53** (closed): Post-layout (extracted-parasitic) re-verification: digital STA now, analog PVT after #52
+
+### 2026-12-02
+
+- **PR #526**: Bump Repo Skills 0.26.1 -> 0.27.3
+- **PR #531**: refactor: share one manifest-schema validator between the evidence writer and CI check
+- **PR #530**: refactor: move geometry tests into test_gen_analog_geometry.py
+- **Issue #528** (closed): Deduplicate stored-evidence manifest validation into sim/harness/evidence_store.py
+- **Issue #527** (closed): Split scripts/test_gen_analog_layout.py: extract the 565-line body-tie and geometry test suite and drop dead _Stubs
+- **PR #524**: refactor: share one gate_klt_version wrapper; re-mint LVS/ERC records
+- **Issue #518** (closed): Deduplicate the three per-script gate_klt_version wrappers (analog_erc / analog_lvs / digital_lvs) into klt_resolve.py
+
+### 2026-12-01
+
+- **PR #521**: docs: re-point analog citations to klt 0.9.2 heads; scope extracted verdicts
+- **Issue #520** (closed): docs: re-point layout/README.md and sim/spec-coverage.md analog citations to the klt 0.9.2 record heads and scope the extracted-netlist claims to the 0.9.0-era streams
+
+### 2026-11-29
+
+- **PR #516**: refactor: move klt backend tests into sim/tests/test_klt_backend.py
+- **Issue #515** (closed): Split sim/tests/test_harness.py: extract the 994-line klt_backend test suite and drop dead locals
+- **PR #511**: chore: drop retired one-time deletion bypass from the append-only check
+- **Issue #510** (closed): Remove spent ONE_TIME_CARVE_OUTS deletion bypass in sim/harness/evidence_lint.py
+- **PR #506**: chore: resync installed Loom surfaces
+
+### 2026-11-28
+
+- **PR #509**: chore: drop dead worktree:return script and duplicate lint step
+- **Issue #508** (closed): Remove dead worktree:return script and duplicate test_check_signoff_report.py lint step from package.json
+
+### 2026-11-23
+
+- **PR #499**: re-point 4/11.analog citations at the analog-LVS chain head 20261123-033612-661ffac1
+- **PR #496**: fix: mint analog_lvs.py's default scratch dir per run
+- **PR #494**: fix: move analog_lvs.py scratch default out of the repo, re-mint LVS envelopes
+- **PR #490**: chore: pin klayout-tools 0.9.2 and re-measure analog evidence at the new pin
+- **Issue #497** (closed): docs: manifests still cite 20261123-022949-eaa62070 as the live analog-LVS record after #496 supersedes it
+- **Issue #495** (closed): analog_lvs.py: the new out-of-repo scratch default is a fixed shared path, so concurrent runs on one host share a work dir
+- **Issue #493** (closed): analog_lvs.py's default --out-dir inside the repo makes the signoff render environment-dependent
+- **Issue #483** (closed): Move the klayout-tools pin 0.9.0 -> 0.9.2 and re-render the signoff report (pin precondition of #246, T1 item 3.analog)
+
+### 2026-11-21
+
+- **PR #491**: Record the differential_receiver pin-order refusal and 45-corner run with reordered pins at klt 0.9.0
+- **Issue #485** (closed): T1 item 7.analog: probe klt pex on differential_receiver and record whether it yields a citable report
+
+### 2026-11-19
+
+- **PR #479**: signoff: sync-check the klayout engine pin across setup-env, CI and docs
+- **Issue #477** (closed): signoff pin audit does not sync-check the new klayout engine pin
+- **PR #475**: fix(env): pin the klayout engine wheel (0.30.12) for the analog flow
+- **Issue #472** (closed): gen_analog_layout --check does not reproduce committed gds_sha256 pins
+- **Issue #372** (closed): Split scripts/gen_analog_layout.py: extract the scripted-routing layer
+- **PR #473**: refactor(analog): extract scripted-routing layer into gen_analog_routing.py, drop dead BULK_TERMINAL
+- **Issue #474** (closed): Repair the mid-sentence docstring split left by the gen_analog_routing extraction
+- **PR #468**: refactor(sim): remove the klt uri-scheme preflight probe
+- **Issue #319** (closed): Remove klt uri-scheme preflight probe from sim/harness/evidence_store.py: release pin makes it always pass
 
 ### 2026-11-18
 
+- **PR #466**: evidence: move driver-jitter 20260817 raw logs to artifact store (DR-0008 A1)
+- **PR #465**: layout: check array repetitions in origin on-grid assertion; add rotated/mirrored/array tests
+- **PR #460**: docs: renumber analog-statistical-rows record to DR-0011 and drop the DR-0007 exemption
+- **Issue #458** (closed): Origin on-grid check: no coverage for mirrored/rotated or array instances
+- **Issue #381** (closed): Operator ruling: resolve the duplicate DR-0007 allocation in spec/decisions/ (renumber the analog record to DR-0011, or keep the documented exemption)
+- **Issue #364** (closed): Migrate the 84.7 MB pre-#347 driver-jitter corner logs out of git: 95% blank table rows, 45% of the repo
+- **PR #459**: verification: retire filtered slow-corner SDF, cite as-exported SDF for item 7.digital
+- **PR #454**: refactor: replace analog-layout origin snap with a fail-on-off-grid check
+- **Issue #344** (closed): Remove origin-snap workaround from scripts/gen_analog_layout.py: pinned klt 0.9.0 places group origins on-grid (0 instances snapped in every 0.9.0 run)
+- **Issue #331** (closed): Remove filtered-SDF workaround request from verification/: pinned klt 0.9.0 annotates the exported SDF (111/111)
 - **PR #456**: test: pin full key set of the analog-LVS request
 - **PR #455**: fix: bind-mount out-of-tree PDK symlink target in openroad-docker.sh
 - **Issue #453** (closed): Prove the analog-LVS anti-relaxation guard goes red on a relaxing option
@@ -247,118 +351,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - **PR #171**: ci: cancel in-progress runs only for pull_request events
 - **Issue #138** (closed): CI: preserve started main verification runs with event-aware concurrency
-
-### 2026-10-17
-
-- **PR #198**: chore(verification): remove superseded gate-sdf request
-- **Issue #196** (closed): Remove verification/request-usb-utmi-phy-gate-sdf.json: request for a superseded layout that README says must not be run
-- **PR #184**: refactor(layout): remove inert BLOCKED_BLOCKS path from gen_analog_layout.py
-- **PR #178**: test: use shared start_clock in four remaining cocotb testbenches
-- **PR #181**: refactor: route design netlisting through klt netlist
-- **Issue #179** (closed): Simplify design/netlist.py: replace raw xschem call with klt netlist
-- **Issue #177** (closed): Remove inert BLOCKED_BLOCKS path from gen_analog_layout.py: empty since #72
-- **Issue #176** (closed): Finish #44: four cocotb testbenches still redefine the shared 12 MHz clock helper
-
-### 2026-10-16
-
-- **PR #173**: chore(sim): remove unused mk_dut.py and fix stale DUT references
-- **PR #172**: Bump Repo Skills 0.24.1 -> 0.24.3
-- **Issue #107** (closed): Remove sim/tools/mk_dut.py: unused, superseded by design/netlist.py
-
-### 2026-10-15
-
-- **PR #170**: docs(records): equivalence-sim attempts on flattened driver incomplete; raise signal-quality timeout
-- **PR #169**: feat(analog): flatten driver output m=4 into parallel m=1 devices
-- **PR #168**: docs(records): driver layout-plan re-run on post-resize netlist fails on m=4
-- **PR #165**: feat(analog): re-size differential driver to meet §6 rise/fall, matching and crossover at 45/45
-- **PR #163**: Bump Repo Skills 0.19.5 -> 0.24.1
-- **PR #164**: feat(digital): SDF-annotated gate-level regression for T1 item 7.digital (#93)
-- **PR #162**: Regenerate digital physical/evidence chain from current RTL (#131)
-- **PR #149**: feat(rtl): add trim[4:0] integration input to usb_utmi_phy (#115)
-- **Issue #96** (closed): Analog: re-size differential_driver output stage to meet spec §6 rise/fall, matching, and crossover rows
-- **Issue #93** (closed): T1 item 7 (digital): run the gate-level regression with SDF back-annotation and cite it
-- **Issue #131** (closed): Re-run synthesis, P&R, signoff and post-layout records for the #130 synchronous TX reset RTL
-- **Issue #115** (closed): RTL: add trim[4:0] pass-through input port (pin contract, #109)
-
-### 2026-10-14
-
-- **Issue #90** (closed): README: embed the fleet burndown chart (one line)
-
-### 2026-10-12
-
-- **Issue #161** (closed): Auditor guard decision: keep untracked-file deletion confirmation
-
-### 2026-10-11
-
-- **PR #158**: test(utmi): pin inertness of XcvrSelect, SuspendM and non-raw OpMode
-- **PR #157**: Lint: run scripts/test_setup_env.sh from npm run lint
-- **PR #151**: docs(spec): fix evidence link in decision 0005
-- **Issue #160** (closed): Auditor guard decision: keep literal-at API body protection
-- **Issue #159** (closed): Auditor guard decision: keep detached force-push guard
-- **Issue #155** (closed): Pin the documented inertness of XcvrSelect, SuspendM and non-raw OpMode with a UTMI testbench
-- **Issue #156** (closed): Lint: run scripts/test_setup_env.sh from npm run lint so setup-env.sh regressions reach CI
-- **Issue #135** (closed): Fix broken evidence link in DR-0005
-
-### 2026-10-10
-
-- **PR #150**: feat(rtl): UTMI Reset reaches the vendored RX transforms synchronously (#132)
-- **PR #153**: fix(verification): current-source records superseding stale #112/#113 carry-forwards (#147)
-- **Issue #132** (closed): Decide whether UTMI Reset should reach the vendored RX transforms synchronously
-- **Issue #152** (closed): Build failure on main: pin-contract planned TXOE test is stale
-- **Issue #147** (closed): Build failure on main: nine stale provenance errors block check:ci
-- **PR #146**: RTL: add txoe driver-enable output (pin contract, #109)
-- **PR #145**: RTL: add pu_en output derived from TermSelect (#112)
-- **Issue #113** (closed): RTL: add txoe driver-enable output (pin contract, #109)
-- **Issue #112** (closed): RTL: add pu_en output derived from TermSelect (pin contract, #109)
-
-### 2026-10-09
-
-- **Issue #106** (closed): Post-layout STA: SPEF parasitics not applied despite 342/342 net-name annotation (follow-up to #92)
-- **Issue #129** (closed): Auditor Capability Request: pinned klt digital validation environment
-- **PR #141**: docs(layout): re-measure resized differential_receiver (DRC clean, LVS mismatch)
-- **Issue #103** (closed): Re-run differential_receiver layout/DRC/LVS after MP_B1/MN_B1 resize (PR #102)
-- **PR #139**: fix(signoff): key DRC/LVS citations to the digital partition (#95)
-- **PR #137**: fix: require full 45-corner evidence before fixed-trim PASS
-- **PR #134**: fix(rtl): synchronous UTMI Reset on the TX path, with TX reset-and-recovery regression
-- **Issue #95** (closed): signoff: bare evidence keys 3 and 4 grade the analog partition met with no analog layout
-- **Issue #136** (closed): Require complete PVT evidence before fixed-trim analysis can report PASS
-- **Issue #130** (closed): Verify UTMI Reset aborts transmission through stuffing and EOP states
-- **PR #128**: verification: structural RX synchronization experiment (#123)
-- **Issue #123** (closed): Characterize RX boundary synchronization with paired-input skew and reset injection
-- **PR #125**: Add --tool-light mode to setup-env.sh (#117)
-- **Issue #117** (closed): Audit setup: add a tool-light mode to the existing environment bootstrap
-
-### 2026-10-08
-
-- **PR #122**: Add top-level RX stuffing-error propagation and recovery tests (#118)
-- **PR #121**: Reconcile status docs with superseding verification evidence
-- **PR #116**: Define and lint the digital-analog pin contract (DR-0004)
-- **PR #111**: Attempt SDF-annotated gate-level regression for T1 item 7.digital (blocked; negative result recorded) (#93)
-- **PR #110**: Characterize RX bit sampling vs host/device clock offset (#108)
-- **PR #104**: T1 item 5 (digital): cite multi-corner klt sta envelope (#92)
-- **Issue #118** (closed): Verify top-level RX stuffing-error propagation and packet recovery
-- **Issue #120** (closed): Reconcile current PHY status documents with superseding verification evidence
-- **Issue #109** (closed): Define and lint the digital-to-analog pin contract (PU_EN/TermSelect, TRIM, driver enable, unused RXD)
-- **Issue #108** (closed): Verify RX bit sampling against spec §7 ±0.25% clock tolerance (no test covers host/device rate offset)
-- **Issue #92** (closed): T1 item 5 (digital): mint one multi-corner klt sta envelope on the routed layout and cite it
-- **PR #102**: Analog: differential_receiver resolves 200 mV over 0.8-2.5 V common mode (spec §4)
-- **Issue #97** (closed): Analog: re-size differential_receiver to meet spec §4 sensitivity across full common-mode range
-
-### 2026-09-22
-
-- **PR #89**: feat: re-run usb_utmi_phy P&R and post-layout PVT against vendored sources
-- **PR #88**: feat: vendor shared USB protocol RTL and adapt the UTMI wrapper
-- **Issue #87** (closed): Re-run usb_utmi_phy place-and-route and post-layout PVT against the vendored rtl/common sources (post-#84)
-- **Issue #84** (closed): 2am: reuse rule 9 — reconcile the shared USB protocol RTL with sky130-usb2-phy — vendor the master's modules under rtl/common with reuse.lock.json
-
-### 2026-09-21
-
-- **PR #85**: feat(erc): declare well/substrate ties, re-grade item 11.digital
-- **PR #82**: feat: check power/ground connectivity in the digital LVS harness
-- **PR #81**: feat(signoff): machine-grade the block's T1 state via a klt block manifest
-- **PR #80**: feat: add klt erc supply spec and evidence record for T1 item 11
-- **Issue #83** (closed): T1 item 11 (digital): declare well/substrate ties[] in layout/digital/erc-supply-spec.json and re-run klt erc — upstream klayout-tools#2169 fix is already in the pinned klt
-- **Issue #79** (closed): T1 item 11 digital leg: committed LVS report predates power_connectivity - re-run digital LVS on a klt that computes it
-- **Issue #78** (closed): Commit a klt signoff block manifest so this block's T1 state is graded, not hand-read
-- **Issue #77** (closed): T1 item 11 (power delivery, structural): no klt erc supply spec or report in this repo
 
