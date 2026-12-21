@@ -1,13 +1,11 @@
-"""Run a PVT grid through ``klt sim`` instead of hand-launching ngspice.
+"""Run a PVT grid through ``klt sim``.
 
-``run_corners.py --backend klt`` (or ``klt:local`` / ``klt:batch``) builds one
-``klt sim`` corners request for the whole grid, runs it, and maps the
-per-corner results back onto the harness's ``PointResult`` objects so the
-usual evidence record is minted unchanged. On a shared host the full grid
-must go this way: with ``KLT_SIM_BACKEND=batch`` the request is submitted to
-the Spot batch fleet instead of occupying local cores.
+The harness submits one request and maps the results to ``PointResult`` objects
+for grading and evidence records. It ships precomposed decks by default for
+benches without a ``klt_measure`` mapping or with printed derived output.
+Multi-point grids require a batch or remote backend.
 
-A testbench opts in by declaring ``klt_measure`` in ``tb.json``: a map of
+A testbench opts in to the corners request transport by declaring ``klt_measure`` in ``tb.json``: a map of
 measurement name -> either ``{"spice": ".meas ...", "scale": k}`` (a ``.meas``
 card, result multiplied by ``k`` -- the form the fleet's older runner image
 accepts) or a bare *self-contained* ngspice expression string
@@ -52,11 +50,10 @@ MODELS_LIB = "libs.tech/ngspice/sm141064.ngspice"
 #: vector measurements and the output parser are unchanged.
 TRANSPORTS = ("auto", "request", "decks")
 
-#: ``$KLT_SIM_BACKEND`` values that mean "this host must not run SPICE grids
-#: itself" (the shared dispatch workers); also the only backends a multi-unit
-#: klt grid may resolve to.
+#: The only klt backends that may execute a multi-point grid.
 FLEET_BACKENDS = ("batch", "remote")
 BACKEND_ENV = "KLT_SIM_BACKEND"
+REMOTE_CONFIG_ENV = "KLT_SIM_REMOTE_CONFIG"
 
 #: The executing host resolves its own PDK; the deck names it by this literal.
 PDK_ROOT_LITERAL = "$PDK_ROOT"
@@ -72,27 +69,6 @@ _INCLUDE_RE = re.compile(r"^\s*\.(include|inc|lib|read)\b", re.IGNORECASE | re.M
 
 class KltError(RuntimeError):
     pass
-
-
-def fleet_env_backend() -> str | None:
-    """The host's ``$KLT_SIM_BACKEND`` when it marks a no-local-grid host."""
-    value = os.environ.get(BACKEND_ENV, "").strip()
-    return value if value in FLEET_BACKENDS else None
-
-
-def check_local_fanout(n_points: int) -> None:
-    """Refuse an in-process multi-point ngspice grid on a no-local-grid host.
-
-    ``run_point``-style single-point probes stay allowed; there is no exception
-    for a grid -- express it as a klt request instead.
-    """
-    if n_points > 1 and fleet_env_backend():
-        raise KltError(
-            f"refusing to run {n_points} points in-process: ${BACKEND_ENV}="
-            f"{fleet_env_backend()} marks this host as one that must not run SPICE "
-            "grids itself. Use --backend klt (or klt:batch); a single point "
-            "(--corners X --temps T --supply-tol 0) may still run locally."
-        )
 
 
 def effective_klt_backend(backend: str | None, n_points: int) -> str | None:
@@ -113,6 +89,35 @@ def effective_klt_backend(backend: str | None, n_points: int) -> str | None:
             f"klt:batch) or export {BACKEND_ENV}=batch."
         )
     return name
+
+
+def load_remote_config() -> dict:
+    """Read the caller's klt remote object from a local JSON file."""
+    config_path = os.environ.get(REMOTE_CONFIG_ENV)
+    if not config_path:
+        raise KltError(
+            f"remote backend requires {REMOTE_CONFIG_ENV} pointing to a JSON file "
+            "with ssh_key_path and its matching key_name (see sim/harness/README.md)"
+        )
+    try:
+        config = json.loads(Path(config_path).expanduser().read_text())
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise KltError(f"cannot read {REMOTE_CONFIG_ENV}: {exc}") from exc
+    if not isinstance(config, dict):
+        raise KltError(f"{REMOTE_CONFIG_ENV} must contain a JSON object")
+    for field in ("ssh_key_path", "key_name"):
+        value = config.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise KltError(f"{REMOTE_CONFIG_ENV} requires a non-empty {field}")
+    # Only the key's path goes in the request; klt uses the key on this host.
+    return config
+
+
+def local_pdk_root(pdk: Pdk, backend: str | None) -> str | None:
+    """Use the recorded PDK installation when klt executes on this host."""
+    if backend in (None, "local", "local-parallel"):
+        return str(pdk.path.parent.resolve())
+    return None
 
 
 def measurement(name: str, entry, check: dict | None = None) -> dict:
@@ -162,6 +167,7 @@ def build_request(
     runner_version_check: str | None = None,
 ) -> Path:
     """Write ``body.spice`` + ``request.json`` into ``workdir``; return the request path."""
+    select_transport("request", manifest)
     klt_measure = manifest.get("klt_measure")
     if not klt_measure:
         raise KltError(
@@ -176,26 +182,6 @@ def build_request(
     if len(tb.analyses) != 1:
         raise KltError(f"{tb.name}: klt backend supports exactly one analysis")
     source = manifest.get("klt_supply_source", DEFAULT_SUPPLY_SOURCE)
-
-    workdir.mkdir(parents=True, exist_ok=True)
-    body = [
-        f"* {tb.name} -- circuit body for klt sim (GENERATED by sim/harness)",
-        f".param vdd_nom={tb.nominal_supply_v!r}",
-        f".param vdd_val={tb.nominal_supply_v!r}",
-        f".param temp_c=27.0",
-    ]
-    for key, value in tb.params.items():
-        body.append(f".param {key}={value}")
-    # A job-relative copy, not the host's absolute PDK path: an off-host
-    # backend (batch) stages it with the job, whereas an absolute path under
-    # the submitting host's PDK root is left for the runner to resolve and is
-    # missing there.
-    shutil.copyfile(pdk.design_include, workdir / pdk.design_include.name)
-    body.append(f'.include "{pdk.design_include.name}"')
-    if tb.dut is not None:
-        body.append(f'.include "{tb.dut}"')
-    body.append(f'.include "{tb.netlist}"')
-    (workdir / "body.spice").write_text("\n".join(body) + "\n")
 
     # Process axis keeps the grid's own corner order; supply/temperature are
     # the distinct values present in the grid (full factorial by construction).
@@ -213,14 +199,39 @@ def build_request(
     # a duplicated point can otherwise hide a missing one.
     keys = [_key(p.corner.name, p.temp_c, p.vdd) for p in points]
     full = {_key(c["name"], t, v) for c in process for t in temps for v in supplies}
-    if len(set(keys)) != len(keys) or set(keys) != full:
+    if not points or len(set(keys)) != len(keys) or set(keys) != full:
         raise KltError("grid is not a full factorial; klt backend cannot express it")
 
+    workdir.mkdir(parents=True, exist_ok=True)
+    body = [
+        f"* {tb.name} -- circuit body for klt sim (GENERATED by sim/harness)",
+        f".param vdd_nom={tb.nominal_supply_v!r}",
+        f".param vdd_val={points[0].vdd!r}",
+        f".param temp_c={points[0].temp_c!r}",
+    ]
+    for key, value in tb.params.items():
+        body.append(f".param {key}={value}")
+    # A job-relative copy, not the host's absolute PDK path: an off-host
+    # backend (batch) stages it with the job, whereas an absolute path under
+    # the submitting host's PDK root is left for the runner to resolve and is
+    # missing there.
+    shutil.copyfile(pdk.design_include, workdir / pdk.design_include.name)
+    body.append(f'.include "{pdk.design_include.name}"')
+    body.extend(f".options {option}" for option in tb.options)
+    if tb.dut is not None:
+        body.append(f'.include "{tb.dut}"')
+    body.append(f'.include "{tb.netlist}"')
+    (workdir / "body.spice").write_text("\n".join(body) + "\n")
+
     analysis = tb.analyses[0].split(None, 1)
+    models = {"pdk": pdk.variant, "lib": MODELS_LIB}
+    pdk_root = local_pdk_root(pdk, backend)
+    if pdk_root is not None:
+        models["pdk_root"] = pdk_root
     request = {
         "netlist": "body.spice",
         "engine": "ngspice",
-        "models": {"pdk": pdk.variant, "lib": MODELS_LIB},
+        "models": models,
         "corners": {
             "process": process,
             "supply_v": {source: supplies},
@@ -230,8 +241,21 @@ def build_request(
         "measurements": [measurement(n, klt_measure[n], tb.checks.get(n)) for n in tb.measure],
         "options": {"timeout_s": timeout_s, "keep_artifacts": True},
     }
+    # An altered supply source does not re-evaluate SPICE .param expressions.
+    # Bind each varying parameter as a klt axis, retaining only matching
+    # supply/parameter pairs so the grid has exactly the original points.
+    if len(supplies) > 1:
+        request["corners"]["params"] = {"vdd_val": supplies}
+        request["exclude"] = [
+            {"supply_v": {source: vdd}, "params": {"vdd_val": other}}
+            for vdd in supplies for other in supplies if vdd != other
+        ]
+    if len(temps) > 1:
+        request["corners"]["temperature_param"] = "temp_c"
     if backend:
         request["backend"] = backend
+    if backend == "remote":
+        request["remote"] = load_remote_config()
     batch: dict = {}
     if runner_version_check:
         batch["runner_version_check"] = runner_version_check
@@ -390,11 +414,20 @@ DECK_DUT_NAME = "dut.spice"
 
 
 def select_transport(requested: str, manifest: dict) -> str:
-    """``auto`` -> ``request`` when the bench declares ``klt_measure``, else ``decks``."""
+    """Use decks when the bench needs control-block output in its corner logs."""
     if requested not in TRANSPORTS:
         raise KltError(f"unknown klt transport {requested!r} (expected one of {TRANSPORTS})")
+    prints_output = any(
+        statement.lower().split(maxsplit=1)[:1] == ["print"]
+        for statement in manifest.get("derive", ())
+    )
     if requested == "auto":
-        return "request" if manifest.get("klt_measure") else "decks"
+        return "request" if manifest.get("klt_measure") and not prints_output else "decks"
+    if requested == "request" and prints_output:
+        raise KltError(
+            "klt request transport cannot preserve 'print' output from derive; "
+            "use --klt-transport decks"
+        )
     return requested
 
 
@@ -471,6 +504,8 @@ def build_deck_request(
     }
     if backend:
         request["backend"] = backend
+    if backend == "remote":
+        request["remote"] = load_remote_config()
     batch: dict = {}
     if runner_version_check:
         batch["runner_version_check"] = runner_version_check

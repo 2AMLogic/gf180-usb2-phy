@@ -2,10 +2,11 @@
 #
 # Harness acceptance test.
 #
-#   sim/selftest.sh                unit tests + smoke PVT run (no evidence written)
-#   sim/selftest.sh --record       also mint an evidence record under sim/smoke-inverter/
-#   sim/selftest.sh --quick        unit tests + a single tt/27C/nominal point
-#   sim/selftest.sh --require-pdk  fail (instead of skipping) if the PDK is absent
+#   KLT_SIM_BACKEND=batch sim/selftest.sh           unit tests + full smoke grid
+#   KLT_SIM_BACKEND=batch sim/selftest.sh --record  also write an evidence record
+#   KLT_SIM_BACKEND=local sim/selftest.sh --quick   one tt/27C/nominal point
+#   Add --require-pdk to fail if simulation prerequisites are missing.
+#   The full grid requires KLT_SIM_BACKEND=batch or remote.
 #
 # Exit codes: 0 pass (or skipped sim stage), 1 something failed.
 #
@@ -25,7 +26,7 @@ for arg in "$@"; do
     --record) RECORD=1 ;;
     --quick) QUICK=1 ;;
     --require-pdk) REQUIRE_PDK=1 ;;
-    -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "unknown option: ${arg}" >&2; exit 1 ;;
   esac
 done
@@ -38,21 +39,50 @@ fi
 
 echo
 echo "== 2/3 environment =="
-if ! python3 "${SIM_DIR}/run_corners.py" --check-env; then
+missing=()
+if ! python3 "${SIM_DIR}/run_corners.py" --print-env >/dev/null; then
+  missing+=("gf180mcu PDK")
+fi
+is_executable() {
+  local path
+  path=$(type -P -- "$1") && [[ -f "$path" && -x "$path" ]]
+}
+if ! is_executable klt; then
+  missing+=("klt on PATH")
+fi
+
+# klt resolves ngspice on the submitting host for every backend.
+ngspice=${KLT_NGSPICE_BINARY:-ngspice}
+if [[ "${ngspice}" == */* ]]; then
+  # Anchor path overrides here because klt receives a generated request
+  # in a scratch directory.
+  ngspice=$(python3 -c '
+import os
+import sys
+from pathlib import Path
+
+print(Path(os.path.expanduser(os.path.expandvars(sys.argv[1]))).absolute())
+' "${ngspice}")
+  export KLT_NGSPICE_BINARY="${ngspice}"
+fi
+if ! is_executable "${ngspice}"; then
+  missing+=("ngspice (check PATH or KLT_NGSPICE_BINARY)")
+fi
+
+if [[ -n "${missing[*]-}" ]]; then
   if [ "${REQUIRE_PDK}" -eq 1 ]; then
-    echo "FAIL: ngspice and/or the gf180mcu PDK are not available"
+    echo "FAIL: missing simulation prerequisites"
+    printf '  %s\n' "${missing[@]}"
     exit 1
   fi
-  echo
-  echo "SKIP: simulation stage -- ngspice and/or the gf180mcu PDK are not available."
-  echo "      Unit tests passed. Install the PDK (see the hint above) to run the"
-  echo "      end-to-end PVT smoke test."
+  echo "SKIP: simulation prerequisites missing"
+  printf '  %s\n' "${missing[@]}"
   exit 0
 fi
 
 echo
 echo "== 3/3 end-to-end PVT smoke run =="
-args=(smoke-inverter)
+args=(smoke-inverter --backend klt)
 [ "${QUICK}" -eq 1 ] && args+=(--corners tt --temps 27 --supply-tol 0)
 [ "${RECORD}" -eq 1 ] || args+=(--no-write)
 # --quick is deliberately a PVT subset; sim/README.md demands a written reason

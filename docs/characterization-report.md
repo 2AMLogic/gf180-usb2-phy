@@ -157,6 +157,7 @@ does not require it; it is noted here as a known gap, not claimed.
 
 ```bash
 # Re-run any experiment (mints a new append-only record):
+export KLT_SIM_BACKEND=batch
 python3 sim/run_corners.py driver-signal-quality
 python3 sim/run_corners.py driver-jitter
 python3 sim/run_corners.py dplus-pullup-tolerance

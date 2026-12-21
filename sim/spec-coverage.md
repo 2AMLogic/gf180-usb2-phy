@@ -298,6 +298,7 @@ not require it, so it is noted here as a known gap rather than claimed.
 
 ```bash
 python3 sim/run_corners.py --check-env          # ngspice + gf180mcu PDK present?
+export KLT_SIM_BACKEND=batch                    # full grids require batch or remote
 python3 sim/run_corners.py driver-signal-quality        # mints a new record
 python3 sim/run_corners.py dplus-pullup-tolerance
 python3 sim/run_corners.py diff-receiver-sensitivity
