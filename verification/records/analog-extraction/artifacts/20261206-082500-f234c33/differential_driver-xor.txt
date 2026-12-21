@@ -1,0 +1,31 @@
+A = /tmp/issue53-scratch/old/differential_driver.gds
+B = layout/analog/differential_driver.gds
+klayout.db 0.30.12
+dbu: A=0.0005 B=0.0005 equal=True
+top cell: A=differential_driver B=differential_driver equal=True
+cells: A=81 B=81 name sets equal=True
+cells whose dbbox differs: 0 []
+layers present (layer/datatype): 15
+2. top-cell-flattened per-layer comparison
+   layer      shapes A   shapes B         area A         area B       XOR area
+    21/0            34         34     11987625600     11987625600              0
+    22/0           250        250      5333849600      5333849600              0
+    30/0           106        106      1315766400      1315766400              0
+    31/0           105        105      5609313600      5609313600              0
+    32/0           149        149      2286292800      2286292800              0
+    33/0           326        326        63113600        63113600              0
+    34/0           574        574     20747592000     20747592000              0
+    34/10            0          0               0               0              0
+    35/0           148        148        40019200        40019200              0
+    36/0           153        153      4090103200      4090103200              0
+    38/0           154        154        41641600        41641600              0
+    42/0            23         23      8814131200      8814131200              0
+    49/0             4          4       138240000       138240000              0
+   110/5             4          4        96000000        96000000              0
+   110/11            2          2     12800000000     12800000000              0
+   total XOR area over all layers (dbu^2): 0
+3. per-cell, non-recursive comparison (own shapes, instances, texts)
+   instances compared: 80   texts compared (per side): 7
+   cells whose shape/instance/text CONTENT differs: 0 []
+   cells identical in content but differing in instance emission order: 0
+RESULT: EQUAL

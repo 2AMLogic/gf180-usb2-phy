@@ -1,0 +1,8 @@
+{
+  "file": "../../../../../../layout/analog/differential_driver.gds",
+  "deck": "gf180mcu",
+  "top": "differential_driver",
+  "pdk": "gf180mcuD",
+  "parasitics": true,
+  "output": "/tmp/issue53-scratch/fresh/20261206-082500-f234c33/differential_driver_parasitic.spice"
+}

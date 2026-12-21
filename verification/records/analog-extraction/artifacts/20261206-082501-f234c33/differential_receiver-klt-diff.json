@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "top": null,
+  "status": "equivalent",
+  "equivalent": true,
+  "stream_identical": false,
+  "a": {
+    "file": "/tmp/issue53-scratch/old/differential_receiver.gds",
+    "stream_sha256": "b7bb3c859b3fc9655e7320d990bd484c133908099cff2a0b41e70e0902c46eba",
+    "canonical_hash": "0fb8986dfdbc0352ec9c26d8b5368d0f2b2c7d33fbe8749973fba84c15afc9af",
+    "dbu_um": 0.0005,
+    "cell_count": 23
+  },
+  "b": {
+    "file": "layout/analog/differential_receiver.gds",
+    "stream_sha256": "d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be",
+    "canonical_hash": "0fb8986dfdbc0352ec9c26d8b5368d0f2b2c7d33fbe8749973fba84c15afc9af",
+    "dbu_um": 0.0005,
+    "cell_count": 23
+  },
+  "dbu_equal": true,
+  "cells_only_in_a": [],
+  "cells_only_in_b": [],
+  "different_cell_count": 0,
+  "differences": [],
+  "truncated": false,
+  "max_items": 50
+}

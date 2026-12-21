@@ -96,11 +96,16 @@ the parasitic-extraction probe (#369,
   (`spec/decisions/0009-driver-output-jitter-limit.md`) is `Proposed`.
   Question first: is the proposed limit, and its quoted USB 2.0 source,
   ratified through the review lane in `ratification/`?
-- **RX sampling against independent host clocks (#126, DR-0003).** DR-0003 is
-  `Proposed`. Question first: may the proposed 4x transition-resynchronized
-  scheme with an external 48 MHz clock land as a decision-record update, and
-  have the USB 2.0 limits it relies on been checked against the primary
-  source? No RTL follows until then.
+- **RX sampling against independent host clocks (DR-0003; #126 closed by PR
+  #546).** DR-0003 is `Proposed` — direction selected, not ratified: the
+  operator selected transition-resynchronized oversampling (option A), and PR
+  #546 (merged 2026-12-08) landed the decision-record update carrying the
+  phase-error budget, the proposed clock-source, interface and budget choices
+  and six gates before any RTL. 4x sampling at 48 MHz from an
+  integrator-supplied clock is the reference case, not a selected rate.
+  Question first: which sampling rate and clock source close gates 1 and 2 —
+  the primary-source USB limits and updated phase budget, then the
+  operator's clock-source choice? No RTL follows until all six gates close.
 - **`VPU_REG` rail.** Row G of `docs/chipalooza/challenge-5-proposal.md` is
   recorded unmet at the 2.97 V supply corner. Question first: does the block regulate the
   pull-up rail itself or does the spec take a narrower supply guarantee? That
@@ -115,7 +120,7 @@ the parasitic-extraction probe (#369,
 | #249 (`5.analog`) | ratification of DR-0009 |
 | #53 (`7.analog`) | park stays on klayout-tools#1962; the extraction record is what re-states, narrows or releases it |
 | #51 (Challenge #5 maturation) | #53 |
-| #126, #319, #320, #331, #339, #344, #350, #360, #364, #380, #385 | an operator decision (options in each issue) |
+| #319, #320, #331, #339, #344, #350, #360, #364, #380, #385 | an operator decision (options in each issue) |
 | #98, #99, #100, #195 | parked; see each issue |
 
 Dispatchable today: #370 (points 5) sits on `loom:issue`, unclaimed; #382
