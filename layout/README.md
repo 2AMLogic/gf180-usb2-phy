@@ -114,11 +114,10 @@ and, through the intervening klt 0.9.0-era re-mints (byte-identical
 re-deliveries, then source-only provenance-hash refreshes),
 `20261116-000742-8dff986` (the #406 re-run on those streams). The head of
 the lineage is the replay record
-`verification/records/analog-layout/records/20261221-060646-9ecde4cc.md`
-(issue #504: the generator no longer selects plans by a hard-coded name
-list; `--check` with no block filter reproduced all five committed hashes
-and no stream was re-delivered), with four sibling pointers, one per other
-block's chain. The set is cited by T1 item `2.analog` through
+`verification/records/analog-layout/records/20261221-063533-df55018b.md`
+(PR #559: after the selected-block provenance fix, the unfiltered
+`--check` reproduced all five committed hashes), with one sibling record
+per other block. The set is cited by T1 item `2.analog` through
 `signoff/evidence/inventory-analog-layout.json`, and transistor-level LVS of
 all five is cited by T1 item `4.analog` (issue #247) from record
 `verification/records/analog-lvs/records/20261207-005002-0c9c9ef5.md` —
@@ -138,8 +137,9 @@ Supply-connectivity ERC of all five is *recorded* in
 the four unchanged streams: all five `erc_status: clean`, `findings: 0`,
 every negative control still firing, each block paired with an LVS report
 on its own bytes; re-run unchanged after the issue #504 generator change
-(`20261221-060832-9ecde4cc.md`, its reports byte-identical); dated history: `20261202-012000-7c9721eb`, the #518
-re-mint, and `20261120-191502-372cca1d`, the klt 0.9.2 re-measurement of
+and its provenance fix (`20261221-063538-df55018b.md`, reports byte-identical);
+dated history: `20261202-012000-7c9721eb`, the #518 re-mint, and
+`20261120-191502-372cca1d`, the klt 0.9.2 re-measurement of
 issue #483, then `20261116-000746-8dff986`, the #406 re-run on
 byte-identical re-delivered streams with the clean verdict unchanged at the
 same finer asserted partition, which superseded `20261115-174000-5279711`,
