@@ -128,7 +128,9 @@ receiver ruling).
   and the first manifest-backed `post-layout-pvt` record, #375). All three
   are decided and wait on that event; no issue schedules it.
 - **Staged move of the sim harness onto the shared `klt sim` runner (#195).**
-  Direction ruled; cutover waits on a demonstrated capable executor.
+  Direction ruled, and the operator released the cutover on 2026-12-21: the
+  four existing 45/45 batch records are accepted as parity evidence. The
+  remaining work is PR #561, which is open with changes requested.
 - **Decision records still `Proposed`:** DR-0004 (pin contract, with items
   flagged for operator ruling) and DR-0007.
 - **`VPU_REG` rail.** Row G of `docs/chipalooza/challenge-5-proposal.md` is
@@ -146,7 +148,7 @@ receiver ruling).
 | #538 / PR #540, #461, #539 | an operator choice among the published klayout-tools releases that contain the fix (v0.10.1 to v0.10.9) and the lifting of the park on PR #540; then the five-block replay at that pin |
 | `7.analog` citation | an owner, and `klt pex` reports on the committed streams |
 | #320, #350, #375 | the next digital layout regeneration |
-| #195 | a verified executor for the shared runner |
+| #195 / PR #561 | PR #561 landing (open, changes requested); the executor prerequisite was lifted by the operator ruling of 2026-12-21 |
 | #488 | a verified resolution of its decision block |
 | #98 | parked as an audit-only record; no Builder deliverable |
 
