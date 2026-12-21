@@ -216,8 +216,13 @@ class KltRequestTests(_KltFixture):
         self.assertEqual(recorded["discovered_via"], "GF180_PDK_PATH")
         self._request(points=self.points[:1], backend="local")
 
+        # klt resolves the simulator executable even for a dry-run.
+        ngspice = self.root / "ngspice"
+        ngspice.write_text('#!/bin/sh\n[ "$1" = "--version" ] || exit 1\necho ngspice-44\n')
+        ngspice.chmod(0o755)
         dry_run = subprocess.run(
             ["klt", "sim", str(self.workdir / "request.json"), "--dry-run", "--format", "json"],
+            env={**os.environ, "KLT_NGSPICE_BINARY": str(ngspice)},
             capture_output=True, text=True,
         )
         self.assertEqual(dry_run.returncode, 0, dry_run.stderr or dry_run.stdout)
