@@ -419,7 +419,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:30314c95ad43a6f6d573650643f2d490eb243c85d98bdc7c1d1065d2ba57c167"
+      "sha256": "sha256:795e84c4ced399d4d15eaf088404fba71e75e00ea6c656405784ed2136c15eb2"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -479,7 +479,7 @@
     },
     {
       "path": "sim/selftest.sh",
-      "sha256": "sha256:9994ffca8a4dd19b837ab0c3ad3aa727f0943358157e9ea08913f17ba02044f2"
+      "sha256": "sha256:4ba088b03788cd2b158abf48843be8a0d4ae57d971a98c470af0abd07ab03a81"
     },
     {
       "path": "sim/spec-coverage.md",
@@ -511,7 +511,7 @@
     },
     {
       "path": "sim/tests/test_selftest.py",
-      "sha256": "sha256:8e9cd13d27827a5c50558cec53d8e7e3197af7de2ec57ef60fd9713b302e6339"
+      "sha256": "sha256:ec295c710bcd593c4a78190892088e7eb67c1f7155dbde420a2ada614b0839f6"
     },
     {
       "path": "sim/tests/test_shared_pad_dut.py",

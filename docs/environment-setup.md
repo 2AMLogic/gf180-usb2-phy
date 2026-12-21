@@ -92,10 +92,12 @@ KLT_SIM_BACKEND=local bash sim/selftest.sh --quick   # probe one nominal point
 The self-test uses `klt sim`. For a full grid, set `KLT_SIM_BACKEND` to
 `batch` or `remote`. For `remote`, also set `KLT_SIM_REMOTE_CONFIG` to your
 [remote connection configuration file](../sim/harness/README.md#remote-connection-configuration).
-The smoke stage needs the gf180mcu PDK on the submitting
-host, and a local probe also needs ngspice. If these prerequisites are
-missing the script runs the unit tests and reports `SKIP`. Pass
-`--require-pdk` to make a missing prerequisite fail the self-test.
+Every backend needs the gf180mcu PDK, `klt` on `PATH`, and a runnable ngspice
+on the submitting host. Set `KLT_NGSPICE_BINARY` to select the ngspice
+executable, or leave it unset to use `ngspice` from `PATH`. If a prerequisite
+is missing, the script runs the unit tests and reports `SKIP` before the
+smoke stage. Pass `--require-pdk` to make a missing prerequisite fail the
+self-test.
 
 ## Digital toolchain
 

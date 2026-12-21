@@ -147,14 +147,17 @@ batch backend and omit the transport field. Each bench manifest selects the deck
 
 | Tool | Why | Install |
 |---|---|---|
-| `klt` | grid submission | repo-pinned client from `scripts/setup-env.sh` |
-| `ngspice` | simulation on the executing host | `brew install ngspice` / `apt-get install ngspice` |
-| gf180mcu PDK | device models | `pip install volare && volare enable --pdk gf180mcu <hash>` |
+| `klt` | grid submission from the submitting host | repo-pinned client from `scripts/setup-env.sh` |
+| `ngspice` | planning on the submitting host and simulation on the executing host | `brew install ngspice` / `apt-get install ngspice` |
+| gf180mcu PDK | device models on the submitting and executing hosts | `pip install volare && volare enable --pdk gf180mcu <hash>` |
 | `xschem` | schematic capture (optional for simulation) | `brew install xschem` / distro package |
 | python3 ≥ 3.9 | the harness | stdlib only, no packages |
 
 See [`docs/environment-setup.md`](../../docs/environment-setup.md) → "Analog
 toolchain" for what a clean machine actually needed to get this working.
+On the submitting host, klt selects ngspice from `KLT_NGSPICE_BINARY` if set,
+or from `PATH` otherwise. This applies to local, batch, and remote runs.
+The smoke self-test checks these tools and the PDK before dispatch.
 
 The harness never hardcodes a PDK path. It resolves one, in order:
 

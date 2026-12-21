@@ -39,18 +39,40 @@ fi
 
 echo
 echo "== 2/3 environment =="
-# Only a local single-point probe needs ngspice on the submitting host.
-env_check=--print-env
-backend=${KLT_SIM_BACKEND:-local}
-if [[ "${QUICK}" == 1 && ( "${backend}" == local || "${backend}" == local-parallel ) ]]; then
-  env_check=--check-env
+missing=()
+if ! python3 "${SIM_DIR}/run_corners.py" --print-env >/dev/null; then
+  missing+=("gf180mcu PDK")
 fi
-if ! python3 "${SIM_DIR}/run_corners.py" "${env_check}" >/dev/null; then
+if ! type -P klt >/dev/null; then
+  missing+=("klt on PATH")
+fi
+
+# klt resolves ngspice on the submitting host for every backend.
+ngspice=${KLT_NGSPICE_BINARY:-ngspice}
+if [[ "${ngspice}" == */* ]]; then
+  # Anchor path overrides here because klt receives a generated request
+  # in a scratch directory.
+  ngspice=$(python3 -c '
+import os
+import sys
+from pathlib import Path
+
+print(Path(os.path.expanduser(os.path.expandvars(sys.argv[1]))).absolute())
+' "${ngspice}")
+  export KLT_NGSPICE_BINARY="${ngspice}"
+fi
+if ! type -P -- "${ngspice}" >/dev/null; then
+  missing+=("ngspice (check PATH or KLT_NGSPICE_BINARY)")
+fi
+
+if [[ -n "${missing[*]-}" ]]; then
   if [ "${REQUIRE_PDK}" -eq 1 ]; then
-    echo "FAIL: missing simulation prerequisites (${env_check})"
+    echo "FAIL: missing simulation prerequisites"
+    printf '  %s\n' "${missing[@]}"
     exit 1
   fi
-  echo "SKIP: simulation prerequisites missing. Run sim/run_corners.py ${env_check} for details."
+  echo "SKIP: simulation prerequisites missing"
+  printf '  %s\n' "${missing[@]}"
   exit 0
 fi
 
