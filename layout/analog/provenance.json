@@ -8,7 +8,7 @@
       "netlist_sha256": "b5dda5306f4636451ffc047c3792151f0a5c49d87082e6304cc065831c9f0b72",
       "plan_sha256": "e8a48988af99e9cf353ba594002bd5f60866b03405f7c9b4cf756c4cc2b28a29",
       "klt_version": "0.9.2",
-      "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver --blocks differential_driver",
+      "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver",
       "routing_method": {
         "klt-plan": 4,
         "scripted": 16
@@ -45,7 +45,11 @@
       "plan_sha256": "77c62e64b32eeb81732dedd2ec841a6e584aa64bcebbd598cd0586081694abdf",
       "klt_version": "0.9.2",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver",
-      "routing_method": "scripted",
+      "routing_method": {
+        "klt-plan": 0,
+        "scripted": 8
+      },
+      "scripted_track_widths_um": {},
       "net_count": 8,
       "body_tie_nets": {
         "VDD": 26,
@@ -76,6 +80,7 @@
         "klt-plan": 6,
         "scripted": 15
       },
+      "scripted_track_widths_um": {},
       "net_count": 21,
       "body_tie_nets": {
         "VPU_REG": 108,
@@ -106,7 +111,11 @@
       "plan_sha256": "90b3ec9e6b22ce691540746afc85731e3d9692c94a63028167049b9afbf5a687",
       "klt_version": "0.9.2",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver",
-      "routing_method": "scripted",
+      "routing_method": {
+        "klt-plan": 0,
+        "scripted": 9
+      },
+      "scripted_track_widths_um": {},
       "net_count": 9,
       "body_tie_nets": {
         "VDD": 24,
@@ -132,7 +141,11 @@
       "plan_sha256": "4806a6fa835c72f6205d1aef2a77732703f109205bac472a76bfb6b1b961a81a",
       "klt_version": "0.9.2",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver",
-      "routing_method": "scripted",
+      "routing_method": {
+        "klt-plan": 0,
+        "scripted": 9
+      },
+      "scripted_track_widths_um": {},
       "net_count": 9,
       "body_tie_nets": {
         "VDD": 24,

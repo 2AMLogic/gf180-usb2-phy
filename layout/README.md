@@ -175,9 +175,13 @@ no other count in this table moved.
 
 `layout/analog/provenance.json` carries, per block, `gds_sha256`,
 `netlist_sha256`, `plan_sha256`, `klt_version`, `regeneration_command`,
-`routing_method` (per-method net counts, or the bare method name for a block
-routed by one path only), `body_tie_nets`, `pin_labels` and the DRC
-result. `scripts/gen_analog_layout.py --check` regenerates every block into a
+`routing_method`, `body_tie_nets`, `pin_labels` and the DRC result.
+New deliveries write both measured counts in `routing_method`, including
+zeros (for example, `{"klt-plan": 0, "scripted": 8}`). The inventory checks
+their sum against `net_count`. It also reads historical single-method strings
+such as `"scripted"`, assigning the recorded total to that method. A partial
+delivery preserves the entries for blocks it did not regenerate.
+`scripts/gen_analog_layout.py --check` regenerates every block into a
 scratch directory and compares each `gds_sha256` (and the netlist and plan
 hashes) against that sidecar; GDS output is written without timestamps so the
 hashes reproduce.
