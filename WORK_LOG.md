@@ -11,7 +11,9 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-12-22
 
+- **PR #569**: fix(layout): preserve routing counts for single-method analog blocks
 - **PR #565**: fix(sim): refuse --klt-pdk-root on the klt request transport
+- **Issue #488** (closed): Keep routing-method counts for single-method analog layouts
 - **Issue #563** (closed): sim harness: --klt-pdk-root is silently ignored on the klt request transport
 
 ### 2026-12-21

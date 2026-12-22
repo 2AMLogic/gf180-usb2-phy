@@ -1,7 +1,7 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T15:34:26Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T20:20:54Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -68,7 +68,6 @@ Issues carrying `loom:curated`.
 - **#320**: Fold flow/request-usb-utmi-phy-par-sdf.json into request-usb-utmi-phy-par.json: 71-line unguarded duplicate *(hermit)* *(held)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(hermit)* *(held)*
 - **#350**: Fold verification/test_usb_utmi_txoe.py into test_usb_utmi_phy.py: its stated reason (routed netlist has no txoe port) ended at #131 *(hermit)* *(held)*
-- **#488**: Keep routing-method counts for single-method analog layouts *(hermit)*
 - **#562**: Freeze the analog envelope-agreement tables and remove their one-off generator sim/envelope_agreement.py *(hermit)* *(held)*
 
 ## Epics
@@ -88,6 +87,6 @@ Issues carrying `loom:curated`.
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
 | Curated | 2 |
-| Architect / Hermit proposals | 5 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
