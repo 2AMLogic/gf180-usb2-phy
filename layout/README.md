@@ -112,12 +112,11 @@ its issue #483 value and the other four unchanged; it supersedes, as dated
 history, the klt 0.9.2 delivery `20261120-191504-372cca1d` (issue #483)
 and, through the intervening klt 0.9.0-era re-mints (byte-identical
 re-deliveries, then source-only provenance-hash refreshes),
-`20261116-000742-8dff986` (the #406 re-run on those streams). The head of
-the lineage is the replay record
-`verification/records/analog-layout/records/20261221-063533-df55018b.md`
-(PR #559: after the selected-block provenance fix, the unfiltered
-`--check` reproduced all five committed hashes), with one sibling record
-per other block. The set is cited by T1 item `2.analog` through
+`20261116-000742-8dff986` (the #406 re-run on those streams).
+The [counted delivery](../verification/records/analog-layout/records/20261222-161617-4651e07e.md)
+for #488 supersedes the replay from PR #559. Its per-method counts match
+the table below, and its unfiltered `--check` reproduced all five GDS hashes.
+The set is cited by T1 item `2.analog` through
 `signoff/evidence/inventory-analog-layout.json`, and transistor-level LVS of
 all five is cited by T1 item `4.analog` (issue #247) from record
 `verification/records/analog-lvs/records/20261207-005002-0c9c9ef5.md` —
@@ -136,15 +135,15 @@ Supply-connectivity ERC of all five is *recorded* in
 (issue #248's check, re-measured at klt 0.9.2 on the re-routed driver and
 the four unchanged streams: all five `erc_status: clean`, `findings: 0`,
 every negative control still firing, each block paired with an LVS report
-on its own bytes; re-run unchanged after the issue #504 generator change
-and its provenance fix (`20261221-063538-df55018b.md`, reports byte-identical);
-dated history: `20261202-012000-7c9721eb`, the #518 re-mint, and
+on its own bytes). The [ERC replay for the counted delivery](../verification/records/analog-erc/records/20261222-161622-4651e07e.md)
+reproduced the archived reports and supersedes the PR #559 replay.
+Earlier records include `20261202-012000-7c9721eb`, the #518 re-mint, and
 `20261120-191502-372cca1d`, the klt 0.9.2 re-measurement of
 issue #483, then `20261116-000746-8dff986`, the #406 re-run on
 byte-identical re-delivered streams with the clean verdict unchanged at the
 same finer asserted partition, which superseded `20261115-174000-5279711`,
 the #361 re-run on the regenerated streams, which superseded
-`20261114-003000-db05b5e`, which measured the pre-#361 streams); T1 item
+`20261114-003000-db05b5e`, which measured the pre-#361 streams. T1 item
 `11.analog` cites one `(erc, lvs)` pair — `differential_driver` — with the
 ERC half pinned from `20261207-005028-0c9c9ef5`'s artifacts and the LVS
 half from `20261207-005002-0c9c9ef5`'s, because item 11 takes a single
@@ -223,12 +222,11 @@ hashes reproduce.
 ### Extracted netlists (2026-11-17, issue #51; driver re-extracted 2026-12-07, issue #484)
 
 **The netlists under `layout/analog/extracted/` are the pinned klt's
-extraction of the streams committed today, byte for byte** (chain heads
+extraction of the streams committed today, byte for byte** (see
 `verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md`
 for `differential_driver`, `dplus_pullup`, `se_receiver_dm` and
-`se_receiver_dp`, and `20261207-005101-0c9c9ef5` for `differential_receiver`;
-both close the gap the klt 0.9.2 pin move of 2026-11-20 left when its two
-records were superseded without a re-run). The `differential_driver` pair is
+`se_receiver_dp`, and the [counted-delivery extraction recheck](../verification/records/analog-extraction/records/20261222-161628-4651e07e.md)
+for `differential_receiver`). The `differential_driver` pair is
 new with issue #484 — an extraction of the re-routed stream — and the three
 driver `sim/` records were re-run on it, as was the shared-pad-bus record on
 the regenerated composite (`layout/analog/extracted/shared_pad_dut_extracted.spice`,
@@ -466,12 +464,11 @@ five-mismatch measurement of `20261113-151132-45afbeea4868.md` (issue #345).
 `body_verification.status`
 reads `verified` on every block, `vsubs` appears in none of the five extracted
 netlists, and the layout pin set equals the reference port set on every block.
-The layout measurement for the committed streams — 5/5 executed, 5/5 fully
-routed, 5/5 DRC-clean, `--check` reproducing every hash — is
-`verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`
-(the driver re-route of issue #484, the head; it supersedes the klt 0.9.2
-delivery of issue #483, `20261120-191504-372cca1d`). Its dated history is the
-klt 0.9.0-era chain:
+The [counted delivery for #488](../verification/records/analog-layout/records/20261222-161617-4651e07e.md)
+measured all five blocks fully routed and DRC-clean and reproduced their GDS
+hashes. The driver re-route of issue #484 (`20261207-005200-0c9c9ef5`)
+superseded the klt 0.9.2 delivery of issue #483 (`20261120-191504-372cca1d`).
+The klt 0.9.0-era chain starts here with
 `20261116-000742-8dff986.md` (the #406 re-run, every stream byte-identical
 to its predecessor), which superseded
 `20261115-175500-5279711.md` (the #361 re-measurement on the regenerated
@@ -530,7 +527,7 @@ routes 4 and scripted routes in `scripts/gen_analog_layout.py` complete the
 remaining 16 — DRC-clean at the `gf180mcu` deck, committed-stream top-cell
 extent 967.5 x 100.9 um (klayout `dbbox()`); run record
 `verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`,
-the current measurement of all five streams — the driver re-route of issue
+the delivery of the driver re-route of issue
 #484: 5/5 executed, fully routed and DRC-clean and `--check` reproducing
 every committed hash, the driver's moved from its issue #483 value; it
 supersedes the klt 0.9.2 delivery of issue #483
