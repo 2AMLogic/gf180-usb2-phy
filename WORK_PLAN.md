@@ -1,7 +1,7 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-21T23:29:46Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T07:52:55Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -48,7 +48,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#463**: refactor: merge se_receiver_dp/dm into one se_receiver cell (DR-0013) *(held)*
 
 ## Approved (Awaiting Merge)
 
@@ -85,7 +85,7 @@ Issues carrying `loom:curated`.
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 2 |
 | Architect / Hermit proposals | 5 |

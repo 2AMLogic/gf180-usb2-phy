@@ -9,6 +9,11 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #565**: fix(sim): refuse --klt-pdk-root on the klt request transport
+- **Issue #563** (closed): sim harness: --klt-pdk-root is silently ignored on the klt request transport
+
 ### 2026-12-21
 
 - **PR #561**: refactor(sim): run all PVT grids through klt sim
