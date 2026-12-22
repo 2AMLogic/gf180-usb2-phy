@@ -1064,14 +1064,6 @@ def _print_text(report: dict) -> None:
     print(f"VERDICT: {summary['verdict']}")
 
 
-def _routing_method(methods: dict) -> object:
-    if not methods["scripted"]:
-        return "klt-plan"
-    if not methods["klt-plan"]:
-        return "scripted"
-    return {"klt-plan": methods["klt-plan"], "scripted": methods["scripted"]}
-
-
 def _routed_ok(entry: dict) -> bool:
     """Every plan net verified connected, and no two nets shorted."""
     return (
@@ -1116,7 +1108,7 @@ def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
                 "PDK_ROOT=$HOME/.volare .venv/bin/python "
                 f"scripts/gen_analog_layout.py --deliver{selector}"
             ),
-            "routing_method": _routing_method(entry["routing"]["methods"]),
+            "routing_method": entry["routing"]["methods"],
             # The plan-declared track widths the scripted pass drew (issue
             # #484): empty unless `routing.nets` declares a `width_um`.
             "scripted_track_widths_um": entry["routing"].get("track_widths_um", {}),

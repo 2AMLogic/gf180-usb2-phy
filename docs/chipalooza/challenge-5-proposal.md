@@ -384,7 +384,7 @@ its extraction only in the `.SUBCKT` header pin order. The extraction records
 also confirm equal geometry on every layer for the unchanged streams
 ([driver, pull-up and single-ended receivers](../../verification/records/analog-extraction/records/20261206-082500-f234c33.md),
 [differential receiver](../../verification/records/analog-extraction/records/20261206-082501-f234c33.md), issue #53;
-chain heads [`20261207-005100-0c9c9ef5`](../../verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md) and
+December 7 rechecks [`20261207-005100-0c9c9ef5`](../../verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md) and
 [`20261207-005101-0c9c9ef5`](../../verification/records/analog-extraction/records/20261207-005101-0c9c9ef5.md); the driver's physical output-path
 description was corrected in
 [`20261207-063000-4ddf787e`](../../verification/records/analog-extraction/records/20261207-063000-4ddf787e.md), with the simulated results unchanged).
@@ -507,7 +507,8 @@ and both were reported. Run records, layout and LVS separately. Layout is
 `verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`
 (the driver's delivery, issue #484) with the four other blocks' delivery
 records `20261207-005201-0c9c9ef5` through `20261207-005204-0c9c9ef5`. The
-head of the lineage is `20261221-063533-df55018b` and its four siblings: they
+latest [counted delivery](../../verification/records/analog-layout/records/20261222-161617-4651e07e.md)
+and its four sibling records supersede the December 21 replay. They
 record that `--check` reproduces all five committed hashes and that no stream
 changed after the delivery. They re-measure **5/5 executed, 5/5 fully routed,
 5/5 DRC-clean (0 violations)**, superseding

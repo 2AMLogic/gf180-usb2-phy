@@ -25,7 +25,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "signoff"))
+sys.path.insert(0, str(ROOT / "scripts"))
 import check as signoff_check  # noqa: E402
+import gen_analog_layout as layout  # noqa: E402
 import inventories  # noqa: E402
 
 BLOCKS = ("alpha", "beta", "gamma")
@@ -113,13 +115,47 @@ class AnalogLayoutInventoryTests(_AnalogFixture):
         self.assert_refuses("not 'clean'")
 
     def test_accepts_the_bare_single_method_routing_form(self):
-        # The sidecar collapses a one-method block to that method's bare name
-        # (issue #346): it still accounts for every net.
+        # Historical sidecars recorded just the name for single-method blocks.
         self.entries["gamma"]["routing_method"] = "scripted"
         self.write_sidecar()
         inventory = self.build()
         entry = next(b for b in inventory["blocks"] if b["block"] == "gamma")
         self.assertEqual(entry["routing_method"], {"scripted": entry["net_count"]})
+
+    def deliver_scripted_gamma(self, counted):
+        analog = self.root / "layout/analog"
+        sidecar = analog / "provenance.json"
+        self.write("out/gamma.gds", b"new-gamma")
+        entry = {
+            "block": "gamma",
+            "status": "executed",
+            "gds_path": "out/gamma.gds",
+            "net_count": 4,
+            "routed_net_count": 4,
+            "routing": {"methods": {"klt-plan": 0, "scripted": counted}},
+            "body_ties": {"nets": {}},
+            "pin_labels": {"written": []},
+            "drc": self.entries["gamma"]["drc"],
+        }
+        with mock.patch.multiple(
+            layout, REPO_ROOT=self.root, DELIVER_DIR=analog, PROVENANCE_PATH=sidecar,
+            PLAN_DIR=analog / "plans", NETLIST_DIR=self.root / "design/netlist",
+        ):
+            self.assertEqual(layout._deliver([entry], "0.9.2", partial=True), [])
+        return {b["block"]: b for b in json.loads(sidecar.read_text())["blocks"]}
+
+    def test_refuses_delivery_with_only_three_scripted_nets_accounted_for(self):
+        self.deliver_scripted_gamma(3)
+        self.assert_refuses("accounts for 3 of 4 nets")
+
+    def test_accepts_counted_delivery_alongside_a_legacy_entry(self):
+        self.entries["alpha"]["routing_method"] = "klt-plan"
+        self.write_sidecar()
+        written = self.deliver_scripted_gamma(4)
+        self.assertEqual(written["alpha"], self.entries["alpha"])
+        self.assertEqual(written["gamma"]["routing_method"], {"klt-plan": 0, "scripted": 4})
+        blocks = {b["block"]: b for b in self.build()["blocks"]}
+        self.assertEqual(blocks["gamma"]["routing_method"], written["gamma"]["routing_method"])
 
     def test_refuses_a_block_whose_routing_leaves_nets_unaccounted(self):
         self.entries["gamma"]["routing_method"] = {"klt-plan": 1, "scripted": 1}
