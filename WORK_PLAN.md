@@ -1,12 +1,12 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-22T20:20:54Z (snapshot; compare against live labels)_
+_Generated: 2026-12-23T20:35:01Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#567**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
+_None._
 
 ## Very Important
 
@@ -54,7 +54,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#567**: Bump Repo Skills 0.29.20 -> 0.29.29 *(held: champion merge-risk hold)*
+_None._
 
 ## Proposed
 
@@ -78,14 +78,14 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 2 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 1 |

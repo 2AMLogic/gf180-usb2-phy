@@ -9,6 +9,10 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #567**: Bump Repo Skills 0.29.20 -> 0.29.29
+
 ### 2026-12-22
 
 - **PR #569**: fix(layout): preserve routing counts for single-method analog blocks
