@@ -252,7 +252,9 @@ findings, 0 open nets); the four-block extraction is recorded in
 `20261115-180500-5279711.md`), and
 `layout/analog/extracted/shared_pad_dut_extracted.spice` is the composite
 post-layout DUT for the shared-pad-bus testbench, mirroring the schematic
-composite. Every analog `sim/` row was re-run at the full 45-corner matrix
+composite. `receivers_dut_extracted.spice` is the same kind of
+composite for the receiver-skew bench: the three receiver cells only
+(issue #573; a unit test pins it to the committed extractions). Every analog `sim/` row was re-run at the full 45-corner matrix
 on these netlists (issue #51): the receiver and pull-up rows pass at the
 unchanged limits, and the driver §6 rows **failed post-layout on that
 routing** — 27.7–33.0 ns edges against the 4–20 ns limits, crossover outside
