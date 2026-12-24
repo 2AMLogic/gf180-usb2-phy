@@ -9,6 +9,10 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #575**: sim: receiver-skew bench for DR-0003 gate 1: RX SE/differential skew over USB edge rates and crossover voltages (#573)
+
 ### 2026-12-23
 
 - **PR #567**: Bump Repo Skills 0.29.20 -> 0.29.29
@@ -335,15 +339,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 - **Issue #257** (closed): Bump klayout-tools pin 7ee09483b748 → 0.8.0
 - **PR #254**: feat: route and commit analog GDS for four blocks with scripted completion
 - **PR #253**: docs(spec): propose DR-0009 numeric limit for driver-output jitter row
-
-### 2026-10-24
-
-- **PR #242**: test(sim): record first stored-evidence campaign and live-verify manifest
-- **Issue #241** (closed): Confirm sim evidence store against a live broker: run klt artifact verify on first recorded campaign
-- **PR #238**: feat(sim): store corner-run evidence in the artifact store, commit manifests only
-- **Issue #237** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-- **PR #210**: chore: retire the bootstrap harness counter with explicit record supersession
-- **Issue #207** (closed): Remove harness_counter.v smoke vehicle: redundant with real PHY tests
-- **PR #190**: feat(signoff): cite artifact-anchored evidence for T1 items 1, 2.digital, 9, 10
-- **Issue #187** (closed): T1 items 1, 2 (digital), 9 and 10: cite artifact-anchored evidence now that klt signoff binds it
 

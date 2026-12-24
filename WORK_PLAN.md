@@ -1,12 +1,12 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-23T20:35:01Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T12:31:28Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#574**: feat(scripts): check DR-0003's gate 1 phase-error budget against a skew record *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -43,6 +43,8 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay
+- **#572**: Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script
+- **#573**: Measure single-ended and differential receiver skew over USB edge rates and crossover voltages
 
 ## PRs Awaiting Review
 
@@ -54,7 +56,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#574**: feat(scripts): check DR-0003's gate 1 phase-error budget against a skew record — closes #572 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -62,6 +64,8 @@ Issues carrying `loom:curated`.
 
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay *(curated)*
+- **#572**: Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script *(curated)*
+- **#573**: Measure single-ended and differential receiver skew over USB edge rates and crossover voltages *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -78,15 +82,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 2 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 4 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
