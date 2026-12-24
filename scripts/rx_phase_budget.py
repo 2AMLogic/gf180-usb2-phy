@@ -41,8 +41,8 @@ Three accountings, none of which subtracts a term twice:
 How each skew term enters, for a J/K source of RXD (DR-0003's proposal):
 
     abs(rxd fall - rise)       bit-timing margin, late side
-    dp_dm skew (false SE1 run) SE0/SE1 qualification only: the run is how
-                               long `rxdp`/`rxdm` read 1/1 after an edge
+    dp_dm skew                SE0/SE1 qualification: how long the
+                               single-ended outputs overlap low or high
     rxd_to_se skew             qualification only: how long the SE pair stays
                                transient after the RXD edge, and when SE0
                                appears at the SE outputs after the pad
@@ -221,10 +221,13 @@ class Skew:
     conditions: dict[str, object]
     rxd_asymmetry_max: float
     rxd_asymmetry_corner: str
+    rxd_asymmetry_comparison_max: float
     false_se1_jk_max: float
     false_se1_jk_corner: str
     false_se1_kj_max: float
     false_se1_kj_corner: str
+    false_se0_max: float
+    false_se0_corner: str
     se_settle_after_rxd_jk_max: float
     se_settle_after_rxd_jk_corner: str
     se_settle_after_rxd_kj_max: float
@@ -311,8 +314,10 @@ def zero_skew() -> Skew:
         dut_path="", dut_sha256="", testbench_path="", testbench_sha256="",
         n_corners=0, conditions={},
         rxd_asymmetry_max=0.0, rxd_asymmetry_corner="",
+        rxd_asymmetry_comparison_max=0.0,
         false_se1_jk_max=0.0, false_se1_jk_corner="",
         false_se1_kj_max=0.0, false_se1_kj_corner="",
+        false_se0_max=0.0, false_se0_corner="",
         se_settle_after_rxd_jk_max=0.0, se_settle_after_rxd_jk_corner="",
         se_settle_after_rxd_kj_max=0.0, se_settle_after_rxd_kj_corner="",
         se0_from_j=(0.0, 0.0), se0_from_k=(0.0, 0.0),
@@ -391,13 +396,20 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
     j_c_dm_rxdm = col("t_host_j_c_dm_rxdm_ns")
     j_c_rxd = col("t_host_j_c_dp_rxd_ns")
     j_b_rxd = col("t_host_j_b_dp_rxd_ns")
+    asymmetry_a = [abs(fall - rise) for fall, rise in zip(k_a_rxd, j_c_rxd)]
+    asymmetry_b = [abs(fall - rise) for fall, rise in zip(k_b_rxd, j_b_rxd)]
+    # A falling SE output that switches first produces a both-low overlap.
+    overlap_jk = [fall - rise for fall, rise in zip(k_a_rxdp, k_a_dm_rxdm)]
+    overlap_kj = [fall - rise for fall, rise in zip(j_c_dm_rxdm, j_c_rxdp)]
     metrics = {
-        "rxd_asymmetry": spread([max(abs(a - b), abs(c - d)) for a, b, c, d
-                                       in zip(k_a_rxd, j_c_rxd, k_b_rxd, j_b_rxd)]),
-        "false_se1_jk": spread([a - b for a, b in zip(k_a_rxdp, k_a_dm_rxdm)]),
-        "false_se1_kj": spread([a - b for a, b in zip(j_c_dm_rxdm, j_c_rxdp)]),
-        "se_settle_after_rxd_jk": spread([a - b for a, b in zip(k_a_rxdp, k_a_rxd)]),
-        "se_settle_after_rxd_kj": spread([a - b for a, b in zip(j_c_dm_rxdm, j_c_rxd)]),
+        "rxd_asymmetry": spread([max(a, b) for a, b in zip(asymmetry_a, asymmetry_b)]),
+        "false_se1_jk": spread([max(0.0, gap) for gap in overlap_jk]),
+        "false_se1_kj": spread([max(0.0, gap) for gap in overlap_kj]),
+        "false_se0": spread([max(0.0, -jk, -kj) for jk, kj in zip(overlap_jk, overlap_kj)]),
+        "se_settle_after_rxd_jk": spread([max(dp, dm) - rxd
+                                         for dp, dm, rxd in zip(k_a_rxdp, k_a_dm_rxdm, k_a_rxd)]),
+        "se_settle_after_rxd_kj": spread([max(dp, dm) - rxd
+                                         for dp, dm, rxd in zip(j_c_rxdp, j_c_dm_rxdm, j_c_rxd)]),
         "se0_from_j": spread(col("t_host_se0_c_dp_rxdp_ns")),
         "se0_from_k": spread(col("t_host_se0_b_dm_rxdm_ns")),
     }
@@ -416,6 +428,9 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
         "delays are measured at VDD/2 crossings only; output transition "
         "durations and the synchronizer flop's input threshold are not in "
         "the record",
+        "the #573 sweep must bound false SE0 and SE1 on data transitions "
+        "before the effect on data strobes and line-state qualification can "
+        "be verified",
         "RXD was not driven through the 2.4/2.1 V and 2.1/2.4 V differential "
         "range where the SE pair reads 1/1 (DR-0004 decision 4 unsettled)",
         "RXD's response to SE0 is not measured (no `t_host_se0_*_dp_rxd` "
@@ -436,10 +451,13 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
         n_corners=len(corners), conditions=conditions,
         rxd_asymmetry_max=metrics["rxd_asymmetry"]["max"],
         rxd_asymmetry_corner=metrics["rxd_asymmetry"]["max_corner"],
+        rxd_asymmetry_comparison_max=min(max(asymmetry_a), max(asymmetry_b)),
         false_se1_jk_max=metrics["false_se1_jk"]["max"],
         false_se1_jk_corner=metrics["false_se1_jk"]["max_corner"],
         false_se1_kj_max=metrics["false_se1_kj"]["max"],
         false_se1_kj_corner=metrics["false_se1_kj"]["max_corner"],
+        false_se0_max=metrics["false_se0"]["max"],
+        false_se0_corner=metrics["false_se0"]["max_corner"] if metrics["false_se0"]["max"] else "",
         se_settle_after_rxd_jk_max=metrics["se_settle_after_rxd_jk"]["max"],
         se_settle_after_rxd_jk_corner=metrics["se_settle_after_rxd_jk"]["max_corner"],
         se_settle_after_rxd_kj_max=metrics["se_settle_after_rxd_kj"]["max"],
@@ -509,9 +527,6 @@ class Budget:
     first_k_margin_ns: float
     first_k_rule: str
     max_se1_samples: int
-    earliest_strobe_after_edge_ns: float
-    se_settle_after_rxd_ns: float
-    last_strobe_before_eop_ns: float
     reference_mhz: float
     divider: int
     new_reference_vs_48mhz: bool
@@ -527,17 +542,6 @@ class Budget:
     def bit_budget_closes(self) -> bool:
         """True when the steady-state bit budget has no negative margin."""
         return self.bit_budget_margin_ns >= 0
-
-    def first_k_closes(self) -> bool:
-        return self.first_k_margin_ns >= 0
-
-    def verdict(self) -> str:
-        if not self.bit_budget_closes():
-            return "does not close"
-        if not self.first_k_closes():
-            return ("closes the bit budget (provisional); the first-K check "
-                    "fails under the SOP-recenter rule")
-        return "closes, first-K included (provisional)"
 
 
 def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
@@ -578,26 +582,21 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
                                   - drift_ui * t["device_ppm"].value * 1e-6),
         stress_residual_ns=(worst - drift_ui * abs(_rel_ppm(STRESS_RATIOS[0])) * 1e-6),
         endpoint_residual_ns=(worst - drift_ui * abs(_rel_ppm(HOST_ENDPOINT_RATIOS[0])) * 1e-6),
-        first_k_margin_ns=(ui - t["first_bit_distortion_ns"].value
-                           - t["t74_consecutive_ns"].value - asym
-                           - ((d + cand.u) * tf + clock)),
-        first_k_rule=("re-centers on the SOP edge: the first strobe must land "
-                      "inside the first K, which the +25 ns first-bit "
-                      "distortion shortens to UI - 25 ns, the closing K-to-J "
-                      "edge shortens by the Table 7-4 consecutive allowance "
-                      "(as in the bit budget) and the RXD rise/fall asymmetry "
-                      "shortens further; a rule that re-centers on a later "
-                      "SYNC edge removes this check"),
-        max_se1_samples=int(skew.false_se1_jk_max // tf) + 1,
-        earliest_strobe_after_edge_ns=early,
-        se_settle_after_rxd_ns=max(skew.se_settle_after_rxd_jk_max,
-                                   skew.se_settle_after_rxd_kj_max),
-        last_strobe_before_eop_ns=ui - (d + cand.u) * tf - clock,
+        first_k_margin_ns=late_net - t["first_bit_distortion_ns"].value,
+        first_k_rule=("SOP-only sensitivity: move the opening J-to-K edge, "
+                      "hold the closing K-to-J edge nominal, and charge RXD "
+                      "asymmetry and the S1 jitter and duty allowances. "
+                      "Table 7-4 measures consecutive intervals from the "
+                      "previous transition, so its full allowance would "
+                      "count the SOP displacement again. First-K recognition "
+                      "remains open pending a SYNC acquisition rule and validation."),
+        max_se1_samples=(int(skew.false_se1_jk_max // tf) + 1
+                         if skew.false_se1_jk_max > 0 else 0),
         reference_mhz=cand.reference_mhz, divider=cand.divider,
         new_reference_vs_48mhz=(cand.reference_mhz != 48.0),
         clock_pin_edge_ratio=((t["flops_stay_12mhz"].value
-                               + cand.ticks * (t["flops_migrate"].value
-                                               + t["flops_added_fast"].value)
+                               + cand.divider * (t["flops_migrate"].value
+                                                 + t["flops_added_fast"].value)
                                + t["flops_added_slow"].value)
                               / t["flops_baseline"].value),
         fast_period_below_archived_tt_critical=(tf < 1000.0 / t["sta_fmax_tt_mhz"].value),
@@ -832,9 +831,26 @@ METASTABILITY_OPEN = (
 def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None,
                  matrix_result: dict | None, matrix_path: str) -> dict:
     budgets = []
+    verdicts = {}
+    bit_closing, unresolved, not_closing = [], [], []
+    comparison_margins = {}
+    comparison_skew = dataclasses.replace(
+        skew, rxd_asymmetry_max=skew.rxd_asymmetry_comparison_max)
     for cand in CANDIDATES:
         d = choose_d(cand, skew, t, duty_allowance_ns)
-        budgets.append(budget_for(cand, d, skew, t, duty_allowance_ns))
+        budget = budget_for(cand, d, skew, t, duty_allowance_ns)
+        comparison = budget_for(cand, d, comparison_skew, t, duty_allowance_ns)
+        budgets.append(budget)
+        comparison_margins[cand.key] = comparison.table74_consecutive_ns
+        if budget.bit_budget_closes():
+            bit_closing.append(cand.key)
+            verdicts[cand.key] = "closes the bit budget (provisional)"
+        elif comparison.bit_budget_closes():
+            unresolved.append(cand.key)
+            verdicts[cand.key] = "unresolved (depends on the observed RXD delays)"
+        else:
+            not_closing.append(cand.key)
+            verdicts[cand.key] = "does not close"
     hand_rows = []
     for ticks, d, u, note in ((2, 1, 1, "rejected"), (3, 1, 1, ""),
                                (3, 1, 2, "fails if late resolution is credited"),
@@ -851,10 +867,6 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "after_stress_drift_ns": window * tf - 7 * t["ui_ns"].value * abs(_rel_ppm(STRESS_RATIOS[0])) * 1e-6,
             "after_clock_allowance_ns": window * tf - clock_allowance_ns(t),
         })
-    bit_closing = [b.candidate.key for b in budgets if b.bit_budget_closes()]
-    first_k_too = [b.candidate.key for b in budgets
-                   if b.bit_budget_closes() and b.first_k_closes()]
-    not_closing = [b.candidate.key for b in budgets if not b.bit_budget_closes()]
     return {
         "reproduction_mode": skew.record_id == "zero-skew",
         "skew": {
@@ -865,10 +877,13 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "pvt_points": skew.n_corners, "conditions": skew.conditions,
             "rxd_asymmetry_max_ns": skew.rxd_asymmetry_max,
             "rxd_asymmetry_corner": skew.rxd_asymmetry_corner,
+            "rxd_asymmetry_comparison_max_ns": skew.rxd_asymmetry_comparison_max,
             "false_se1_jk_max_ns": skew.false_se1_jk_max,
             "false_se1_jk_corner": skew.false_se1_jk_corner,
             "false_se1_kj_max_ns": skew.false_se1_kj_max,
             "false_se1_kj_corner": skew.false_se1_kj_corner,
+            "false_se0_max_ns": skew.false_se0_max,
+            "false_se0_corner": skew.false_se0_corner,
             "se_settle_after_rxd_jk_max_ns": skew.se_settle_after_rxd_jk_max,
             "se_settle_after_rxd_jk_corner": skew.se_settle_after_rxd_jk_corner,
             "se_settle_after_rxd_kj_max_ns": skew.se_settle_after_rxd_kj_max,
@@ -883,8 +898,9 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
         "endpoint_ppm": [_rel_ppm(r) for r in HOST_ENDPOINT_RATIOS],
         "hand_table_reproduction": hand_rows,
         "budgets": [dataclasses.asdict(b) for b in budgets],
-        "budget_verdicts": {b.candidate.key: b.verdict() for b in budgets},
-        "closing_bit_budget": bit_closing, "closing_first_k_too": first_k_too,
+        "budget_verdicts": verdicts,
+        "comparison_table74_consecutive_ns": comparison_margins,
+        "closing_bit_budget": bit_closing, "unresolved_bit_budget": unresolved,
         "not_closing": not_closing,
         "first_k_rule": budgets[0].first_k_rule,
         "metastability": METASTABILITY_OPEN,
@@ -932,10 +948,13 @@ def render_markdown(report: dict) -> str:
                    f"{s['false_se1_jk_max_ns']:.2f} | `{s['false_se1_jk_corner']}` | SE0/SE1 qualification |")
         out.append(f"| false SE1 run after K-to-J (RXDM fall minus RXDP rise) | "
                    f"{s['false_se1_kj_max_ns']:.2f} | `{s['false_se1_kj_corner']}` | SE0/SE1 qualification |")
-        out.append(f"| SE pair settles after the RXD edge, J-to-K (RXDP fall minus RXD fall) | "
+        se0_corner = f"`{s['false_se0_corner']}`" if s["false_se0_corner"] else "none observed"
+        out.append(f"| false SE0 on measured J/K transitions | {s['false_se0_max_ns']:.2f} | "
+                   f"{se0_corner} | SE0/SE1 qualification |")
+        out.append(f"| SE pair settles after the RXD edge, J-to-K | "
                    f"{s['se_settle_after_rxd_jk_max_ns']:.2f} | `{s['se_settle_after_rxd_jk_corner']}` | "
                    "qualification |")
-        out.append(f"| SE pair settles after the RXD edge, K-to-J (RXDM fall minus RXD rise) | "
+        out.append(f"| SE pair settles after the RXD edge, K-to-J | "
                    f"{s['se_settle_after_rxd_kj_max_ns']:.2f} | `{s['se_settle_after_rxd_kj_corner']}` | "
                    "qualification |")
         out.append(f"| SE0 at the SE outputs after the pad | J-to-SE0 {s['se0_from_j_ns'][0]:.2f} to "
@@ -963,30 +982,39 @@ def render_markdown(report: dict) -> str:
     out.append("")
     out.append("## Candidates (ns of margin)")
     out.append("")
-    out.append("| candidate | d | early E | late L | binding side | Table 7-4 consecutive | Table 7-4 paired | clock-explicit consecutive / paired | first K (SOP rule) | verdict |")
-    out.append("|---|---:|---:|---:|---|---:|---:|---|---:|---|")
+    out.append("| candidate | d | duty allowance | early E | late L | binding side | Table 7-4 consecutive | Table 7-4 paired | clock-explicit consecutive / paired | first K (SOP-only) | bit-budget verdict |")
+    out.append("|---|---:|---:|---:|---:|---|---:|---:|---|---:|---|")
     for b in budgets:
-        out.append(f"| {b['candidate']['name']} | {b['d']} | {b['early_net_ns']:.2f} | "
+        out.append(f"| {b['candidate']['name']} | {b['d']} | {b['duty_allowance_ns']:.2f} | "
+                   f"{b['early_net_ns']:.2f} | "
                    f"{b['late_net_ns']:.2f} | {b['binding_side']} | "
                    f"{_fmt(b['table74_consecutive_ns'])} | {_fmt(b['table74_paired_ns'])} | "
                    f"{_fmt(b['clock_explicit_consecutive_ns'])} / {_fmt(b['clock_explicit_paired_ns'])} | "
                    f"{_fmt(b['first_k_margin_ns'])} | {report['budget_verdicts'][b['candidate']['key']]} |")
     out.append("")
     out.append(f"Closes the bit budget: {', '.join(report['closing_bit_budget']) or 'none'}. "
-               f"Of those, closes the first-K check too: "
-               f"{', '.join(report['closing_first_k_too']) or 'none'}. Does not close: "
+               f"Unresolved: {', '.join(report['unresolved_bit_budget']) or 'none'}. Does not close: "
                f"{', '.join(report['not_closing']) or 'none'}. No candidate is selected.")
+    if report["unresolved_bit_budget"]:
+        comparison = ", ".join(
+            f"{key} {_fmt(report['comparison_table74_consecutive_ns'][key])} ns"
+            for key in report["unresolved_bit_budget"])
+        out.append("")
+        out.append("The two recorded RXD fall/rise comparisons have PVT maxima of "
+                   f"{s['rxd_asymmetry_max_ns']:.2f} and "
+                   f"{s['rxd_asymmetry_comparison_max_ns']:.2f} ns. The table charges "
+                   "the larger value. At the same d with the smaller value, the "
+                   f"unresolved rows have these Table 7-4 consecutive margins: {comparison}.")
     out.append("")
     out.append("Early E is `d` ticks after the reference edge less the clock allowance; "
                "late L is the ticks before the next boundary less the clock allowance "
                "and the RXD rise/fall asymmetry; a both-edges scheme also loses the "
                "duty-cycle allowance from both. First K: "
-               f"{report['first_k_rule']}. Stacking that allowance on the first-bit "
-               "distortion is a conservative convention of this budget.")
+               f"{report['first_k_rule']}")
     out.append("")
     out.append("## Clock generation and distribution cost")
     out.append("")
-    out.append("| candidate | reference | divider | new reference vs 48 MHz | fast period (ns) | clock-pin edges vs baseline | fast period below archived tt critical period |")
+    out.append("| candidate | reference | divider | new reference vs 48 MHz | fast tick (ns) | clock-pin edges vs baseline | fast tick below archived tt critical period |")
     out.append("|---|---|---:|---|---:|---:|---|")
     for b in budgets:
         out.append(f"| {b['candidate']['name']} | {b['reference_mhz']:g} MHz | /{b['divider']} | "
@@ -998,31 +1026,28 @@ def render_markdown(report: dict) -> str:
                "a new reference against the ratified single 12 MHz clock of spec §3 "
                "(a §7 amendment and a DR-0004 pin row). 'New reference vs 48 MHz' marks "
                "the candidates that also change the frequency of the 48 MHz reference "
-               "case. Clock-pin edges are DR-0003's flop count. The archived whole-PHY "
+               "case. The clock-pin edge estimate counts each fast flop once per "
+               "reference period. A separately mapped falling-edge bank adds its "
+               "own flop count at that same period. The archived whole-PHY "
                "critical period is "
                f"{1000.0 / t['sta_fmax_tt_mhz']['value']:.2f} ns at tt_025C_1v80 and "
                f"{1000.0 / t['sta_fmax_ss_mhz']['value']:.2f} ns at ss_125C_1v62; no "
                "recorded slack covers the migrating RX flops at any fast period here "
                "(gate 4).")
     out.append("")
-    out.append("## Qualification side (not subtracted from the timing margin)")
+    out.append("## Qualification for the recorded stimulus")
     out.append("")
-    out.append("| candidate | SE1 samples a J-to-K edge can produce | earliest strobe after an RXD edge (ns) | SE pair settles after an RXD edge (ns) | last strobe before the earliest EOP (ns) |")
-    out.append("|---|---:|---:|---:|---:|")
+    out.append("| candidate | false SE1 samples after the measured J-to-K edge at nominal tick spacing |")
+    out.append("|---|---:|")
     for b in budgets:
-        out.append(f"| {b['candidate']['name']} | up to {b['max_se1_samples']} | "
-                   f"{b['earliest_strobe_after_edge_ns']:.2f} | {b['se_settle_after_rxd_ns']:.2f} | "
-                   f"{b['last_strobe_before_eop_ns']:.2f} |")
+        out.append(f"| {b['candidate']['name']} | up to {b['max_se1_samples']} |")
     out.append("")
-    out.append("An SE1 qualifier must need more than that many consecutive SE1 "
-               "samples, or must not act on SE1, to stay quiet on every J-to-K "
-               "transition. The earliest strobe follows the RXD edge by more than the "
-               "SE pair needs to settle, so no strobe is gated by the SE1 transient. "
-               "No data strobe sees SE0: the last one precedes the earliest EOP, and "
-               "the SE outputs then take "
-               f"{s['se0_from_k_ns'][0]:.2f} ns or more to show it. The spurious RXD "
-               "edge an EOP may produce is not bounded: the record has no "
-               "SE0-to-RXD delay column.")
+    out.append("The overlap measurements cover the recorded transitions. Whether "
+               "false SE0 or SE1 can affect a data strobe or UTMI LineState across "
+               "USB edge rates and crossovers remains open (#573). Genuine SE0 "
+               "onset at the single-ended outputs is a separate measurement. "
+               "An RXD edge during EOP remains unbounded because the record has "
+               "no SE0-to-RXD delay column.")
     out.append("")
     out.append("## DR-0003 hand table, reproduced")
     out.append("")
