@@ -1,7 +1,7 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T12:31:28Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T15:31:26Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -44,7 +44,6 @@ Issues currently being built (`loom:building`).
 
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay
 - **#572**: Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script
-- **#573**: Measure single-ended and differential receiver skew over USB edge rates and crossover voltages
 
 ## PRs Awaiting Review
 
@@ -65,7 +64,6 @@ Issues carrying `loom:curated`.
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay *(curated)*
 - **#572**: Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script *(curated)*
-- **#573**: Measure single-ended and differential receiver skew over USB edge rates and crossover voltages *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -86,11 +84,11 @@ Issues carrying `loom:curated`.
 | Very important | 0 |
 | Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 4 |
+| Curated | 3 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
