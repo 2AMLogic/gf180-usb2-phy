@@ -19,7 +19,9 @@ The S1 clock allowance (1.0 ns, once: the interval-error limit's one-tick
 window is the cycle-to-cycle limit) comes off both sides. Receiver skew comes
 off the late side only, because the reference edge opens the eye and the
 next transition closes it sooner or later by the difference between the two
-polarities' receiver delays (`rxd_fall_minus_rise` for a J/K source of RXD).
+polarities' receiver delays. Whichever polarity has the shorter bit cell loses
+that difference, so for a J/K source of RXD the term is the magnitude
+`abs(fall - rise)`, never the signed value.
 
 Three accountings, none of which subtracts a term twice:
 
@@ -38,7 +40,7 @@ Three accountings, none of which subtracts a term twice:
 
 How each skew term enters, for a J/K source of RXD (DR-0003's proposal):
 
-    rxd_fall_minus_rise        bit-timing margin, late side
+    abs(rxd fall - rise)       bit-timing margin, late side
     dp_dm skew (false SE1 run) SE0/SE1 qualification only: the run is how
                                long `rxdp`/`rxdm` read 1/1 after an edge
     rxd_to_se skew             qualification only: how long the SE pair stays
@@ -144,6 +146,10 @@ def terms() -> dict[str, Term]:
                                    "DR-0003 'Fast-clock jitter under S1' (proposed)"),
         "s1_jitter_interval_ns": Term("s1_jitter_interval_ns", 1.0, "ns",
                                       "DR-0003 'Fast-clock jitter under S1' (proposed)"),
+        "s1_duty_min_pct": Term("s1_duty_min_pct", 45.0, "%",
+                                "DR-0003 'Fast-clock duty cycle under S1' (proposed)"),
+        "s1_duty_max_pct": Term("s1_duty_max_pct", 55.0, "%",
+                                "DR-0003 'Fast-clock duty cycle under S1' (proposed)"),
         "first_bit_distortion_ns": Term("first_bit_distortion_ns", 25.0, "ns",
                                         "USB 2.0 §7.1.14.1 via DR-0003 "
                                         "'Initial SYNC acquisition'"),
@@ -176,6 +182,13 @@ def clock_allowance_ns(t: dict[str, Term]) -> float:
     return max(t["s1_jitter_cycle_ns"].value, t["s1_jitter_interval_ns"].value)
 
 
+def duty_allowance_from_limit_ns(reference_mhz: float, t: dict[str, Term]) -> float:
+    """Peak falling-edge phase error the proposed S1 duty limit permits."""
+    worst_pct = max(50.0 - t["s1_duty_min_pct"].value,
+                    t["s1_duty_max_pct"].value - 50.0)
+    return worst_pct / 100.0 * 1000.0 / reference_mhz
+
+
 # ----------------------------------------------------------------- skew record
 
 REQUIRED_COLUMNS = (
@@ -206,8 +219,8 @@ class Skew:
     testbench_sha256: str
     n_corners: int
     conditions: dict[str, object]
-    rxd_fall_minus_rise_max: float
-    rxd_fall_minus_rise_corner: str
+    rxd_asymmetry_max: float
+    rxd_asymmetry_corner: str
     false_se1_jk_max: float
     false_se1_jk_corner: str
     false_se1_kj_max: float
@@ -297,7 +310,7 @@ def zero_skew() -> Skew:
         record_id="zero-skew", source="--zero-skew", netlist_kind="none",
         dut_path="", dut_sha256="", testbench_path="", testbench_sha256="",
         n_corners=0, conditions={},
-        rxd_fall_minus_rise_max=0.0, rxd_fall_minus_rise_corner="",
+        rxd_asymmetry_max=0.0, rxd_asymmetry_corner="",
         false_se1_jk_max=0.0, false_se1_jk_corner="",
         false_se1_kj_max=0.0, false_se1_kj_corner="",
         se_settle_after_rxd_jk_max=0.0, se_settle_after_rxd_jk_corner="",
@@ -379,7 +392,7 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
     j_c_rxd = col("t_host_j_c_dp_rxd_ns")
     j_b_rxd = col("t_host_j_b_dp_rxd_ns")
     metrics = {
-        "rxd_fall_minus_rise": spread([max(a - b, c - d) for a, b, c, d
+        "rxd_asymmetry": spread([max(abs(a - b), abs(c - d)) for a, b, c, d
                                        in zip(k_a_rxd, j_c_rxd, k_b_rxd, j_b_rxd)]),
         "false_se1_jk": spread([a - b for a, b in zip(k_a_rxdp, k_a_dm_rxdm)]),
         "false_se1_kj": spread([a - b for a, b in zip(j_c_dm_rxdm, j_c_rxdp)]),
@@ -409,7 +422,9 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
         "column)",
         "u = 2 is an assumption: no characterized GF180 flip-flop "
         "metastability data exists in this repo",
-        "the S1 jitter limits are DR-0003 proposals, not measured limits",
+        "the S1 jitter and duty-cycle limits are DR-0003 proposals, not "
+        "measured limits, and the duty limit applies at the clock pin: on-die "
+        "duty distortion of the clock tree is not measured",
         "the skew is corner-only (the record declares no statistical "
         "convention): no Monte Carlo mismatch evidence covers it, which an "
         "analog partition needs for T1 item 6",
@@ -419,8 +434,8 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
         netlist_kind=netlist_kind, dut_path=dut_rel, dut_sha256=dut_sha,
         testbench_path=tb_rel, testbench_sha256=tb_sha,
         n_corners=len(corners), conditions=conditions,
-        rxd_fall_minus_rise_max=metrics["rxd_fall_minus_rise"]["max"],
-        rxd_fall_minus_rise_corner=metrics["rxd_fall_minus_rise"]["max_corner"],
+        rxd_asymmetry_max=metrics["rxd_asymmetry"]["max"],
+        rxd_asymmetry_corner=metrics["rxd_asymmetry"]["max_corner"],
         false_se1_jk_max=metrics["false_se1_jk"]["max"],
         false_se1_jk_corner=metrics["false_se1_jk"]["max_corner"],
         false_se1_kj_max=metrics["false_se1_kj"]["max"],
@@ -481,7 +496,7 @@ class Budget:
     late_ns: float
     clock_allowance_ns: float
     asymmetry_ns: float
-    duty_allowance_ns: float | None
+    duty_allowance_ns: float
     early_net_ns: float
     late_net_ns: float
     binding_side: str
@@ -502,7 +517,6 @@ class Budget:
     new_reference_vs_48mhz: bool
     clock_pin_edge_ratio: float
     fast_period_below_archived_tt_critical: bool
-    duty_allowance_specified: bool
 
     @property
     def bit_budget_margin_ns(self) -> float:
@@ -510,22 +524,15 @@ class Budget:
         return min(self.table74_consecutive_ns, self.table74_paired_ns,
                    self.clock_explicit_consecutive_ns, self.clock_explicit_paired_ns)
 
-    def bit_budget_closes(self) -> bool | None:
-        """True/False for the steady-state bit budget; None when a term is unspecified."""
-        if self.duty_allowance_ns is None and self.candidate.needs_duty_cycle_limit:
-            return None
+    def bit_budget_closes(self) -> bool:
+        """True when the steady-state bit budget has no negative margin."""
         return self.bit_budget_margin_ns >= 0
 
     def first_k_closes(self) -> bool:
         return self.first_k_margin_ns >= 0
 
     def verdict(self) -> str:
-        c = self.bit_budget_closes()
-        if c is None:
-            return ("open: the duty-cycle allowance is unspecified; the bit "
-                    "budget closes for any peak duty-cycle phase error up to "
-                    f"{self.bit_budget_margin_ns:.2f} ns")
-        if not c:
+        if not self.bit_budget_closes():
             return "does not close"
         if not self.first_k_closes():
             return ("closes the bit budget (provisional); the first-K check "
@@ -541,15 +548,16 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
     tf = ui / cand.ticks
     if not 1 <= d or d + cand.u > cand.ticks:
         raise BudgetInputError(f"{cand.key}: d = {d} is outside 1..{cand.ticks - cand.u}")
-    if cand.needs_duty_cycle_limit and duty_allowance_ns is None:
+    # Only a both-edges scheme samples on the edge whose position the duty
+    # cycle moves. `duty_allowance_ns` overrides the proposed S1 limit.
+    if not cand.needs_duty_cycle_limit:
         duty = 0.0
-    elif cand.needs_duty_cycle_limit:
-        duty = float(duty_allowance_ns)
+    elif duty_allowance_ns is None:
+        duty = duty_allowance_from_limit_ns(cand.reference_mhz, t)
     else:
-        duty = 0.0
-        duty_allowance_ns = None
+        duty = float(duty_allowance_ns)
     clock = clock_allowance_ns(t)
-    asym = skew.rxd_fall_minus_rise_max
+    asym = skew.rxd_asymmetry_max
     early = d * tf
     late = (cand.ticks - d - cand.u) * tf
     early_net = early - clock - duty
@@ -560,7 +568,7 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
     return Budget(
         candidate=cand, d=d, fast_period_ns=tf, early_ns=early, late_ns=late,
         clock_allowance_ns=clock, asymmetry_ns=asym,
-        duty_allowance_ns=duty_allowance_ns,
+        duty_allowance_ns=duty,
         early_net_ns=early_net, late_net_ns=late_net, binding_side=side,
         table74_consecutive_ns=worst - t["t74_consecutive_ns"].value,
         table74_paired_ns=worst - t["t74_paired_ns"].value,
@@ -593,7 +601,6 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
                                + t["flops_added_slow"].value)
                               / t["flops_baseline"].value),
         fast_period_below_archived_tt_critical=(tf < 1000.0 / t["sta_fmax_tt_mhz"].value),
-        duty_allowance_specified=duty_allowance_ns is not None,
     )
 
 
@@ -844,11 +851,10 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "after_stress_drift_ns": window * tf - 7 * t["ui_ns"].value * abs(_rel_ppm(STRESS_RATIOS[0])) * 1e-6,
             "after_clock_allowance_ns": window * tf - clock_allowance_ns(t),
         })
-    bit_closing = [b.candidate.key for b in budgets if b.bit_budget_closes() is True]
+    bit_closing = [b.candidate.key for b in budgets if b.bit_budget_closes()]
     first_k_too = [b.candidate.key for b in budgets
-                   if b.bit_budget_closes() is True and b.first_k_closes()]
-    not_closing = [b.candidate.key for b in budgets if b.bit_budget_closes() is False]
-    open_ = [b.candidate.key for b in budgets if b.bit_budget_closes() is None]
+                   if b.bit_budget_closes() and b.first_k_closes()]
+    not_closing = [b.candidate.key for b in budgets if not b.bit_budget_closes()]
     return {
         "reproduction_mode": skew.record_id == "zero-skew",
         "skew": {
@@ -857,8 +863,8 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "dut_sha256": skew.dut_sha256, "testbench_path": skew.testbench_path,
             "testbench_sha256": skew.testbench_sha256,
             "pvt_points": skew.n_corners, "conditions": skew.conditions,
-            "rxd_fall_minus_rise_max_ns": skew.rxd_fall_minus_rise_max,
-            "rxd_fall_minus_rise_corner": skew.rxd_fall_minus_rise_corner,
+            "rxd_asymmetry_max_ns": skew.rxd_asymmetry_max,
+            "rxd_asymmetry_corner": skew.rxd_asymmetry_corner,
             "false_se1_jk_max_ns": skew.false_se1_jk_max,
             "false_se1_jk_corner": skew.false_se1_jk_corner,
             "false_se1_kj_max_ns": skew.false_se1_kj_max,
@@ -879,7 +885,7 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
         "budgets": [dataclasses.asdict(b) for b in budgets],
         "budget_verdicts": {b.candidate.key: b.verdict() for b in budgets},
         "closing_bit_budget": bit_closing, "closing_first_k_too": first_k_too,
-        "not_closing": not_closing, "open": open_,
+        "not_closing": not_closing,
         "first_k_rule": budgets[0].first_k_rule,
         "metastability": METASTABILITY_OPEN,
         "matrix": ({**matrix_result, "path": matrix_path}
@@ -920,8 +926,8 @@ def render_markdown(report: dict) -> str:
         out.append("")
         out.append("| quantity | worst value | corner | enters as |")
         out.append("|---|---:|---|---|")
-        out.append(f"| RXD fall delay minus RXD rise delay | {s['rxd_fall_minus_rise_max_ns']:.2f} | "
-                   f"`{s['rxd_fall_minus_rise_corner']}` | bit-timing margin, late side |")
+        out.append(f"| RXD rise/fall delay difference (magnitude) | {s['rxd_asymmetry_max_ns']:.2f} | "
+                   f"`{s['rxd_asymmetry_corner']}` | bit-timing margin, late side |")
         out.append(f"| false SE1 run after J-to-K (RXDP fall minus RXDM rise) | "
                    f"{s['false_se1_jk_max_ns']:.2f} | `{s['false_se1_jk_corner']}` | SE0/SE1 qualification |")
         out.append(f"| false SE1 run after K-to-J (RXDM fall minus RXDP rise) | "
@@ -969,12 +975,12 @@ def render_markdown(report: dict) -> str:
     out.append(f"Closes the bit budget: {', '.join(report['closing_bit_budget']) or 'none'}. "
                f"Of those, closes the first-K check too: "
                f"{', '.join(report['closing_first_k_too']) or 'none'}. Does not close: "
-               f"{', '.join(report['not_closing']) or 'none'}. Open: "
-               f"{', '.join(report['open']) or 'none'}. No candidate is selected.")
+               f"{', '.join(report['not_closing']) or 'none'}. No candidate is selected.")
     out.append("")
     out.append("Early E is `d` ticks after the reference edge less the clock allowance; "
                "late L is the ticks before the next boundary less the clock allowance "
-               "and the RXD rise/fall asymmetry. First K: "
+               "and the RXD rise/fall asymmetry; a both-edges scheme also loses the "
+               "duty-cycle allowance from both. First K: "
                f"{report['first_k_rule']}. Stacking that allowance on the first-bit "
                "distortion is a conservative convention of this budget.")
     out.append("")

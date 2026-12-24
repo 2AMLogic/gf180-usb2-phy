@@ -125,9 +125,9 @@ receiver ruling).
   budget closes at a candidate rate with the receiver skew and synchronizer
   bounds in it. No RTL follows until all six close. Gate 1's phase-error
   budget is now a checked script (#572): on the committed receiver skew, 4x
-  at 48 MHz and 6x at 72 MHz do not close, 8x and 12x close the steady-state
-  bit budget only provisionally, and 8 ticks from both edges of 48 MHz is
-  open for want of a duty-cycle limit. No candidate passes the first-K check
+  at 48 MHz and 6x at 72 MHz do not close; 8x, 12x and 8 ticks from both
+  edges of 48 MHz (under a proposed 45-55% duty-cycle limit) close the
+  steady-state bit budget only provisionally. No candidate passes the first-K check
   under a rule that re-centers on the SOP edge. Gate 1 still needs the skew
   over USB edge rates and crossover voltages (#573) and its mismatch spread,
   flip-flop metastability characterization and `RXD` checked in the
@@ -187,9 +187,9 @@ receiver ruling).
    rate is selected only if that budget closes. The budget is computed
    (#572): on the committed skew no candidate with fewer than 8 ticks per bit
    closes it. That is a tick rate, not a reference frequency: 8 ticks from
-   both edges of 48 MHz is open only for want of a duty-cycle limit. The
+   both edges of 48 MHz closes it under a proposed duty-cycle limit. The
    skew sweep (#573), mismatch evidence and the metastability bound are
-   still needed before any rate can be selected. The remaining gates, then RTL, follow both.
+   still needed before any rate can be selected. The remaining gates, then RTL, follow these.
 4. `VPU_REG`: does the block regulate the pull-up rail itself, or does the
    spec take a narrower supply guarantee?
 5. Once every applicable T1 row is `met`, is there a next deliverable (for

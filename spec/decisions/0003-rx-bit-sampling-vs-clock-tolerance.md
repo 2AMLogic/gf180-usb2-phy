@@ -294,6 +294,16 @@ The phase budget also includes these terms.
   periods. S1 needs separate pin measurements of adjacent-period change
   and interval error. Measure the latter for every window length from one
   tick through `7*N` ticks at ratio N. Gate 1 must confirm both limits.
+- **Fast-clock duty cycle under S1.** Propose a high time of **45 to 55%**
+  of each period at the PHY pin. It matters only to a scheme that samples on
+  both edges, where it moves the falling edge by up to 5% of the period
+  (1.04 ns at 48 MHz). The sibling PHY
+  [sg13g2-usb2-phy](https://github.com/2AMLogic/sg13g2-usb2-phy/blob/9c5072b/spec/target-spec.md)
+  (row IF-CLK) states the same range for its half-cycle 48 MHz capture, after
+  its rising-edge 4x budget failed. That row is itself proposed, on another
+  PDK, so it is a precedent for the number and not evidence for it. The
+  limit is a pin limit: duty distortion added by the on-die clock tree is
+  separate and unmeasured here (gates 1 and 4). S1 needs a pin measurement.
 
 **Receiver requirements can change the ratio.** Table 7-4 in USB 2.0
 §7.1.15.1 (printed p. 164) gives separate allowances for consecutive and
@@ -360,11 +370,14 @@ rate, closes gate 1, or changes the RTL or the ratified spec.
 ticks, the data sample lands in `(d, d + u]` ticks after the transition as
 the input synchronizer sees it. The early margin is `d` ticks after the
 reference edge and the late margin is `N - d - u` ticks before the next bit
-boundary. The 1.0 ns S1 allowance comes off both sides once: the interval
+boundary. A both-edges scheme also loses the duty-cycle allowance from both
+sides. The 1.0 ns S1 allowance comes off both sides once: the interval
 limit's one-tick window is the cycle-to-cycle limit, so the two limits are
 not added. Receiver skew comes off the late side only, because the
 reference edge opens the eye and the next transition closes it sooner or
-later by the difference between the two polarities' receiver delays. `d`
+later by the difference between the two polarities' receiver delays. The
+shorter cell loses that difference whichever polarity it is, so the term is
+its magnitude, not its sign. `d`
 is chosen per candidate to maximize the Table 7-4 consecutive margin.
 
 Three accountings are printed side by side, and none subtracts a term
@@ -392,7 +405,7 @@ measured at VDD/2 crossings.
 
 | Quantity, same pad event, per corner | Range over 45 corners | Worst corner | Enters as |
 |---|---|---|---|
-| `RXD` fall delay minus `RXD` rise delay | 0.33 to 7.06 ns | `ss_-40c_2.97v` | bit-timing margin, late side |
+| `RXD` rise/fall delay difference (magnitude; fall lags rise at every corner) | 0.33 to 7.06 ns | `ss_-40c_2.97v` | bit-timing margin, late side |
 | False SE1 after J-to-K: `RXDP` fall minus `RXDM` rise | 7.72 to 14.81 ns | `ss_-40c_2.97v` | SE0/SE1 qualification |
 | False SE1 after K-to-J: `RXDM` fall minus `RXDP` rise | 6.60 to 10.65 ns | `ss_-40c_2.97v` | SE0/SE1 qualification |
 | SE pair settles after the `RXD` edge | 4.18 to 6.99 ns (J-to-K); 4.07 to 8.05 ns (K-to-J) | `sf_-40c_3.30v`; `ss_-40c_2.97v` | qualification |
@@ -411,7 +424,7 @@ below).
 | Candidate | Reference, divider | `d` | Early | Late | Consecutive (vs 20) | Paired (vs 12) | First K | Verdict |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | **4x, 48 MHz (reference case)** | 48 MHz, /4 | 1 | 19.83 | 12.78 | **-7.22** | +0.78 | -32.22 | does not close |
-| 8 ticks, both edges of 48 MHz | 48 MHz, /4 | 3 | 30.25 | 23.19 | +3.19 | +11.19 | -21.81 | open |
+| 8 ticks, both edges of 48 MHz | 48 MHz, /4 | 3 | 29.21 | 22.15 | +2.15 | +10.15 | -21.81 | closes the bit budget |
 | 6x, 72 MHz | 72 MHz, /6 | 2 | 26.78 | 19.72 | **-0.28** | +7.72 | -25.28 | does not close |
 | 8x, 96 MHz | 96 MHz, /8 | 3 | 30.25 | 23.19 | +3.19 | +11.19 | -21.81 | closes the bit budget |
 | 12x, 144 MHz | 144 MHz, /12 | 4 | 26.78 | 33.61 | +6.78 | +14.78 | -11.39 | closes the bit budget |
@@ -420,10 +433,11 @@ below).
 with the measured `RXD` rise/fall asymmetry its consecutive margin is
 -7.22 ns, where the hand analysis had -0.17 ns. The 6x/72 MHz row, which
 the hand analysis showed 6.78 ns clear, does not close either (-0.28 ns).
-8x (96 MHz) and 12x (144 MHz) close the steady-state bit budget. Eight
-ticks from both edges of 48 MHz would close it for any peak duty-cycle
-phase error up to 3.19 ns, but neither spec §7 nor this record states a
-duty-cycle limit for the S1 clock, so that row stays open until one does.
+8x (96 MHz), 12x (144 MHz) and eight ticks from both edges of 48 MHz close
+the steady-state bit budget. The both-edges row is charged the proposed
+45-55% duty-cycle limit ("Fast-clock duty cycle under S1": 1.04 ns off both
+sides), which leaves it 2.15 ns. Any further duty distortion between the pin
+and the sampling flops comes out of that figure.
 
 **Clock cost.** Every candidate needs the S1 external clock and the §7 and
 DR-0004 amendments; 72, 96 and 144 MHz also change the reference frequency
@@ -450,15 +464,15 @@ removes it; the script does not model such a rule, and the choice remains
 the implementation's.
 
 **How much the closing rows can absorb.** The binding term, the `RXD`
-asymmetry, comes from one stimulus. With `d` re-chosen, 8x (and the
-8-tick row) stop closing above 10.25 ns, 1.45 times the recorded 7.06 ns;
-12x stops above 20.67 ns, 2.9 times. The sibling PHY's
+asymmetry, comes from one stimulus. With `d` re-chosen, 8x stops closing
+above 10.25 ns, 1.45 times the recorded 7.06 ns; the both-edges row stops
+above 9.21 ns, 1.3 times; 12x stops above 20.67 ns, 2.9 times. The sibling PHY's
 [receiver edge-skew measurement](https://github.com/2AMLogic/sky130-usb2-phy/blob/1b715d8f/docs/bit-sync-budget.md)
 (§7: another PDK, schematic level, single-ended-to-`RXD` offsets and not
 this `RXD` rise/fall asymmetry) found its largest offsets and both-high
 interval roughly 1.8 to 2.3 times larger at 20 ns, 2.0 V than at 4 ns,
-1.3 V. If this asymmetry grows comparably, **the 8x closing result is not
-expected to survive #573**, and 12x's headroom is not assured.
+1.3 V. If this asymmetry grows comparably, **neither 8-tick closing result
+is expected to survive #573**, and 12x's headroom is not assured.
 
 **Qualification at each rate.** The false SE1 run after a J-to-K edge can
 occupy 1 sample at 4x, 2 samples at 6 ticks and at 8 ticks, and 3 at 12x.
@@ -511,13 +525,14 @@ not evidence for or against any candidate above.
   claim `not_applicable`
   ([design-evidence tiers](https://github.com/2AMLogic/klayout-tools/blob/df2f981d/docs/design-evidence-tiers.md)),
   so any rate that rests on this term needs Monte Carlo mismatch evidence.
-- *S1 limits.* The 1.0 ns jitter limits are proposals of this record, not
-  measurements, and the 48 MHz both-edges row needs a duty-cycle limit
-  that nothing states.
+- *S1 limits.* The 1.0 ns jitter limits and the 45-55% duty-cycle limit are
+  proposals of this record, not measurements. The duty distortion of the
+  on-die clock tree, which the both-edges row also pays for, is not
+  characterized.
 
 Reproduce with `python3 scripts/rx_phase_budget.py` (`--json` for
 machine-readable output, `--skew-record` to point at a later record such as
-#573's, `--duty-allowance-ns` to state the limit the both-edges row needs).
+#573's, `--duty-allowance-ns` to override the both-edges row's limit).
 
 ## Faster-clock source, owner and UTMI relationship (proposed)
 
@@ -847,11 +862,12 @@ by that sign-off, with a decision record saying why.
    `rxd` a digital input. Include the S1 frequency tolerance and both jitter
    limits. Select the rate and S1 divider only if the combined budget
    closes for the relevant transition patterns. The phase-error part of
-   this gate is computed by `scripts/rx_phase_budget.py` (issue #572); see
+   this gate is computed by `scripts/rx_phase_budget.py` (issue #572), with
+   the proposed duty-cycle limit for a both-edges scheme; see
    "Gate 1 phase-error budget, checked" above. At the committed skew no
    candidate with fewer than 8 ticks per bit closes it. Eight ticks from
-   both edges of 48 MHz has the same margin as 8x at 96 MHz and is open only
-   for want of a duty-cycle limit.
+   both edges of 48 MHz closes it provisionally, 1.04 ns behind 8x at
+   96 MHz.
 
    Set an acceptable system rate (events per operating hour) for any of the
    three input chains (`rxd`, `rxdp`, `rxdm`) to deliver a transition later
