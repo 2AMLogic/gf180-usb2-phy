@@ -1,0 +1,69 @@
+* receiver-skew -- the three extracted receivers on one DP/DM pad pair
+*
+* Netlist FRAGMENT. The harness supplies the title, the .include of the
+* gf180mcu models, the corner .lib sections, .temp, the .control block and
+* .end. Parameters provided by the harness: vdd_val, vdd_nom, temp_c.
+*
+* DUT: layout/analog/extracted/receivers_dut_extracted.spice -- the three
+* extracted receiver cells concatenated verbatim (a unit test pins that).
+*
+* Source (engineering choice, NOT a ratified value). Per pad an ideal
+* voltage source behind 36 ohm, as in shared-pad-bus. Host levels are 0 and
+* 3.3 V fixed and NOT vdd_val, so at the 2.97 V corner the host exceeds the
+* PHY rail. Linear ramps; "edge time" is the pad's 10-90 % time, 0.8 x the
+* ramp duration.
+*
+* Crossover voltage is the voltage at which DP and DM cross. It is moved
+* off mid-swing (1.65 V) by a time offset between the pads at equal slopes:
+* the rising pad leads for a crossover above mid-swing, the falling pad for
+* one below, by 7/33 of the ramp duration. Both pads keep the nominal edge
+* time.
+*
+* Timeline (ns) -- J is DP high / DM low, the state at t = 0:
+*     case      edge    xover   J->K            K->J
+*     e4_x13    4 ns    1.3 V   20  DP leads    120  DM leads
+*     e4_x20    4 ns    2.0 V   220 DM leads    320  DP leads
+*     e20_x13   20 ns   1.3 V   420 DP leads    520  DM leads
+*     e20_x20   20 ns   2.0 V   620 DM leads    720  DP leads
+*     spb       8 ns    1.65 V  820 no offset   920  no offset
+* The leading pad starts at the time shown, the other 1.0606 ns (e4),
+* 5.3030 ns (e20) later. spb repeats the shared-pad-bus host drive, a 10 ns
+* linear ramp 0-3.3 V with no offset.
+*     1020-1030  j2421: DP 3.3 -> 2.4 V, DM 0 -> 2.1 V (static)
+*     1120-1130  k2124: DP 2.4 -> 2.1 V, DM 2.1 -> 2.4 V (static)
+*
+* Negative control: a copy of RXDM through an ideal 1.0 ns delay (a matched
+* lossless line). A skew measured against the copy is the reported skew
+* minus that delay.
+*
+* No limit on any value measured here is adopted.
+
+.param vhi=3.3
+.param vlo=0
+.param rsrc=36
+.param tl4=5n
+.param tl20=25n
+.param dx4={tl4*7/33}
+.param dx20={tl20*7/33}
+.param tdnc=1n
+.param znc=50
+
+vsup VDD 0 dc {vdd_val}
+vhdp HDP 0 pwl(0 {vhi} 20n {vhi} 25n {vlo} {120n+dx4} {vlo} {125n+dx4} {vhi} {220n+dx4} {vhi} {225n+dx4} {vlo} 320n {vlo} 325n {vhi} 420n {vhi} 445n {vlo} {520n+dx20} {vlo} {545n+dx20} {vhi} {620n+dx20} {vhi} {645n+dx20} {vlo} 720n {vlo} 745n {vhi} 820n {vhi} 830n {vlo} 920n {vlo} 930n {vhi} 1020n {vhi} 1030n 2.4 1120n 2.4 1130n 2.1 1220n 2.1)
+vhdm HDM 0 pwl(0 {vlo} {20n+dx4} {vlo} {25n+dx4} {vhi} 120n {vhi} 125n {vlo} 220n {vlo} 225n {vhi} {320n+dx4} {vhi} {325n+dx4} {vlo} {420n+dx20} {vlo} {445n+dx20} {vhi} 520n {vhi} 545n {vlo} 620n {vlo} 645n {vhi} {720n+dx20} {vhi} {745n+dx20} {vlo} 820n {vlo} 830n {vhi} 920n {vhi} 930n {vlo} 1020n {vlo} 1030n 2.1 1120n 2.1 1130n 2.4 1220n 2.4)
+rhdp HDP DP {rsrc}
+rhdm HDM DM {rsrc}
+
+Xrxp VDD 0 DP RXDP se_receiver_dp
+Xrxm VDD 0 DM RXDM se_receiver_dm
+Xrxd VDD 0 DP DM RXD differential_receiver
+
+encd NCD 0 RXDM 0 2
+rnc1 NCD NCI {znc}
+tnc NCI 0 NCO 0 Z0={znc} TD={tdnc}
+rnc2 NCO 0 {znc}
+
+.csparam vmid={0.5*vdd_val}
+.csparam v10e={0.1*3.3}
+.csparam v90e={0.9*3.3}
+.csparam tdnc_s={tdnc}
