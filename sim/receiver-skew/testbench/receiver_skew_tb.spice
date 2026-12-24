@@ -36,6 +36,10 @@
 * lossless line). A skew measured against the copy is the reported skew
 * minus that delay.
 *
+* A delay is an output's VDD/2 crossing minus the crossover instant. A skew is a
+* difference of two output crossings. ref_dp / ref_dm are a pad's own VDD/2
+* crossing minus the crossover instant.
+*
 * No limit on any value measured here is adopted.
 
 .param vhi=3.3
