@@ -347,6 +347,25 @@
         }
       ]
     },
+    "receiver-skew": {
+      "testbench_dirs": [
+        "testbench"
+      ],
+      "files": [
+        {
+          "path": "sim/receiver-skew/summarize_skew.py",
+          "sha256": "sha256:c6dfddf6cd401574a79674c4d779b1b04367b32a4451afbdeb1bb99ace7588ed"
+        },
+        {
+          "path": "sim/receiver-skew/testbench/receiver_skew_tb.spice",
+          "sha256": "sha256:673c1286cdb563e5e4791aa9cb68114473f868f3d2ca78ef80325a2912c707dd"
+        },
+        {
+          "path": "sim/receiver-skew/testbench/tb.json",
+          "sha256": "sha256:104d41da98b2d7b25a68c0cde383757ebe49f2cb7617830c469f1927b5d2c160"
+        }
+      ]
+    },
     "se-receiver-dm-thresholds": {
       "testbench_dirs": [
         "testbench"
@@ -483,7 +502,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:e77f2bd151c8aa29c475f720b07405b2fb7ba76a4e82332af1434c86d0b42c97"
+      "sha256": "sha256:c63372a4c9e752a78f7cbf2afce074626245eb06f33f678bf8be321d68f41569"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",
@@ -503,11 +522,19 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:c249d789b4e7b2bced19eb42c20c052e1ad6e86f31171c334f76a595b170c56f"
+      "sha256": "sha256:6230edd6cf0d3c5e536d62575f0b7f2f8240336da8086b0fde3cc51147373218"
     },
     {
       "path": "sim/tests/test_port_lint.py",
       "sha256": "sha256:77e0d1e521c4341f3141f0b0352eedf83bbebda47b7ac9e0683658e0497d1b97"
+    },
+    {
+      "path": "sim/tests/test_receiver_dut.py",
+      "sha256": "sha256:175f3db3b2dd168795135d5e0bc39e48dab47304bcff2483772641513233380d"
+    },
+    {
+      "path": "sim/tests/test_receiver_skew_summary.py",
+      "sha256": "sha256:ba76f20b3c73f61184e1587d2007f9399242d676018199ec9549939889e75c62"
     },
     {
       "path": "sim/tests/test_selftest.py",

@@ -1399,8 +1399,8 @@ class RepoManifestContractTests(unittest.TestCase):
     def manifests(self):
         return sorted(self.SIM.glob("*/testbench/tb.json"))
 
-    def test_all_nine_benches_are_audited(self):
-        self.assertEqual(len(self.manifests()), 9)
+    def test_all_ten_benches_are_audited(self):
+        self.assertEqual(len(self.manifests()), 10)
 
     def test_every_bench_has_exactly_one_resolved_transport(self):
         # Scalar-only mapped benches use requests. The pull-up needs its
