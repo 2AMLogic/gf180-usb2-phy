@@ -200,9 +200,11 @@ def render_block(summary, reference, record_path):
         "Every `dly_*` column is measured from the crossover instant, the time DP and DM cross, one instant "
         "per transition for all three receivers. The shared-pad-bus bench measures each receiver from its own "
         "pad's crossing of VDD/2 (RXD from DP). The `spb` cases repeat that bench's host drive, 10 ns linear "
-        "ramps from 0 to 3.3 V behind 36 ohm with no offset between the pads, so there the two references are "
-        "the same instant and the two delays agree. On the eight offset cases they differ by half the pad "
-        "offset, which the `ref_dp_<case>_ns` and `ref_dm_<case>_ns` columns give per corner: a pad-referenced "
+        "ramps from 0 to 3.3 V behind 36 ohm with no offset between the pads, so there the two references "
+        "differ only because VDD/2 is not mid-swing away from 3.3 V: a falling pad crosses VDD/2 (1.65 V - "
+        "VDD/2) / 3.3 V x 10 ns after the crossover, which is 0 at 3.30 V, +0.5 ns at 2.97 V and -0.5 ns at "
+        "3.63 V, and a rising pad the reverse. On the eight offset cases they differ by that and by half the "
+        "pad offset, which the `ref_dp_<case>_ns` and `ref_dm_<case>_ns` columns give per corner: a pad-referenced "
         "delay is `dly` minus that. The last column is the shared-pad-bus record on the same corner; its DUT "
         "also carries the disabled driver and the D+ pull-up, so it is context, not a replay.",
         "",
