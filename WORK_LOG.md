@@ -11,6 +11,8 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-12-24
 
+- **PR #577**: sim: receiver-skew: 45-corner record 20261224-132401-f4194dc, and a summary that names what it leaves out (#573)
+- **Issue #573** (closed): Measure single-ended and differential receiver skew over USB edge rates and crossover voltages
 - **PR #575**: sim: receiver-skew bench for DR-0003 gate 1: RX SE/differential skew over USB edge rates and crossover voltages (#573)
 
 ### 2026-12-23
