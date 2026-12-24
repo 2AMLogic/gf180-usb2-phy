@@ -10,11 +10,12 @@ prints the block that record embeds before its ``## Environment`` section:
 * the reference-point comparison on the repeated shared-pad-bus (``spb``)
   cases.
 
-Read-only with respect to the record.
+Read-only with respect to the record, except ``--embed``.
 
     python3 sim/receiver-skew/summarize_skew.py <record.md>          # the block
     python3 sim/receiver-skew/summarize_skew.py <record.md> --json    # the same data
     python3 sim/receiver-skew/summarize_skew.py <record.md> --check   # is the block embedded verbatim?
+    python3 sim/receiver-skew/summarize_skew.py <record.md> --embed   # insert the block, before committing
 
 No pass limit is applied to any number: DR-0003 has not set one.
 """
@@ -72,10 +73,6 @@ def parse_result_table(text: str):
     return names, rows
 
 
-def _extreme(stats, key):
-    return min(stats, key=key) if key(0) < key(1) else max(stats, key=key)
-
-
 def _lo(entries):
     return min(entries, key=lambda e: e[0])
 
@@ -123,6 +120,7 @@ def skew_summary(rows):
 def reference_comparison(rows, shared_rows):
     """The spb cases under both references, plus the shared-pad-bus record's numbers."""
     shared = dict(shared_rows).get(NOMINAL_CORNER, {})
+    nominal = dict(rows).get(NOMINAL_CORNER, {})
     out = []
     for case, direction, dm_direction in SPB_CASES:
         for output in OUTPUTS:
@@ -131,7 +129,6 @@ def reference_comparison(rows, shared_rows):
             pad = f"pad_{output}_{edge}_{case}_ns"
             deltas = [(values[dly] - values[pad], corner) for corner, values in rows
                       if values.get(dly) is not None and values.get(pad) is not None]
-            nominal = dict(rows).get(NOMINAL_CORNER, {})
             column = SHARED_PAD_BUS[case][output]
             out.append({
                 "case": case, "output": output, "dly": dly, "pad": pad,
