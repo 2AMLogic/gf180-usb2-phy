@@ -396,7 +396,7 @@ measured at VDD/2 crossings.
 | False SE1 after J-to-K: `RXDP` fall minus `RXDM` rise | 7.72 to 14.81 ns | `ss_-40c_2.97v` | SE0/SE1 qualification |
 | False SE1 after K-to-J: `RXDM` fall minus `RXDP` rise | 6.60 to 10.65 ns | `ss_-40c_2.97v` | SE0/SE1 qualification |
 | SE pair settles after the `RXD` edge | 4.18 to 6.99 ns (J-to-K); 4.07 to 8.05 ns (K-to-J) | `sf_-40c_3.30v`; `ss_-40c_2.97v` | qualification |
-| SE0 at the SE outputs after the pad enters SE0 | 8.49 to 18.27 ns from J; 7.84 to 15.64 ns from K | `ss_-40c_2.97v` | EOP qualifier (gate 3) |
+| SE0 at the SE outputs after the pad enters SE0 | 8.49 to 18.27 ns from J; 7.84 to 15.63 ns from K | `ss_-40c_2.97v` | EOP qualifier (gate 3) |
 
 With `RXD` as the only J/K source ("Interfaces and clock-domain transfer"),
 the DP/DM skew and the `RXD`-to-SE skew are qualification terms, not timing
@@ -410,11 +410,11 @@ below).
 
 | Candidate | Reference, divider | `d` | Early | Late | Consecutive (vs 20) | Paired (vs 12) | First K | Verdict |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| **4x, 48 MHz (reference case)** | 48 MHz, /4 | 1 | 19.83 | 12.78 | **-7.22** | +0.78 | -12.22 | does not close |
-| 8 ticks, both edges of 48 MHz | 48 MHz, /4 | 3 | 30.25 | 23.19 | +3.19 | +11.19 | -1.81 | open |
-| 6x, 72 MHz | 72 MHz, /6 | 2 | 26.78 | 19.72 | **-0.28** | +7.72 | -5.28 | does not close |
-| 8x, 96 MHz | 96 MHz, /8 | 3 | 30.25 | 23.19 | +3.19 | +11.19 | -1.81 | closes the bit budget |
-| 12x, 144 MHz | 144 MHz, /12 | 4 | 26.78 | 33.61 | +6.78 | +14.78 | +8.61 | closes, first K included |
+| **4x, 48 MHz (reference case)** | 48 MHz, /4 | 1 | 19.83 | 12.78 | **-7.22** | +0.78 | -32.22 | does not close |
+| 8 ticks, both edges of 48 MHz | 48 MHz, /4 | 3 | 30.25 | 23.19 | +3.19 | +11.19 | -21.81 | open |
+| 6x, 72 MHz | 72 MHz, /6 | 2 | 26.78 | 19.72 | **-0.28** | +7.72 | -25.28 | does not close |
+| 8x, 96 MHz | 96 MHz, /8 | 3 | 30.25 | 23.19 | +3.19 | +11.19 | -21.81 | closes the bit budget |
+| 12x, 144 MHz | 144 MHz, /12 | 4 | 26.78 | 33.61 | +6.78 | +14.78 | -11.39 | closes the bit budget |
 
 **Result (all provisional).** The 4x/48 MHz reference case does not close:
 with the measured `RXD` rise/fall asymmetry its consecutive margin is
@@ -436,13 +436,29 @@ times the baseline at 4x, 6x, 8 ticks and 12x.
 
 **First K.** A rule that re-centers on the SOP edge must put its first
 strobe, `(d + u)` ticks plus the 1.0 ns allowance after that edge, inside
-the first K. The ±25 ns first-bit distortion shortens the first K to 58.33
-ns and the `RXD` asymmetry shortens it further, to 51.28 ns. At 8x the
-strobe lands at most 53.08 ns after the SOP edge and misses by 1.81 ns; at
-4x and 6x it misses by 12.22 and 5.28 ns. Only 12x closes both checks
-(+8.61 ns). An acquisition rule that re-centers on a later SYNC edge
-(§7.1.14.1's advice, cited above) removes this check; the script does not
-model such a rule, and the choice remains the implementation's.
+the first K. **Convention:** the closing K-to-J edge is charged the same
+±20 ns Table 7-4 consecutive allowance as the bit budget. The ±25 ns
+first-bit distortion shortens the first K to 58.33 ns, that allowance to
+38.33 ns and the `RXD` asymmetry to 31.28 ns. The strobe misses it at every
+candidate (by 11.39 ns at 12x, the closest), and would at zero skew. This
+is stricter than the SOP-only sweep under "Initial SYNC acquisition", which
+holds the K-to-J edge nominal; stacking the allowance on the first-bit
+distortion is this budget's conservative reading, not a figure quoted from
+USB 2.0. The check therefore does not rank the candidates. An acquisition
+rule that re-centers on a later SYNC edge (§7.1.14.1's advice, cited above)
+removes it; the script does not model such a rule, and the choice remains
+the implementation's.
+
+**How much the closing rows can absorb.** The binding term, the `RXD`
+asymmetry, comes from one stimulus. With `d` re-chosen, 8x (and the
+8-tick row) stop closing above 10.25 ns, 1.45 times the recorded 7.06 ns;
+12x stops above 20.67 ns, 2.9 times. The sibling PHY's
+[receiver edge-skew measurement](https://github.com/2AMLogic/sky130-usb2-phy/blob/1b715d8f/docs/bit-sync-budget.md)
+(§7: another PDK, schematic level, single-ended-to-`RXD` offsets and not
+this `RXD` rise/fall asymmetry) found its largest offsets and both-high
+interval roughly 1.8 to 2.3 times larger at 20 ns, 2.0 V than at 4 ns,
+1.3 V. If this asymmetry grows comparably, **the 8x closing result is not
+expected to survive #573**, and 12x's headroom is not assured.
 
 **Qualification at each rate.** The false SE1 run after a J-to-K edge can
 occupy 1 sample at 4x, 2 samples at 6 ticks and at 8 ticks, and 3 at 12x.
@@ -490,6 +506,11 @@ not evidence for or against any candidate above.
   `RXD` resolving J/K at 2.4/2.1 V and 2.1/2.4 V is unverified, and the
   DR-0004 decision 4 amendment that makes `rxd` a digital input is
   unsettled.
+- *Mismatch.* The skew record declares "Statistical convention: N/A", so
+  the asymmetry is corner-only. T1 item 6 does not let an analog partition
+  claim `not_applicable`
+  ([design-evidence tiers](https://github.com/2AMLogic/klayout-tools/blob/df2f981d/docs/design-evidence-tiers.md)),
+  so any rate that rests on this term needs Monte Carlo mismatch evidence.
 - *S1 limits.* The 1.0 ns jitter limits are proposals of this record, not
   measurements, and the 48 MHz both-edges row needs a duty-cycle limit
   that nothing states.
@@ -828,7 +849,9 @@ by that sign-off, with a decision record saying why.
    closes for the relevant transition patterns. The phase-error part of
    this gate is computed by `scripts/rx_phase_budget.py` (issue #572); see
    "Gate 1 phase-error budget, checked" above. At the committed skew no
-   candidate at 48 MHz or 72 MHz closes it.
+   candidate with fewer than 8 ticks per bit closes it. Eight ticks from
+   both edges of 48 MHz has the same margin as 8x at 96 MHz and is open only
+   for want of a duty-cycle limit.
 
    Set an acceptable system rate (events per operating hour) for any of the
    three input chains (`rxd`, `rxdp`, `rxdm`) to deliver a transition later

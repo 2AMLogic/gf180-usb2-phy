@@ -410,6 +410,9 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
         "u = 2 is an assumption: no characterized GF180 flip-flop "
         "metastability data exists in this repo",
         "the S1 jitter limits are DR-0003 proposals, not measured limits",
+        "the skew is corner-only (the record declares no statistical "
+        "convention): no Monte Carlo mismatch evidence covers it, which an "
+        "analog partition needs for T1 item 6",
     )
     return Skew(
         record_id=record.group(1), source=str(record_path),
@@ -567,13 +570,16 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
                                   - drift_ui * t["device_ppm"].value * 1e-6),
         stress_residual_ns=(worst - drift_ui * abs(_rel_ppm(STRESS_RATIOS[0])) * 1e-6),
         endpoint_residual_ns=(worst - drift_ui * abs(_rel_ppm(HOST_ENDPOINT_RATIOS[0])) * 1e-6),
-        first_k_margin_ns=(ui - t["first_bit_distortion_ns"].value - asym
+        first_k_margin_ns=(ui - t["first_bit_distortion_ns"].value
+                           - t["t74_consecutive_ns"].value - asym
                            - ((d + cand.u) * tf + clock)),
         first_k_rule=("re-centers on the SOP edge: the first strobe must land "
                       "inside the first K, which the +25 ns first-bit "
-                      "distortion shortens to UI - 25 ns and the RXD "
-                      "rise/fall asymmetry shortens further; a rule that "
-                      "re-centers on a later SYNC edge removes this check"),
+                      "distortion shortens to UI - 25 ns, the closing K-to-J "
+                      "edge shortens by the Table 7-4 consecutive allowance "
+                      "(as in the bit budget) and the RXD rise/fall asymmetry "
+                      "shortens further; a rule that re-centers on a later "
+                      "SYNC edge removes this check"),
         max_se1_samples=int(skew.false_se1_jk_max // tf) + 1,
         earliest_strobe_after_edge_ns=early,
         se_settle_after_rxd_ns=max(skew.se_settle_after_rxd_jk_max,
@@ -969,8 +975,8 @@ def render_markdown(report: dict) -> str:
     out.append("Early E is `d` ticks after the reference edge less the clock allowance; "
                "late L is the ticks before the next boundary less the clock allowance "
                "and the RXD rise/fall asymmetry. First K: "
-               f"{report['first_k_rule']}. The K-to-J edge is taken at its nominal "
-               "time, as DR-0003 does.")
+               f"{report['first_k_rule']}. Stacking that allowance on the first-bit "
+               "distortion is a conservative convention of this budget.")
     out.append("")
     out.append("## Clock generation and distribution cost")
     out.append("")

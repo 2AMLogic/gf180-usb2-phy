@@ -325,11 +325,27 @@ class BudgetModelTests(unittest.TestCase):
         for key, d in (("4x-48mhz", 1), ("8x-96mhz", 3), ("12x-144mhz", 4)):
             b = self.b(key, d, self.skew)
             c = self.cand[key]
-            expected = (self.ui - 25.0 - self.skew.rxd_fall_minus_rise_max
+            expected = (self.ui - 25.0 - 20.0 - self.skew.rxd_fall_minus_rise_max
                         - ((d + c.u) * self.ui / c.ticks + 1.0))
             self.assertAlmostEqual(b.first_k_margin_ns, expected, places=PLACES)
         self.assertLess(self.b("8x-96mhz", 3, self.skew).first_k_margin_ns, 0.0)
-        self.assertGreater(self.b("12x-144mhz", 4, self.skew).first_k_margin_ns, 0.0)
+        self.assertLess(self.b("12x-144mhz", 4, self.skew).first_k_margin_ns, 0.0)
+
+    def test_first_k_does_not_separate_the_candidates_even_at_zero_skew(self):
+        """Both edges' allowances are charged, as in the bit budget."""
+        for cand in rpb.CANDIDATES:
+            d = rpb.choose_d(cand, self.zero, self.t)
+            self.assertLess(self.b(cand.key, d).first_k_margin_ns, 0.0, cand.key)
+
+    def test_asymmetry_at_which_each_closing_row_fails(self):
+        """The growth headroom DR-0003 quotes against #573."""
+        for key, limit in (("8x-96mhz", 10.25), ("8t-48mhz-ddr", 10.25),
+                           ("12x-144mhz", 20.67)):
+            for a, closes in ((limit - 0.01, True), (limit + 0.01, False)):
+                skew = replace(self.skew, rxd_fall_minus_rise_max=a)
+                d = rpb.choose_d(self.cand[key], skew, self.t)
+                got = self.b(key, d, skew).table74_consecutive_ns >= 0
+                self.assertEqual(got, closes, (key, a))
 
 
 class CandidateTests(unittest.TestCase):
@@ -365,7 +381,7 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(r["closing_bit_budget"], ["8x-96mhz", "12x-144mhz"])
         self.assertEqual(r["not_closing"], ["4x-48mhz", "6x-72mhz"])
         self.assertEqual(r["open"], ["8t-48mhz-ddr"])
-        self.assertEqual(r["closing_first_k_too"], ["12x-144mhz"])
+        self.assertEqual(r["closing_first_k_too"], [])
         margins = {k: rounded(b["table74_consecutive_ns"]) for k, b in self.by_key.items()}
         self.assertEqual(margins, {"4x-48mhz": -7.22, "8t-48mhz-ddr": 3.19,
                                    "6x-72mhz": -0.28, "8x-96mhz": 3.19,
@@ -388,6 +404,7 @@ class CandidateTests(unittest.TestCase):
         self.assertIn("#573", reasons)
         self.assertIn("2.4/2.1 V", reasons)
         self.assertIn("metastability", reasons)
+        self.assertIn("Monte Carlo", reasons)
         c = self.report["skew"]["conditions"]
         self.assertEqual(c["pvt_points"], 45)
 
@@ -528,7 +545,7 @@ class CliTests(unittest.TestCase):
         rc, out, _ = self.run_main("--json")
         self.assertEqual(rc, 0)
         doc = json.loads(out)
-        self.assertEqual(doc["closing_first_k_too"], ["12x-144mhz"])
+        self.assertEqual(doc["closing_first_k_too"], [])
         self.assertEqual(doc["matrix"]["disagreements"], [])
 
     def test_exit_codes(self):
