@@ -123,7 +123,13 @@ receiver ruling).
   model, leading candidates for sample rate and clock source, and six gates
   before any RTL. Gate 1 is open: the rate is selected only if the phase
   budget closes at a candidate rate with the receiver skew and synchronizer
-  bounds in it. No RTL follows until all six close.
+  bounds in it. No RTL follows until all six close. Gate 1's phase-error
+  budget is now a checked script (#572): on the committed receiver skew, 4x
+  at 48 MHz and 6x at 72 MHz do not close, 8x and 12x close the steady-state
+  bit budget only provisionally, and just 12x also passes the first-K check
+  under a rule that re-centers on the SOP edge. Gate 1 still needs the skew
+  over USB edge rates and crossover voltages (#573), flip-flop metastability
+  characterization and `RXD` checked in the differential range.
 - **Folds queued behind the next digital layout regeneration** (#320, #350,
   and the first manifest-backed `post-layout-pvt` record, #375). All three
   are decided and wait on that event; no issue schedules it.
@@ -176,8 +182,10 @@ receiver ruling).
    2? Gate 1 is engineering work that no choice closes: it needs a
    phase-error budget that closes at the candidate sampling rate, with the
    receiver skew bounds and the synchronizer late-event bound in it, and the
-   rate is selected only if that budget closes. No open issue carries that
-   work; should one be opened? The remaining gates, then RTL, follow both.
+   rate is selected only if that budget closes. The budget is computed
+   (#572) and no candidate below 96 MHz closes it on the committed skew; the
+   skew sweep (#573) and the metastability bound are still needed before any
+   rate can be selected. The remaining gates, then RTL, follow both.
 4. `VPU_REG`: does the block regulate the pull-up rail itself, or does the
    spec take a narrower supply guarantee?
 5. Once every applicable T1 row is `met`, is there a next deliverable (for

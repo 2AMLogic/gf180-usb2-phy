@@ -1,0 +1,542 @@
+#!/usr/bin/env python3
+"""Self-test for `scripts/rx_phase_budget.py` (DR-0003 gate 1 budget, #572).
+
+The budget decides whether a sampling rate closes gate 1, so a script that
+quietly fell back to zero skew, subtracted a USB allowance twice, or
+disagreed with the committed matrix without saying so would be worse than
+the hand analysis it replaces. Each acceptance criterion of the checked
+budget gets an executable check here:
+
+  * `--zero-skew` reproduces DR-0003's 19.83 ns and 26.78 ns figures
+    and its whole hand table, and is never a fallback;
+  * a missing, malformed, failing or stale (hash-mismatched) skew record
+    makes the script fail;
+  * the skew is read from the record (recomputed independently here) and
+    no skew number is typed into the script;
+  * a known 5 ns skew moves the margin by exactly the expected amount;
+  * every term has a source; no USB allowance is subtracted twice;
+  * the candidate set covers the 4x/48 MHz reference, another 48 MHz scheme
+    and a higher rate, each with its clock cost;
+  * the one-sample-per-bit model agrees with all 864 committed matrix cases
+    and the matrix is not used for any oversampled candidate;
+  * the metastability part is listed open with the missing data named.
+
+Runs both ways: under the scripts/ directory sweep
+(`python3 -m unittest discover -s scripts -t scripts -p 'test_*.py'`, the
+`npm run lint` step) and directly (`python3 scripts/test_rx_phase_budget.py`).
+Exit codes: 0 all tests pass, non-zero at least one did not.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import random
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from dataclasses import replace
+from fractions import Fraction
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import rx_phase_budget as rpb  # noqa: E402
+
+PLACES = 9
+
+
+def rounded(x: float, places: int = 2) -> float:
+    return round(x + 0.0, places)
+
+
+class SkewRecordInputTests(unittest.TestCase):
+    """The record is an input, never assumed: fail closed on every defect."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        for rel in (rpb.DEFAULT_SKEW_RECORD, rpb.DEFAULT_MATRIX):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, self.root / rel)
+        for rel in ("layout/analog/extracted/shared_pad_dut_extracted.spice",
+                    "sim/shared-pad-bus/testbench/shared_pad_tb.spice"):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, self.root / rel)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def load(self):
+        return rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD), self.root)
+
+    def edit_record(self, old: str, new: str, count: int = 1):
+        p = self.root / rpb.DEFAULT_SKEW_RECORD
+        s = p.read_text(encoding="utf-8")
+        self.assertIn(old, s)
+        p.write_text(s.replace(old, new, count), encoding="utf-8")
+
+    def test_committed_record_loads(self):
+        skew = self.load()
+        self.assertEqual(skew.record_id, "20261207-014325-684912b")
+        self.assertEqual(skew.netlist_kind, "extracted")
+        self.assertEqual(skew.n_corners, 45)
+        self.assertEqual(skew.rxd_fall_minus_rise_corner, "ss_-40c_2.97v")
+        self.assertEqual(rounded(skew.rxd_fall_minus_rise_max, 3), 7.056)
+        self.assertEqual(rounded(skew.false_se1_jk_max, 2), 14.81)
+        c = skew.conditions
+        self.assertEqual(c["host_edge_ramp_ns"], 10.0)
+        self.assertEqual(c["host_level_v"], 3.3)
+        self.assertEqual(c["host_series_ohm"], 36.0)
+        self.assertIn("0.5*vdd_val", c["pad_and_output_crossing"])
+        self.assertTrue(any("10 ns" in r for r in skew.provisional_reasons))
+
+    def test_missing_record_fails_and_says_so(self):
+        with self.assertRaises(rpb.BudgetInputError) as cm:
+            rpb.load_skew(Path("sim/nowhere/record.md"), self.root)
+        self.assertIn("never falls back", str(cm.exception))
+        self.assertIn("--zero-skew", str(cm.exception))
+
+    def test_cli_without_a_record_fails(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = rpb.main(["--root", str(self.root), "--skew-record", "nope.md"])
+        self.assertEqual(rc, 1)
+        self.assertIn("nope.md", err.getvalue())
+
+    def test_record_missing_a_required_column_fails(self):
+        self.edit_record("t_host_se0_c_dp_rxdp_ns", "t_renamed")
+        with self.assertRaises(rpb.BudgetInputError) as cm:
+            self.load()
+        self.assertIn("t_host_se0_c_dp_rxdp_ns", str(cm.exception))
+
+    def test_record_with_a_failing_corner_fails(self):
+        self.edit_record("| PASS |", "| FAIL |")
+        with self.assertRaises(rpb.BudgetInputError) as cm:
+            self.load()
+        self.assertIn("not PASS", str(cm.exception))
+
+    def test_record_with_a_non_numeric_cell_fails(self):
+        self.edit_record("| 17.7519 |", "| n/a |")
+        with self.assertRaises(rpb.BudgetInputError) as cm:
+            self.load()
+        self.assertIn("non-numeric", str(cm.exception))
+
+    def test_record_without_provenance_fails(self):
+        self.edit_record("- **Netlist provenance**:", "- **Provenance**:")
+        with self.assertRaises(rpb.BudgetInputError) as cm:
+            self.load()
+        self.assertIn("provenance", str(cm.exception))
+
+    def test_stale_dut_netlist_fails(self):
+        p = self.root / "layout/analog/extracted/shared_pad_dut_extracted.spice"
+        p.write_text(p.read_text(encoding="utf-8") + "* edited\n", encoding="utf-8")
+        with self.assertRaises(rpb.BudgetInputError) as cm:
+            self.load()
+        self.assertIn("DUT netlist sha256", str(cm.exception))
+
+    def test_stale_testbench_fails(self):
+        p = self.root / "sim/shared-pad-bus/testbench/shared_pad_tb.spice"
+        p.write_text(p.read_text(encoding="utf-8") + "* edited\n", encoding="utf-8")
+        with self.assertRaises(rpb.BudgetInputError) as cm:
+            self.load()
+        self.assertIn("testbench sha256", str(cm.exception))
+
+    def test_cli_on_the_copied_tree_succeeds(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = rpb.main(["--root", str(self.root), "--no-matrix"])
+        self.assertEqual(rc, 0)
+        self.assertIn("does not close", out.getvalue())
+
+
+class BudgetModelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.t = rpb.terms()
+        cls.zero = rpb.zero_skew()
+        cls.skew = rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD))
+        cls.ui = cls.t["ui_ns"].value
+        cls.cand = {c.key: c for c in rpb.CANDIDATES}
+
+    def b(self, key, d, skew=None, **kw):
+        return rpb.budget_for(self.cand[key], d, skew or self.zero, self.t, **kw)
+
+    def test_zero_skew_reproduces_dr0003_figures(self):
+        four = self.b("4x-48mhz", 1)
+        six = self.b("6x-72mhz", 2)
+        self.assertEqual(rounded(four.early_net_ns), 19.83)
+        self.assertEqual(rounded(four.late_net_ns), 19.83)
+        self.assertEqual(rounded(six.early_net_ns), 26.78)
+        self.assertEqual(rounded(six.late_net_ns), 26.78)
+        self.assertEqual(rounded(four.table74_consecutive_ns), -0.17)
+        self.assertEqual(rounded(six.table74_consecutive_ns), 6.78)
+
+    def test_dr0003_d_choices_are_the_auto_selected_ones_at_zero_skew(self):
+        self.assertEqual(rpb.choose_d(self.cand["4x-48mhz"], self.zero, self.t), 1)
+        self.assertEqual(rpb.choose_d(self.cand["6x-72mhz"], self.zero, self.t), 2)
+        for key in ("4x-48mhz", "6x-72mhz"):
+            c = self.cand[key]
+            self.assertEqual(c.dr0003_d, rpb.choose_d(c, self.zero, self.t))
+
+    def test_hand_table_is_reproduced(self):
+        rows = {(r["ticks"], r["u"]): r for r in
+                rpb.build_report(self.zero, self.t, None, None, "")["hand_table_reproduction"]}
+        self.assertEqual(rounded(rows[(3, 1)]["after_stress_drift_ns"]), 24.85)
+        self.assertEqual(rounded(rows[(4, 2)]["after_stress_drift_ns"]), 17.91)
+        self.assertEqual(rounded(rows[(5, 1)]["after_stress_drift_ns"]), 30.41)
+        self.assertEqual(rounded(rows[(5, 2)]["after_stress_drift_ns"]), 13.74)
+        self.assertEqual(rounded(rows[(6, 2)]["after_stress_drift_ns"]), 24.85)
+        self.assertEqual(rows[(2, 1)]["window_ticks"], 0)
+        self.assertEqual(rows[(3, 2)]["window_ticks"], 0)
+        self.assertEqual(rounded(rows[(4, 2)]["window_ns"]), 20.83)
+        self.assertEqual(rounded(rows[(4, 2)]["window_ns"] - rows[(4, 2)]["after_stress_drift_ns"]), 2.92)
+
+    def test_stress_residual_at_4x_is_dr0003s_16_9_ns(self):
+        four = self.b("4x-48mhz", 1)
+        self.assertEqual(rounded(four.stress_residual_ns), 16.91)
+        self.assertEqual(rounded(four.endpoint_residual_ns), 18.08)
+
+    def test_stress_residual_subtracts_the_asymmetry_once(self):
+        b = self.b("6x-72mhz", 2, self.skew)
+        stress = 7 * self.ui * abs(rpb._rel_ppm(rpb.STRESS_RATIOS[0])) * 1e-6
+        endpoint = 7 * self.ui * abs(rpb._rel_ppm(rpb.HOST_ENDPOINT_RATIOS[0])) * 1e-6
+        self.assertAlmostEqual(b.stress_residual_ns, min(b.early_net_ns, b.late_net_ns) - stress,
+                               places=PLACES)
+        self.assertAlmostEqual(b.endpoint_residual_ns,
+                               min(b.early_net_ns, b.late_net_ns) - endpoint, places=PLACES)
+        self.assertAlmostEqual(b.stress_residual_ns - b.table74_consecutive_ns, 20.0 - stress,
+                               places=PLACES)
+
+    def test_known_late_skew_moves_the_margin_by_the_expected_amount(self):
+        for key, d in (("8x-96mhz", 3), ("6x-72mhz", 2), ("12x-144mhz", 4), ("4x-48mhz", 1)):
+            base = self.b(key, d, self.skew)
+            for extra in (5.0, 10.0):
+                moved = self.b(key, d, self.skew, extra_late_skew_ns=extra)
+                expected = (min(base.early_net_ns, base.late_net_ns - extra)
+                            - min(base.early_net_ns, base.late_net_ns))
+                got = moved.table74_consecutive_ns - base.table74_consecutive_ns
+                self.assertAlmostEqual(got, expected, places=PLACES, msg=(key, extra))
+                self.assertEqual(moved.early_net_ns, base.early_net_ns)
+
+    def test_a_5_ns_larger_record_asymmetry_costs_exactly_5_ns(self):
+        base = self.b("6x-72mhz", 2, self.skew)
+        larger = self.b("6x-72mhz", 2, replace(self.skew, rxd_fall_minus_rise_max=self.skew.rxd_fall_minus_rise_max + 5.0))
+        self.assertEqual(base.binding_side, "late")
+        self.assertAlmostEqual(base.table74_consecutive_ns - larger.table74_consecutive_ns, 5.0, places=PLACES)
+        self.assertAlmostEqual(larger.first_k_margin_ns - base.first_k_margin_ns, -5.0, places=PLACES)
+
+    def test_asymmetry_is_recomputed_from_the_record_text(self):
+        text = (ROOT / rpb.DEFAULT_SKEW_RECORD).read_text(encoding="utf-8")
+        header = next(l for l in text.splitlines() if l.lstrip().startswith("| corner-id"))
+        names = [c.strip() for c in header.strip().strip("|").split("|")]
+        idx = {n: i for i, n in enumerate(names)}
+        diffs = []
+        for line in text.splitlines():
+            if line.lstrip().startswith("| `") and line.rstrip().endswith("| PASS |"):
+                cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+                v = {n: float(cells[idx[n]]) for n in names if n.endswith("_ns")}
+                diffs.append(max(v["t_host_k_a_dp_rxd_ns"] - v["t_host_j_c_dp_rxd_ns"],
+                                 v["t_host_k_b_dp_rxd_ns"] - v["t_host_j_b_dp_rxd_ns"]))
+        self.assertEqual(len(diffs), 45)
+        self.assertAlmostEqual(max(diffs), self.skew.rxd_fall_minus_rise_max, places=PLACES)
+        self.assertEqual(rounded(max(diffs), 2), 7.06)
+
+    def test_no_skew_number_is_typed_into_the_script(self):
+        source = (ROOT / "scripts" / "rx_phase_budget.py").read_text(encoding="utf-8")
+        for literal in ("7.05", "7.06", "14.80", "14.81", "10.65", "8.05", "6.98", "6.99"):
+            self.assertNotIn(literal, source, literal)
+
+    def test_every_term_has_a_source(self):
+        for name, term in self.t.items():
+            self.assertTrue(term.source.strip(), name)
+            self.assertRegex(term.source, r"§|Table 7-|DR-000|spec/", name)
+        for name in ("device_ppm", "host_ppm", "fs_function_ppm",
+                     "s1_jitter_cycle_ns", "s1_jitter_interval_ns",
+                     "t74_consecutive_ns", "t74_paired_ns",
+                     "tjr_consecutive_ns", "tjr_paired_ns",
+                     "source_jitter_consecutive_ns", "source_jitter_paired_ns",
+                     "first_bit_distortion_ns"):
+            self.assertIn(name, self.t)
+        for attr in ("false_se1_jk_max", "false_se1_kj_max",
+                     "se_settle_after_rxd_jk_max", "se_settle_after_rxd_kj_max",
+                     "rxd_fall_minus_rise_max"):
+            self.assertGreater(getattr(self.skew, attr), 0.0, attr)
+
+    def test_table_7_4_limits_are_table_7_9_plus_destination_tolerance(self):
+        t = self.t
+        self.assertEqual(t["tjr_consecutive_ns"].value + t["t74_dest_consecutive_ns"].value,
+                         t["t74_consecutive_ns"].value)
+        self.assertEqual(t["tjr_paired_ns"].value + t["t74_dest_paired_ns"].value,
+                         t["t74_paired_ns"].value)
+        explicit = 7 * self.ui * t["device_ppm"].value * 1e-6
+        self.assertLessEqual(explicit, t["t74_dest_consecutive_ns"].value)
+
+    def test_usb_allowances_are_subtracted_exactly_once(self):
+        b = self.b("8x-96mhz", 3, self.skew)
+        tf = self.ui / 8
+        self.assertEqual(b.clock_allowance_ns, 1.0)
+        self.assertAlmostEqual(b.early_net_ns, 3 * tf - 1.0, places=PLACES)
+        self.assertAlmostEqual(b.late_net_ns, 3 * tf - 1.0 - self.skew.rxd_fall_minus_rise_max,
+                               places=PLACES)
+        worst = min(b.early_net_ns, b.late_net_ns)
+        self.assertAlmostEqual(b.table74_consecutive_ns, worst - 20.0, places=PLACES)
+        self.assertAlmostEqual(b.clock_explicit_consecutive_ns,
+                               worst - 18.5 - 7 * self.ui * 2500e-6, places=PLACES)
+        self.assertAlmostEqual(b.clock_explicit_paired_ns, worst - 9.0 - 7 * self.ui * 2500e-6,
+                               places=PLACES)
+        self.assertGreaterEqual(b.clock_explicit_consecutive_ns, b.table74_consecutive_ns)
+        self.assertGreater(b.clock_explicit_paired_ns, b.table74_paired_ns)
+
+    def test_terms_inside_a_usb_limit_move_no_margin(self):
+        base = self.b("8x-96mhz", 3, self.skew)
+        moved = dict(self.t)
+        for name in ("source_jitter_consecutive_ns", "source_jitter_paired_ns",
+                     "host_ppm", "fs_function_ppm", "t74_dest_consecutive_ns",
+                     "t74_dest_paired_ns"):
+            moved[name] = replace(self.t[name], value=self.t[name].value + 99.0)
+        after = rpb.budget_for(self.cand["8x-96mhz"], 3, self.skew, moved)
+        for field in ("early_net_ns", "late_net_ns", "table74_consecutive_ns",
+                      "table74_paired_ns", "clock_explicit_consecutive_ns",
+                      "clock_explicit_paired_ns", "first_k_margin_ns"):
+            self.assertEqual(getattr(after, field), getattr(base, field), field)
+
+    def test_device_frequency_error_is_modeled_in_one_accounting_only(self):
+        base = self.b("8x-96mhz", 3, self.skew)
+        moved = dict(self.t)
+        moved["device_ppm"] = replace(self.t["device_ppm"], value=0.0)
+        after = rpb.budget_for(self.cand["8x-96mhz"], 3, self.skew, moved)
+        self.assertEqual(after.table74_consecutive_ns, base.table74_consecutive_ns)
+        self.assertEqual(after.table74_paired_ns, base.table74_paired_ns)
+        self.assertAlmostEqual(after.clock_explicit_consecutive_ns - base.clock_explicit_consecutive_ns,
+                               7 * self.ui * 2500e-6, places=PLACES)
+        self.assertEqual(after.first_k_margin_ns, base.first_k_margin_ns)
+
+    def test_both_s1_jitter_limits_are_one_deduction(self):
+        self.assertEqual(rpb.clock_allowance_ns(self.t), 1.0)
+        doubled = dict(self.t)
+        doubled["s1_jitter_cycle_ns"] = replace(self.t["s1_jitter_cycle_ns"], value=0.4)
+        self.assertEqual(rpb.clock_allowance_ns(doubled), 1.0)
+
+    def test_first_k_check_is_the_dr0003_statement(self):
+        for key, d in (("4x-48mhz", 1), ("8x-96mhz", 3), ("12x-144mhz", 4)):
+            b = self.b(key, d, self.skew)
+            c = self.cand[key]
+            expected = (self.ui - 25.0 - self.skew.rxd_fall_minus_rise_max
+                        - ((d + c.u) * self.ui / c.ticks + 1.0))
+            self.assertAlmostEqual(b.first_k_margin_ns, expected, places=PLACES)
+        self.assertLess(self.b("8x-96mhz", 3, self.skew).first_k_margin_ns, 0.0)
+        self.assertGreater(self.b("12x-144mhz", 4, self.skew).first_k_margin_ns, 0.0)
+
+
+class CandidateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.t = rpb.terms()
+        cls.skew = rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD))
+        cls.report = rpb.build_report(cls.skew, cls.t, None, None, "")
+        cls.by_key = {b["candidate"]["key"]: b for b in cls.report["budgets"]}
+
+    def test_candidate_set_covers_the_required_schemes(self):
+        keys = list(self.by_key)
+        self.assertIn("4x-48mhz", keys)
+        others_at_48 = [k for k, b in self.by_key.items()
+                        if k != "4x-48mhz" and b["reference_mhz"] == 48.0]
+        self.assertGreaterEqual(len(others_at_48), 1)
+        higher = [k for k, b in self.by_key.items() if b["reference_mhz"] > 48.0]
+        self.assertGreaterEqual(len(higher), 1)
+
+    def test_every_candidate_states_its_clock_cost(self):
+        for key, b in self.by_key.items():
+            self.assertGreater(b["reference_mhz"], 0.0, key)
+            self.assertGreaterEqual(b["divider"], 1, key)
+            self.assertIsInstance(b["new_reference_vs_48mhz"], bool, key)
+            self.assertEqual(b["new_reference_vs_48mhz"], b["reference_mhz"] != 48.0, key)
+            self.assertGreater(b["clock_pin_edge_ratio"], 1.0, key)
+            self.assertLess(b["fast_period_ns"], 1000.0 / self.t["sta_fmax_tt_mhz"].value, key)
+        self.assertEqual(rounded(self.by_key["4x-48mhz"]["clock_pin_edge_ratio"]), 2.94)
+        self.assertEqual(rounded(self.by_key["6x-72mhz"]["clock_pin_edge_ratio"]), 3.99)
+
+    def test_verdicts_on_the_committed_record(self):
+        r = self.report
+        self.assertEqual(r["closing_bit_budget"], ["8x-96mhz", "12x-144mhz"])
+        self.assertEqual(r["not_closing"], ["4x-48mhz", "6x-72mhz"])
+        self.assertEqual(r["open"], ["8t-48mhz-ddr"])
+        self.assertEqual(r["closing_first_k_too"], ["12x-144mhz"])
+        margins = {k: rounded(b["table74_consecutive_ns"]) for k, b in self.by_key.items()}
+        self.assertEqual(margins, {"4x-48mhz": -7.22, "8t-48mhz-ddr": 3.19,
+                                   "6x-72mhz": -0.28, "8x-96mhz": 3.19,
+                                   "12x-144mhz": 6.78})
+        self.assertEqual(rounded(self.by_key["4x-48mhz"]["table74_paired_ns"]), 0.78)
+
+    def test_no_candidate_is_selected_and_closing_verdicts_are_provisional(self):
+        text = rpb.render_markdown(self.report)
+        self.assertIn("No candidate is selected", text)
+        self.assertNotIn("Reproduction mode", text)
+        for key, verdict in self.report["budget_verdicts"].items():
+            if verdict.startswith("closes"):
+                self.assertIn("provisional", verdict, key)
+            else:
+                self.assertNotIn("provisional", verdict, key)
+
+    def test_verdicts_state_their_narrow_input_conditions(self):
+        reasons = " ".join(self.report["skew"]["provisional_reasons"])
+        self.assertIn("10 ns", reasons)
+        self.assertIn("#573", reasons)
+        self.assertIn("2.4/2.1 V", reasons)
+        self.assertIn("metastability", reasons)
+        c = self.report["skew"]["conditions"]
+        self.assertEqual(c["pvt_points"], 45)
+
+    def test_duty_cycle_allowance_is_never_assumed(self):
+        self.assertEqual(self.by_key["8t-48mhz-ddr"]["candidate"]["edges_per_period"], 2)
+        for key, b in self.by_key.items():
+            if key != "8t-48mhz-ddr":
+                self.assertEqual(b["candidate"]["edges_per_period"], 1, key)
+        self.assertTrue(self.report["budget_verdicts"]["8t-48mhz-ddr"].startswith("open"))
+        with_three = rpb.build_report(self.skew, self.t, 3.0, None, "")
+        ddr = [b for b in with_three["budgets"] if b["candidate"]["key"] == "8t-48mhz-ddr"][0]
+        self.assertEqual(rounded(ddr["table74_consecutive_ns"]), 0.19)
+        self.assertEqual(rounded(ddr["early_net_ns"] - self.by_key["8t-48mhz-ddr"]["early_net_ns"]), -3.0)
+        self.assertTrue(with_three["budget_verdicts"]["8t-48mhz-ddr"].startswith("closes"))
+        with_four = rpb.build_report(self.skew, self.t, 4.0, None, "")
+        self.assertEqual(with_four["budget_verdicts"]["8t-48mhz-ddr"], "does not close")
+        self.assertNotIn("8t-48mhz-ddr", with_three["closing_first_k_too"])
+
+    def test_reproduction_mode_is_labeled_and_is_not_a_budget(self):
+        zero = rpb.build_report(rpb.zero_skew(), self.t, None, None, "")
+        self.assertTrue(zero["reproduction_mode"])
+        self.assertFalse(self.report["reproduction_mode"])
+        text = rpb.render_markdown(zero)
+        self.assertIn("Reproduction mode (`--zero-skew`)", text)
+        self.assertIn("they are not a budget", text)
+        self.assertIn("No candidate is selected", text)
+
+    def test_metastability_is_listed_open_with_the_missing_data(self):
+        text = self.report["metastability"]
+        self.assertTrue(text.startswith("Open:"))
+        for needle in ("u = 2", "Missing exactly", "metastability constants",
+                       "settling-time budget", "late-event rate", "MTBF"):
+            self.assertIn(needle, text)
+        for b in self.report["budgets"]:
+            for field in b:
+                self.assertNotIn("mtbf", field.lower())
+
+    def test_no_strobe_is_gated_by_the_se_transient_or_sees_se0(self):
+        for key, b in self.by_key.items():
+            self.assertGreater(b["earliest_strobe_after_edge_ns"], b["se_settle_after_rxd_ns"], key)
+            self.assertGreater(b["last_strobe_before_eop_ns"], self.report["skew"]["se0_from_k_ns"][0], key)
+            self.assertGreaterEqual(b["max_se1_samples"], 1, key)
+
+    def test_report_states_how_each_skew_term_enters(self):
+        text = rpb.render_markdown(self.report)
+        self.assertIn("bit-timing margin, late side", text)
+        self.assertIn("SE0/SE1 qualification", text)
+        self.assertIn("| qualification |", text)
+        self.assertIn("EOP qualifier (gate 3)", text)
+
+
+class MatrixModelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc, cls.cases = rpb.load_matrix(Path(rpb.DEFAULT_MATRIX))
+        cls.period = cls.doc["device_period_ps"]
+        cls.bit_model = rpb._load_bit_model()
+        cls.result = rpb.compare_matrix(cls.cases, cls.period, cls.bit_model)
+
+    def case(self, offset, phase, pattern, nbytes):
+        return next(c for c in self.cases
+                    if c["offset"] == offset and c["phase_eighths"] == phase
+                    and c["pattern"] == pattern and c["post_sync_bytes"] == nbytes)
+
+    def test_model_agrees_with_every_committed_case(self):
+        r = self.result
+        self.assertEqual(r["cases"], 864)
+        self.assertEqual((r["matrix_pass"], r["matrix_fail"]), (456, 408))
+        self.assertEqual((r["predicted_pass"], r["predicted_fail"]), (456, 408))
+        self.assertEqual(r["disagreements"], [])
+        self.assertEqual(r["convention_dependent"], [])
+        self.assertEqual(r["start_on_sample_edge_cases"], 108)
+
+    def test_model_is_not_vacuous_and_its_rules_do_work(self):
+        r = self.result
+        self.assertEqual(r["predicted_fail"], r["matrix_fail"])
+        self.assertEqual(r["by_length"]["1024"], [216, 24, 24])
+        tail = self.case("-5000", 7, "ones", 1)
+        pred = rpb.predict_one_sample_per_bit(tail, self.period, self.bit_model, True)
+        self.assertTrue(pred["pass"])
+        starts = rpb.bit_starts(tail["first_edge_ps"], rpb.matrix_ratio(tail["offset"]),
+                                tail["host_bit_periods"], self.period)
+        counts, _ = rpb.sample_counts(starts, self.period, True)
+        last_wire = rpb.IDLE_BITS + rpb.SYNC_BITS + tail["stuffed_wire_bits"] - 1
+        self.assertEqual(counts[last_wire], 2)
+        eop = self.case("+5000", 1, "ones", 1)
+        pred = rpb.predict_one_sample_per_bit(eop, self.period, self.bit_model, True)
+        self.assertFalse(pred["pass"])
+        self.assertEqual(pred["slips"], [{"bit": "eop", "se0_samples": 1}])
+        self.assertEqual(eop["reason"], "extra_bytes")
+
+    def test_scaled_round_matches_the_testbench_fraction_math(self):
+        for ratio in (Fraction(10025, 9975), Fraction(401, 399), 1 + Fraction(1000, 10**6),
+                      1 - Fraction(2500, 10**6), Fraction(1)):
+            for k in (0, 1, 7, 1000, 5001, 9363):
+                self.assertEqual(
+                    rpb._scaled_round(k, self.period, ratio.denominator, ratio.numerator),
+                    round(Fraction(k * self.period) / ratio), (ratio, k))
+
+    def test_payload_regeneration_matches_the_testbench(self):
+        for nbytes in (1, 8, 64, 1024):
+            rng = random.Random(1 * 100003 + nbytes)
+            self.assertEqual(rpb.matrix_payload("mixed", nbytes, 1),
+                             [rng.randrange(256) for _ in range(nbytes)])
+            self.assertEqual(rpb.matrix_payload("ones", nbytes, 1), [0xFF] * nbytes)
+        for c in self.cases:
+            if c["pattern"] == "ones":
+                self.assertEqual(len(rpb.wire_flags(c, self.bit_model)), c["stuffed_wire_bits"])
+
+    def test_matrix_is_not_used_for_any_oversampled_candidate(self):
+        t = rpb.terms()
+        skew = rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD))
+        with_matrix = rpb.build_report(skew, t, None, self.result, "m")
+        without = rpb.build_report(skew, t, None, None, "")
+        self.assertEqual(with_matrix["budgets"], without["budgets"])
+        self.assertEqual(with_matrix["budget_verdicts"], without["budget_verdicts"])
+        self.assertIsNone(without["matrix"])
+        self.assertEqual(self.doc["schema"], rpb.MATRIX_SCHEMA)
+        self.assertEqual(self.period, 83334)
+        self.assertTrue(all(c["pass"] for c in self.cases if c["requested_ppm"] == 0.0))
+        self.assertFalse(any(c["pass"] for c in self.cases if c["post_sync_bytes"] == 1024
+                             and c["requested_ppm"] != 0.0))
+
+    def test_wire_flags_rejects_a_matrix_it_cannot_regenerate(self):
+        bad = dict(self.cases[0], stuffed_wire_bits=self.cases[0]["stuffed_wire_bits"] + 1)
+        with self.assertRaises(rpb.BudgetInputError):
+            rpb.wire_flags(bad, self.bit_model)
+
+
+class CliTests(unittest.TestCase):
+    def run_main(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = rpb.main(list(argv))
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_json_output_is_valid_and_matches_the_verdicts(self):
+        rc, out, _ = self.run_main("--json")
+        self.assertEqual(rc, 0)
+        doc = json.loads(out)
+        self.assertEqual(doc["closing_first_k_too"], ["12x-144mhz"])
+        self.assertEqual(doc["matrix"]["disagreements"], [])
+
+    def test_exit_codes(self):
+        self.assertEqual(self.run_main("--no-matrix")[0], 0)
+        self.assertEqual(self.run_main("--zero-skew", "--no-matrix")[0], 0)
+        self.assertEqual(self.run_main("--skew-record", "nope.md")[0], 1)
+        self.assertEqual(self.run_main("--matrix", "nope.json")[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
