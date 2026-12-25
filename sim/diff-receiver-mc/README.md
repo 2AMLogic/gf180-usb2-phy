@@ -23,6 +23,22 @@ mapping is `klt_backend.measurement()`, the same one the 45-corner path uses --
 one implementation, covered by `sim/tests/test_klt_backend.py`, so it cannot drift
 here the way it did for the first 2026-11-05 campaign below.
 
+## Netlist under test
+
+By default the DUT is the schematic netlist the bench names. `--dut` selects
+another one, for example the post-layout extraction:
+
+```bash
+python3 sim/diff-receiver-mc/build_requests.py "$WORK" --n 100 \
+  --dut layout/analog/extracted/differential_receiver_parasitic_reordered.spice
+```
+
+Each variant directory gets `deck-provenance.json` (DUT path and sha256, and the
+sha256 of the generated `body.spice`). No extracted-netlist campaign has been
+run yet (issue #579): the results below are all on the schematic netlist. The
+unit timing and sizing below were measured on the schematic deck and must be
+re-measured for the extracted one.
+
 ## Run (fleet only)
 
 ```bash
