@@ -123,7 +123,18 @@ receiver ruling).
   model, leading candidates for sample rate and clock source, and six gates
   before any RTL. Gate 1 is open: the rate is selected only if the phase
   budget closes at a candidate rate with the receiver skew and synchronizer
-  bounds in it. No RTL follows until all six close.
+  bounds in it. No RTL follows until all six close. Gate 1's phase-error
+  budget is now a checked script (#572). With the larger recorded skew,
+  4x at 48 MHz misses by 7.22 ns. The 6x/72 MHz result is unresolved
+  because its margin changes sign between the two recorded RXD delay
+  comparisons. 8x, 12x and 8 ticks from both edges of 48 MHz (under the
+  proposed 45-55% duty limit) meet the steady-state budget provisionally.
+  First-K recognition is open. The earlier check counted the SOP shift
+  twice by stacking the Table 7-4 allowance on the first-bit distortion.
+  Gate 1 still needs a validated acquisition rule, the USB edge-rate and
+  crossover sweep (#573) including false SE0 and SE1, receiver mismatch
+  data, flip-flop metastability characterization and `RXD` verified in
+  the differential range.
 - **Folds queued behind the next digital layout regeneration** (#320, #350,
   and the first manifest-backed `post-layout-pvt` record, #375). All three
   are decided and wait on that event; no issue schedules it.
@@ -176,8 +187,12 @@ receiver ruling).
    2? Gate 1 is engineering work that no choice closes: it needs a
    phase-error budget that closes at the candidate sampling rate, with the
    receiver skew bounds and the synchronizer late-event bound in it, and the
-   rate is selected only if that budget closes. No open issue carries that
-   work; should one be opened? The remaining gates, then RTL, follow both.
+   rate is selected only if that budget closes. The 48 MHz reference can
+   supply eight ticks per bit using both edges, with provisional margin
+   under the proposed duty limit. Whether 6x at 72 MHz can close depends
+   on the receiver skew bounds. The skew sweep (#573), mismatch evidence,
+   metastability bound and SYNC acquisition validation are still needed
+   before any rate can be selected. The remaining gates then precede RTL.
 4. `VPU_REG`: does the block regulate the pull-up rail itself, or does the
    spec take a narrower supply guarantee?
 5. Once every applicable T1 row is `met`, is there a next deliverable (for

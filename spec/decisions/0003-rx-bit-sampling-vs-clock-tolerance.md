@@ -6,9 +6,10 @@
   rate, clock source, interface choices and budgets below are leading
   candidates and open gates ("Gates before any RTL"), and the ratified
   spec and the RTL are unchanged by this record.
-- **Date**: 2026-10-08 (raised); 2026-12-07 (revised, issue #126)
+- **Date**: 2026-10-08 (raised); 2026-12-07 (revised, issue #126);
+  2026-12-24 (gate 1 budget added, issue #572)
 - **Raised by**: Builder agent, issue #108; revised by Builder agent,
-  issue #126
+  issue #126; gate 1 budget added by Builder agent, issue #572
 - **Evidence**:
   - [Independent-host rerun `20261017-030001-10a29e9`](../../verification/records/utmi-framing-functional/records/20261017-030001-10a29e9.md)
     (issue #108). The original [864-case matrix](../../verification/records/utmi-framing-functional/artifacts/20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json)
@@ -16,6 +17,8 @@
   - [Input-synchronization rerun `20261017-030002-10a29e9`](../../verification/records/utmi-framing-functional/records/20261017-030002-10a29e9.md)
     (issue #123). [`20261009-123738-05087d5`](../../verification/records/utmi-framing-functional/records/20261009-123738-05087d5.md)
     is the original experiment.
+  - [Shared-pad bus record `20261207-014325-684912b`](../../sim/shared-pad-bus/records/20261207-014325-684912b.md)
+    (issue #572): receiver delays that the checked gate 1 budget reads.
 - **Affects (once ratified and implemented)**: `spec/usb2-device-phy.md`
   §3 (single 12 MHz clock) and §7 (reference clock), the pin table in
   DR-0004, `rtl/usb_utmi_phy.v`, `rtl/usb_sync_detector.v` (header
@@ -182,8 +185,11 @@ detection uncertainty, has enough margin at 4x.
 At 4x the modeled margin is 19.83 ns after the 1.0 ns clock allowance,
 already 0.17 ns short of the Table 7-4 consecutive-transition budget
 before acquisition drift or input skew. At 6x (72 MHz), the same model
-gives 26.78 ns before acquisition drift. The first-bit SYNC distortion
-(±25 ns, five hubs) is not subtracted from either figure: it moves only
+gives 26.78 ns before acquisition drift. The checked budget below
+("Gate 1 phase-error budget, checked") gives -7.22 ns at 4x and -0.28 ns
+at 6x with the largest recorded receiver skew. The 6x margin changes sign
+with the recorded edge history, so that candidate remains unresolved.
+The first-bit SYNC distortion (±25 ns, five hubs) moves only
 the idle-to-K edge (§7.1.7.4.1, printed p. 151; §7.1.14.1, pp. 162–163,
 which advises synchronizing on later SYNC bits). Delaying only SOP by
 25 ns shortens the first K from 83.33 ns to 58.33 ns, and the
@@ -288,6 +294,21 @@ The phase budget also includes these terms.
   periods. S1 needs separate pin measurements of adjacent-period change
   and interval error. Measure the latter for every window length from one
   tick through `7*N` ticks at ratio N. Gate 1 must confirm both limits.
+- **Fast-clock duty cycle under S1.** Propose a high time of **45 to 55%**
+  of each period at the PHY pin. It matters only to a scheme that samples on
+  both edges, where it moves the falling edge by up to 5% of the period
+  (1.04 ns at 48 MHz). The sibling PHY
+  [sg13g2-usb2-phy](https://github.com/2AMLogic/sg13g2-usb2-phy/blob/9c5072b/spec/target-spec.md)
+  (row IF-CLK) states the same range for its half-cycle 48 MHz capture, after
+  its rising-edge 4x budget failed. That row is itself proposed, on another
+  PDK, so it is a precedent for the number and not evidence for it. The
+  limit is a pin limit: duty distortion added by the on-die clock tree is
+  separate and unmeasured here (gates 1 and 4). A source guaranteed for
+  40-60% high time, the range accepted by the TI TUSB1210 input, cannot
+  guarantee the proposed both-edges limit. At 48 MHz that wider range
+  would cost 2.08 ns per side and leave +1.11 ns on the recorded skew.
+  S1 needs a pin measurement.
+  [TI TUSB1210, §6.13](https://www.ti.com/document-viewer/lit/html/SLLSE09J/GUID-36088727-9851-4757-9BFF-056EEE8C0493)
 
 **Receiver requirements can change the ratio.** Table 7-4 in USB 2.0
 §7.1.15.1 (printed p. 164) gives separate allowances for consecutive and
@@ -335,6 +356,211 @@ checks. Gate 1 must show the acquisition rule, its actual drift interval
 and the remaining skew margin before selecting a rate.
 [USB 2.0, chapter 7](https://www.usb.org/document-library/usb-20-specification)
 and [TI SPRAAT5A, FS15/FS17/FS18](https://www.ti.com/lit/an/spraat5a/spraat5a.pdf).
+
+## Gate 1 phase-error budget, checked (issue #572)
+
+[`scripts/rx_phase_budget.py`](../../scripts/rx_phase_budget.py) computes the
+budget above with the receiver skew read from a committed record, and
+[`scripts/test_rx_phase_budget.py`](../../scripts/test_rx_phase_budget.py)
+pins each of its properties (`npm run lint` runs it). It changes no figure
+in the hand analysis. With every skew set to zero it is an explicit
+reproduction mode (`--zero-skew`, never a fallback) that returns this
+record's 19.83 ns and 26.78 ns and its whole hand table. With the skew read
+from a record the result differs, and **every verdict in this section is
+provisional** for the reasons listed at its end. Nothing here selects a
+rate, closes gate 1, or changes the RTL or the ratified spec.
+
+**Model.** The hand model, restated so the skew has a place to enter. With
+`N` fast ticks per bit, strobe delay `d` and detection uncertainty `u` in
+ticks, the data sample lands in `(d, d + u]` ticks after the transition as
+the input synchronizer sees it. The early margin is `d` ticks after the
+reference edge and the late margin is `N - d - u` ticks before the next bit
+boundary. A both-edges scheme also loses the duty-cycle allowance from both
+sides. The 1.0 ns S1 allowance comes off both sides once: the interval
+limit's one-tick window is the cycle-to-cycle limit, so the two limits are
+not added. Receiver skew comes off the late side only, because the
+reference edge opens the eye and the next transition closes it sooner or
+later by the difference between the two polarities' receiver delays. The
+shorter cell loses that difference whichever polarity it is, so the term is
+its magnitude, not its sign. `d`
+is chosen per candidate to maximize the Table 7-4 consecutive margin.
+
+The Markdown report shows the Table 7-4 and clock-explicit margins. JSON
+also includes the stress residual. **Table 7-4** gives the ±20 / ±12 ns
+limits in the receiver's time base.
+Source jitter, source frequency error and the destination's frequency
+error are inside them (18.5 + 1.5 and 9 + 3 ns: Table 7-9 plus the
+destination allowance) and are not subtracted. **Clock-explicit:** Table
+7-9's ±18.5 / ±9 ns at the line plus the receiver clock's own drift, 7 UI
+at 2500 ppm = 1.46 ns, for both patterns, because a rule that re-centers on
+every transition never free-runs the 14 UI of a paired check. Its
+consecutive margin is 0.04 ns more generous than Table 7-4's (1.46 ns of
+drift against a 1.5 ns allowance) and its paired margin 1.54 ns more
+generous, because Table 7-4's 3 ns covers that 14-UI free run. Neither
+difference changes a verdict. **Stress:** the two-clock 401/399 residual, a
+frequency-only figure and not a USB limit.
+
+**Skew** is read from
+[`20261207-014325-684912b`](../../sim/shared-pad-bus/records/20261207-014325-684912b.md):
+the extracted DUT (sha256 `39c530229feb...`, pinned in that record), 45
+corners. The script verifies the DUT and testbench hashes against the
+record and fails on a mismatch, a missing column or a corner that is not
+PASS. The record's input condition is one host model: 10 ns linear ramps,
+0 to 3.3 V full swing behind 36 ohm, both pads switching together, delays
+measured at VDD/2 crossings.
+
+| Quantity, same pad event, per corner | Range over 45 corners | Worst corner | Enters as |
+|---|---|---|---|
+| `RXD` rise/fall delay difference (magnitude; fall lags rise at every corner) | 0.33 to 7.06 ns | `ss_-40c_2.97v` | bit-timing margin, late side |
+| False SE1 after J-to-K: `RXDP` fall minus `RXDM` rise | 7.72 to 14.81 ns | `ss_-40c_2.97v` | SE0/SE1 qualification |
+| False SE1 after K-to-J: `RXDM` fall minus `RXDP` rise | 6.60 to 10.65 ns | `ss_-40c_2.97v` | SE0/SE1 qualification |
+| False SE0 on the measured J/K transitions | 0 ns observed | — | SE0/SE1 qualification |
+| SE pair settles after the `RXD` edge | 4.18 to 6.99 ns (J-to-K); 4.07 to 8.05 ns (K-to-J) | `sf_-40c_3.30v`; `ss_-40c_2.97v` | qualification |
+| SE0 at the SE outputs after the pad enters SE0 | 8.49 to 18.27 ns from J; 7.84 to 15.63 ns from K | `ss_-40c_2.97v` | EOP qualifier (gate 3) |
+
+With `RXD` as the only J/K source ("Interfaces and clock-domain transfer"),
+the DP/DM skew and the `RXD`-to-SE skew are qualification terms, not timing
+terms: they say how long `rxdp`/`rxdm` read 1/1 after each edge and when
+SE0 appears, and they do not move the data eye at the `RXD` output. A J/K
+source built on the SE pair would have to resolve the state inside the
+7.7 to 14.8 ns window.
+
+**Candidates.** Steady-state margins use Table 7-4. The first-K column
+shows the SOP-only sensitivity below. All margins are in ns.
+
+| Candidate | Reference, divider | `d` | Early | Late | Consecutive (vs 20) | Paired (vs 12) | First K (SOP-only) | Steady-state bit budget |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| **4x, 48 MHz (reference case)** | 48 MHz, /4 | 1 | 19.83 | 12.78 | **-7.22** | +0.78 | -12.22 | does not close |
+| 8 ticks, both edges of 48 MHz | 48 MHz, /4 | 3 | 29.21 | 22.15 | +2.15 | +10.15 | -2.85 | closes provisionally |
+| 6x, 72 MHz | 72 MHz, /6 | 2 | 26.78 | 19.72 | **-0.28** | +7.72 | -5.28 | unresolved |
+| 8x, 96 MHz | 96 MHz, /8 | 3 | 30.25 | 23.19 | +3.19 | +11.19 | -1.81 | closes provisionally |
+| 12x, 144 MHz | 144 MHz, /12 | 4 | 26.78 | 33.61 | +6.78 | +14.78 | +8.61 | closes provisionally |
+
+**Result (all provisional).** The 4x/48 MHz reference case does not close:
+with the measured `RXD` rise/fall asymmetry its consecutive margin is
+-7.22 ns, where the hand analysis had -0.17 ns. The 6x/72 MHz row is
+unresolved. At the binding corner `ss_-40c_2.97v`, the recorded J-to-K
+`RXD` fall delays are 11.93 and 11.32 ns. The two recorded fall/rise
+comparisons have 45-corner maxima of 7.06 and 5.83 ns. With the same
+strobe, the 6x consecutive margin is -0.28 ns under the larger maximum
+and +0.95 ns under the smaller one. This sensitivity reflects two edge
+histories in the record. Bounding the supported input conditions needs
+#573 and mismatch data.
+8x (96 MHz), 12x (144 MHz) and eight ticks from both edges of 48 MHz close
+the steady-state bit budget. The both-edges row is charged the proposed
+45-55% duty-cycle limit ("Fast-clock duty cycle under S1": 1.04 ns off both
+sides), which leaves it 2.15 ns. Any further duty distortion between the pin
+and the sampling flops comes out of that figure.
+
+**Clock cost.** Every candidate needs the S1 external clock and the §7 and
+DR-0004 amendments; 72, 96 and 144 MHz also change the reference frequency
+of the 48 MHz reference case. The nominal fast tick (20.83, 13.89, 10.42,
+6.94 ns at 4x, 6x, 8 ticks and 12x) is shorter than the archived whole-PHY
+critical period at `tt_025C_1v80` (23.47 ns) for every candidate. In the
+both-edges case, the half-cycle path also pays for clock-tree duty
+distortion. Gate 4 must time the selected partition.
+
+The reference flop count under "Timing, area and power budgets" yields
+2.94× baseline clock-pin edges per UTMI cycle for either 48 MHz scheme.
+The 72, 96 and 144 MHz references yield 3.99×, 5.03× and 7.12×. Each fast
+flop contributes one active clock edge per reference period. An added
+bank of `n` falling-edge flops at 48 MHz would contribute another `4 × n / 69` of
+baseline activity. Its size depends on the gate 4 mapping.
+
+The 96 and 144 MHz candidates ask the integrator for two and three times
+the 48 MHz reference respectively. The SAM D5x/E5x provides a 48 MHz USB
+generic clock with on-chip clock recovery, and the TI TUSB1210 accepts
+19.2 or 26 MHz with its own PLL. If gate 1 selects above 48 MHz, record
+which required margin the 48 MHz option could not meet and the
+integration cost of the selected reference.
+[Microchip SAM D5x/E5x, §38.5.3](https://onlinedocs.microchip.com/oxy/GUID-F5813793-E016-46F5-A9E2-718D8BCED496-en-US-15/GUID-99666338-E59C-4F8B-BB43-26CBEF83A451.html),
+[TI TUSB1210, §6.13](https://www.ti.com/document-viewer/lit/html/SLLSE09J/GUID-36088727-9851-4757-9BFF-056EEE8C0493)
+
+**First K.** The SOP-only sweep under "Initial SYNC acquisition" holds the
+closing K-to-J edge nominal and moves the opening J-to-K edge. The late
+SOP case gives a 58.33 ns first K at the pad. The table deducts the `RXD`
+asymmetry and the latest strobe, `(d + u)` ticks plus the proposed S1
+jitter and any duty allowance. Table 7-4 measures a consecutive interval
+from the previous transition, which here is the moved SOP edge. The
+earlier calculation stacked the full ±20 ns allowance on the ±25 ns
+displacement, counting the SOP shift twice and giving negative margins
+for every modeled strobe even at zero skew. The SOP-only figures measure
+sensitivity to that one edge displacement. First-K recognition stays open
+until gate 1 tests an actual SYNC acquisition rule across legal edge
+placements. Re-centering on a later SYNC edge (§7.1.14.1) starts the
+steady-state timing check at that edge.
+
+**How much the closing rows can absorb.** The binding term, the `RXD`
+asymmetry, comes from one stimulus. With `d` re-chosen, 8x stops closing
+above 10.25 ns, 1.45 times the recorded 7.06 ns; the both-edges row stops
+above 9.21 ns, 1.3 times; 12x stops above 20.67 ns, 2.9 times. The sibling PHY's
+[receiver edge-skew measurement](https://github.com/2AMLogic/sky130-usb2-phy/blob/1b715d8f/docs/bit-sync-budget.md)
+(§7: another PDK, schematic level, single-ended-to-`RXD` offsets and not
+this `RXD` rise/fall asymmetry) found its largest offsets and both-high
+interval roughly 1.8 to 2.3 times larger at 20 ns, 2.0 V than at 4 ns,
+1.3 V. If this asymmetry grows comparably, **neither 8-tick closing result
+is expected to survive #573**, and 12x's headroom is not assured.
+
+**Qualification at each rate.** At nominal tick spacing, the observed
+false SE1 after J-to-K can occupy 1 sample at 4x, 2 at 6 or 8 ticks, and
+3 at 12x. The full-swing record shows no false SE0 for those transitions.
+The sibling measurement above (§7) shows why the polarity must stay open
+over the USB envelope. With 20 ns edges and 1.3 V crossover, its SE outputs
+overlapped low for up to 2.56 ns. Whether a data strobe or UTMI
+`LineState` can see a false SE0 or SE1 requires #573's GF180 skew bounds
+and the selected qualifier's timing. Genuine SE0 reaches the SE outputs
+at the delays in the table. The record lacks SE0-to-`RXD` delay, which
+gate 3 needs to bound the EOP qualifier.
+
+**The committed matrix.** The script also models the current RTL sampler
+(one sample per bit at 12 MHz) as a free-running grid with no window and
+predicts each of the 864 cases of the
+[original matrix](../../verification/records/utmi-framing-functional/artifacts/20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json)
+from the host's edge times alone. A packet survives while every wire bit
+whose mis-sampling changes the decoded output is sampled exactly once: the
+SYNC and data bits, plus the two SE0 bits of the EOP together (the EOP
+needs two SE0 samples), with a slip on the last wire bit harmless (a
+repeated bit completes no byte and a dropped trailing stuffed zero removes
+no data). The prediction matches all 864 cases: 456 pass and 408 fail, no
+disagreement, and no verdict changes with the side on which a sample
+landing exactly on a host edge is read (the 108 phase-0 cases, which the
+matrix testbench itself does not claim). The matrix was measured on the
+12 MHz RTL with ideal digital inputs and holds no oversampled data; it is
+not evidence for or against any candidate above.
+
+**Open, with what is missing.**
+
+- *Metastability.* No characterized flip-flop data exists under `design/`
+  or `sim/`. Missing: the selected GF180 synchronizer flop cell; its
+  metastability constants (resolution time constant, aperture or
+  setup/hold window) at each supported corner; the settling-time budget
+  (fast tick less routing and setup) at the selected rate; the sample and
+  worst-case toggle rates; and the agreed target late-event rate. Until
+  they exist `u = 2` is an assumption on every row, and no late-event rate
+  or MTBF is claimed.
+- *Input conditions.* One ramp time and one crossover, both pads switching
+  together, delays at VDD/2 crossings only. Spec §6's driver limits span
+  4-20 ns (10-90 %) and 1.3-2.0 V. Complete #573's sweep and bound false
+  SE0 and SE1 before using these margins to select or quote a rate.
+  Output transition durations and the synchronizer flop's input threshold
+  are not in the record.
+- *`RXD` in the differential range.* The record drives full swing only.
+  `RXD` resolving J/K at 2.4/2.1 V and 2.1/2.4 V is unverified, and the
+  DR-0004 decision 4 amendment that makes `rxd` a digital input is
+  unsettled.
+- *Mismatch.* The skew record declares "Statistical convention: N/A", so
+  the asymmetry is corner-only. T1 item 6 does not let an analog partition
+  claim `not_applicable`
+  ([design-evidence tiers](https://github.com/2AMLogic/klayout-tools/blob/df2f981d/docs/design-evidence-tiers.md)),
+  so any rate that rests on this term needs Monte Carlo mismatch evidence.
+- *S1 limits.* The 1.0 ns jitter limits and the 45-55% duty-cycle limit are
+  proposals of this record, not measurements. The duty distortion of the
+  on-die clock tree, which the both-edges row also pays for, is not
+  characterized.
+
+Reproduce with `python3 scripts/rx_phase_budget.py` (`--json` for
+machine-readable output, `--skew-record` to point at a later record such as
+#573's, `--duty-allowance-ns` to override the both-edges row's limit).
 
 ## Faster-clock source, owner and UTMI relationship (proposed)
 
@@ -663,7 +889,15 @@ by that sign-off, with a decision record saying why.
    pair reads 1/1), and settle the DR-0004 decision 4 amendment that makes
    `rxd` a digital input. Include the S1 frequency tolerance and both jitter
    limits. Select the rate and S1 divider only if the combined budget
-   closes for the relevant transition patterns.
+   closes for the relevant transition patterns. The phase-error part of
+   this gate is computed by `scripts/rx_phase_budget.py` (issue #572), with
+   the proposed duty-cycle limit for a both-edges scheme; see
+   "Gate 1 phase-error budget, checked" above. At the larger observed skew,
+   4x misses, 6x is unresolved across the two observations, and the three
+   faster tick rates meet the steady-state budget provisionally. Eight
+   ticks from both edges of 48 MHz leave 1.04 ns less steady-state
+   margin than 8x at 96 MHz. First-K recognition awaits validation of the
+   acquisition rule.
 
    Set an acceptable system rate (events per operating hour) for any of the
    three input chains (`rxd`, `rxdp`, `rxdm`) to deliver a transition later
