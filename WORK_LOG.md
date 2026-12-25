@@ -11,6 +11,8 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-12-25
 
+- **PR #583**: test(verification): trace RX during the device's own TX and at the turnaround
+- **Issue #580** (closed): Trace what the receiver reports while the device transmits, and at the turnaround
 - **PR #574**: feat(scripts): check DR-0003's gate 1 phase-error budget against a skew record
 - **Issue #572** (closed): Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script
 
