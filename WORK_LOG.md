@@ -9,6 +9,11 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-25
+
+- **PR #574**: feat(scripts): check DR-0003's gate 1 phase-error budget against a skew record
+- **Issue #572** (closed): Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script
+
 ### 2026-12-24
 
 - **PR #577**: sim: receiver-skew: 45-corner record 20261224-132401-f4194dc, and a summary that names what it leaves out (#573)

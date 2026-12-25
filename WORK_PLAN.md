@@ -1,12 +1,12 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-24T15:31:26Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T03:31:12Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#574**: feat(scripts): check DR-0003's gate 1 phase-error budget against a skew record *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -30,7 +30,8 @@ _None._
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#579**: Repeat the differential receiver mismatch Monte Carlo on the extracted netlist
+- **#580**: Trace what the receiver reports while the device transmits, and at the turnaround
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -43,7 +44,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay
-- **#572**: Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script
 
 ## PRs Awaiting Review
 
@@ -55,7 +55,7 @@ PRs waiting on Judge (`loom:review-requested`).
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#574**: feat(scripts): check DR-0003's gate 1 phase-error budget against a skew record — closes #572 *(held: champion ratification hold)*
+_None._
 
 ## Proposed
 
@@ -63,7 +63,8 @@ Issues carrying `loom:curated`.
 
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay *(curated)*
-- **#572**: Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script *(curated)*
+- **#579**: Repeat the differential receiver mismatch Monte Carlo on the extracted netlist *(curated)*
+- **#580**: Trace what the receiver reports while the device transmits, and at the turnaround *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -80,15 +81,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
 | Important | 7 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 3 |
+| Approved PRs awaiting merge | 0 |
+| Curated | 4 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
