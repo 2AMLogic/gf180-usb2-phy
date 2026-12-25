@@ -117,7 +117,7 @@ def main(argv=None) -> int:
         d = args.workdir / variant
         d.mkdir(parents=True, exist_ok=True)
         deck = build_deck(tb, pdk, switch, offset_v)
-        (d / "body.spice").write_text(deck)
+        (d / "body.spice").write_bytes(deck.encode())
         provenance = {
             "variant": variant,
             "dut": tb.dut_path,
