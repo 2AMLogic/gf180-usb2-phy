@@ -108,6 +108,11 @@
       "toplevel": "usb_utmi_phy",
       "level": "rtl"
     },
+    "verification/request-usb-utmi-rx-during-tx.json": {
+      "module": "test_usb_utmi_rx_during_tx",
+      "toplevel": "usb_utmi_phy",
+      "level": "rtl"
+    },
     "verification/request-usb-utmi-txoe-gate-zero-delay.json": {
       "module": "test_usb_utmi_txoe",
       "toplevel": "usb_utmi_phy",
@@ -163,6 +168,10 @@
     {
       "path": "verification/test_usb_utmi_phy.py",
       "sha256": "sha256:19f9f6f58f808bdf18b329a16687a07dcf4f83947c470e36121100be564962c7"
+    },
+    {
+      "path": "verification/test_usb_utmi_rx_during_tx.py",
+      "sha256": "sha256:e021a32541ba47329c22efc4ac7d037c29c2ea823b3061c53e52ee73b33ca55b"
     },
     {
       "path": "verification/test_usb_utmi_txoe.py",
@@ -229,6 +238,10 @@
     {
       "path": "verification/request-usb-utmi-phy.json",
       "sha256": "sha256:67ae085b36887380c4f27b39ad3eb753d9039e175557238495ec7c6fb3714b92"
+    },
+    {
+      "path": "verification/request-usb-utmi-rx-during-tx.json",
+      "sha256": "sha256:13bea75d6b97071974da1522bfa6142c44dc58ebd20f478e0301d9c073f51b09"
     },
     {
       "path": "verification/request-usb-utmi-txoe-gate-zero-delay.json",
