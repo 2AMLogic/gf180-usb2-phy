@@ -2,8 +2,8 @@
 """Generate analog-block layout from committed klt layout plans (issue #25).
 
 For each selected plan under ``layout/analog/plans/``, run klayout-tools'
-netlist-driven layout-plan executor (Phase C), then finish the routing with
-the scripted channel router. A flat conductivity extraction checks each net
+netlist-driven layout-plan executor (Phase C) to generate and place the
+devices, then route every net with the scripted channel router. A flat conductivity extraction checks each net
 before it counts as routed. Run ``klt drc`` on the final GDS and report the
 results per block.
 
@@ -26,9 +26,18 @@ inputs and not of which blocks were selected or in what order. ``--check``
 reproduces all five committed streams. See ``layout/README.md`` and
 ``verification/records/analog-layout/`` for the measurement.
 
+klt does not route (issue #539). The executor's terminal ``compose()`` call
+is handed an empty ``connectivity[]``, and the list it would have carried is
+what the scripted router draws. Both routers drawing into one stream is what
+broke at klt 0.10.x: klt routed more nets than at 0.9.2, over the corridors
+the scripted pass assumes are free, and shorted every block. With one owner
+of the metal, a klt release that routes differently cannot change the wiring.
+A plan's ``routing`` fields other than ``routing.nets[<net>].width_um``
+therefore have no effect on the stream.
+
 Scripted routing: that geometry layer lives in ``gen_analog_routing.py`` (issue #372); see its docstring.
 A plan's ``routing.nets[<net>].width_um`` (klt 0.9.2) widens the metal-3
-track of a net the scripted pass completes, drawn first so its stubs are the
+track of that net, drawn first so its stubs are the
 shortest (issue #484: the driver's two internal output nets, which carry the
 whole 50 pF load current); the sidecar records the widths it drew. The generator
 asserts that and fails the run, naming the instance, if an origin is off-grid.
@@ -38,9 +47,9 @@ Body ties and pin labels (issue #346). klt's layout-plan executor derives
 ``_TERMINAL_SUFFIXES`` table has no bulk entry -- so a device **body** is
 never in a plan net and the contacted tap pads ``mos_array`` draws for
 gf180mcu's tap-distance rule stay floating. And the only labels a plan run
-leaves behind are the ones klt's own router writes: one per net it drew a
-leg for, partially-routed nets included, which is neither the schematic's
-port set nor a subset of it. LVS saw both: all five committed streams
+leaves behind are klt's own (at 0.9.2 one per net its router drew a leg
+for, partially-routed nets included), which is neither the schematic's port
+set nor a subset of it. LVS saw both: all five committed streams
 mismatched, with every PMOS body on its own anonymous well, every NMOS body
 on the deck-synthesized ``vsubs``, and internal nodes exported as pins.
 
@@ -190,8 +199,19 @@ def _stream_bbox_um(gds_path: str) -> dict | None:
     return {"x0": box.left, "y0": box.bottom, "x1": box.right, "y1": box.top}
 
 
-def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
+def _compose_module():
+    """The klt module whose ``compose`` name the layout-plan executor calls."""
     import klayout_tools.layout_plan_execute as lpe
+
+    if hasattr(lpe, "compose"):  # klt 0.9.2
+        return lpe
+    # klt >= 0.10.0 composes through layout_plan_ports (klayout-tools#8617).
+    import klayout_tools.layout_plan_ports as lpp
+
+    return lpp
+
+
+def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
     from klayout_tools.layout_plan import LayoutPlanError
     from klayout_tools.layout_plan_execute import (
         LayoutPlanExecuteError,
@@ -213,16 +233,20 @@ def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
 
     # The executor reports per-net pins by port *name* only; the absolute port
     # coordinates the scripted router needs live in the generator reports it
-    # hands to compose(), so observe that one call.
+    # hands to compose(), so observe that one call -- and take its
+    # connectivity[] away, so klt places the devices and draws no wire (#539).
     captured: dict = {}
-    original_compose = lpe.compose
+    compose_module = _compose_module()
+    original_compose = compose_module.compose
 
-    def _capturing_compose(compose_request, **kwargs):
+    def _capturing_compose(compose_request, *args, **kwargs):
         captured["request"] = compose_request
-        return original_compose(compose_request, **kwargs)
+        placement_only = dict(compose_request, connectivity=[])
+        placement_only.pop("routing", None)
+        return original_compose(placement_only, *args, **kwargs)
 
     result: dict = {"block": block, "plan": os.path.relpath(plan_path, REPO_ROOT)}
-    lpe.compose = _capturing_compose
+    compose_module.compose = _capturing_compose
     try:
         response = execute_layout_plan_document(
             request, request_dir=os.path.dirname(plan_path), work_dir=work_dir
@@ -234,21 +258,30 @@ def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
         result.update(status="ingest-failed", message=str(exc))
         return result
     finally:
-        lpe.compose = original_compose
+        compose_module.compose = original_compose
 
     with open(os.path.join(out_dir, f"{block}-layout-plan.json"), "w") as handle:
         json.dump(response, handle, indent=2)
         handle.write("\n")
 
-    nets = response.get("nets") or []
-    klt_routed = {net["net"] for net in nets if net.get("routed")}
+    if "request" not in captured:
+        _fail(
+            f"{block}: klt's executor never reached the observed compose() call "
+            "-- the generator does not know this klt version"
+        )
+    # klt was asked to route nothing, so the nets to route are the ones it
+    # derived for the call it was about to make.
+    nets = [
+        {"net": entry["net"], "pins": entry["pins"], "routed": False}
+        for entry in captured["request"].get("connectivity") or []
+    ]
+    response["nets"] = nets
     gds_path = os.path.join(out_dir, f"{block}.gds")
     routing = _complete_routing(
         klt_gds,
         gds_path,
         response,
-        captured.get("request"),
-        klt_routed,
+        captured["request"],
         _netlist_digest(plan_path, request),
         scripted_width_hints(request.get("routing")),
     )
@@ -261,7 +294,6 @@ def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
         device_group_count=len(response.get("device_groups") or []),
         net_count=len(nets),
         routed_net_count=len(routed_names),
-        klt_routed_net_count=len(klt_routed),
         unrouted_nets=sorted(net["net"] for net in nets if net["net"] not in routed_names),
         unmapped_netlist_nets=sorted(response.get("unmapped_netlist_nets") or []),
         # The committed stream's own envelope, measured from gds_path after
@@ -790,7 +822,8 @@ def _augmented_nets(response: dict, ties: dict) -> list[dict]:
             net = {"net": name, "pins": [], "routed": False}
             nets.append(net)
             by_name[name] = net
-        net["pins"].extend(pins)
+        # klt >= 0.10.0 binds one tap pad per group itself (klayout-tools#5546).
+        net["pins"].extend(pin for pin in pins if pin not in net["pins"])
     return nets
 
 
@@ -864,11 +897,10 @@ def _complete_routing(
     out_gds: str,
     response: dict,
     compose_request,
-    klt_routed: set[str],
     digest: dict,
     hints: tuple[dict[str, float], dict[str, list[str]]] | None = None,
 ) -> dict:
-    """Check origins, tie every body, route the nets klt left open, label the
+    """Check origins, tie every body, route every net, label the
     schematic's ports, re-verify every net, write ``out_gds``.
 
     ``hints`` is the plan's ``routing.nets`` as
@@ -906,8 +938,6 @@ def _complete_routing(
     ties = pin_map["ties"]
     tie_problems = pin_map["problems"]
     nets = _augmented_nets(response, ties)
-    # A net klt already routed still has to be re-drawn once it gains a tap
-    # pad: klt's own route reaches the device terminals only.
     dev_m1 = _device_region(geo, top, M1)
     # Strap each group's tap pads together in metal-1 where the drawn routes
     # leave room: the router then owes an escape stub only for pads the strap
@@ -927,7 +957,7 @@ def _complete_routing(
         for net in nets
     ]
     routed = _route_scripted(
-        geo, top, route_nets, ports, force=set(ties), dev_m1=dev_m1, widths=widths
+        geo, top, route_nets, ports, dev_m1=dev_m1, widths=widths
     )
     check = _connectivity(geo, top, nets, ports)
     labels = _write_pin_labels(geo, top, dev_m1, digest, pin_map, ports)
@@ -941,12 +971,14 @@ def _complete_routing(
         for net, keys in sorted(unsupported.items())
         if routed["nets"].get(net, {}).get("scripted")
     ]
-    methods = {"klt-plan": 0, "scripted": 0}
-    for net in nets:
-        if net["net"] in klt_routed and net["net"] not in ties:
-            methods["klt-plan"] += 1
-        elif routed["nets"].get(net["net"], {}).get("scripted"):
-            methods["scripted"] += 1
+    # "klt-plan" is always 0 (#539). The key stays because the sidecar and
+    # signoff/inventories.py account for every net across both methods.
+    methods = {
+        "klt-plan": 0,
+        "scripted": sum(
+            bool(routed["nets"].get(net["net"], {}).get("scripted")) for net in nets
+        ),
+    }
     return {
         "routed": check["routed"],
         "shorts": check["shorts"],

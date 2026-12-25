@@ -164,6 +164,17 @@ GDS.
 
 ### Outcome per block (issues #251, #252)
 
+> **The generator now routes every net itself (issue #539).** klt generates
+> and places the devices and is asked to route nothing. The committed streams
+> below are still the klt 0.9.2 delivery of the earlier generator, in which
+> klt routed some nets, so `gen_analog_layout.py --check` **exits 3 on all
+> five blocks** until they are re-delivered with the klt pin move (PR #540).
+> To reproduce the committed streams, run `--check` from revision `dfd6947f`.
+> At klt 0.9.2 and 0.10.10 the new generator routes all nets of all five
+> blocks, DRC-clean and LVS `match`, into scratch directories; see
+> [`verification/records/analog-layout/`](../verification/records/analog-layout/records/).
+> The table and the track-width notes below describe the committed streams.
+
 | Block | GDS | Nets routed | By klt-plan / scripted | DRC (`klt drc --deck gf180mcu`) |
 |---|---|---|---|---|
 | `differential_driver` | `layout/analog/differential_driver.gds` | 20/20 | 4 / 16 (2 / 18 before issue #484) | **clean** (0) |
