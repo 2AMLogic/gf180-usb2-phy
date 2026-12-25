@@ -30,11 +30,18 @@ temperature and supply axes (the same 45 points as
 ``sim/diff-receiver-sensitivity``), so the MC results are combined with, not
 instead of, the process corners.
 
-    python3 sim/diff-receiver-mc/build_requests.py WORKDIR [--n N] [--seed S]
+    python3 sim/diff-receiver-mc/build_requests.py WORKDIR [--n N] [--seed S] [--dut PATH]
+
+``--dut`` swaps the netlist under test (the post-layout extraction) without
+editing the testbench; without it the bench's own schematic netlist is used.
+Each variant directory also gets ``deck-provenance.json``, which ties the DUT's
+path and sha256 to the sha256 of the generated ``body.spice``: the DUT is
+inlined, so a `klt` report alone does not say which netlist was simulated.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -96,10 +103,12 @@ def main(argv=None) -> int:
     ap.add_argument("--timeout-s", type=int, default=mc_requests.DEFAULT_TIMEOUT_S,
                     help="options.timeout_s per unit (size from a measured fleet pilot)")
     ap.add_argument("--variant", choices=sorted(VARIANTS), action="append",
-                    help="write only this variant (repeatable); default both")
+                    help="write only this variant (repeatable); default all")
+    ap.add_argument("--dut", help="netlist under test (repo-relative or absolute); "
+                    "default: the bench's own schematic netlist")
     args = ap.parse_args(argv)
 
-    tb = tb_mod.load(SOURCE_TB)
+    tb = tb_mod.load(SOURCE_TB, dut=args.dut)
     pdk = find_pdk()
     manifest = json.loads((SOURCE_TB / "testbench" / "tb.json").read_text())
     for variant, (switch, offset_v) in VARIANTS.items():
@@ -107,7 +116,16 @@ def main(argv=None) -> int:
             continue
         d = args.workdir / variant
         d.mkdir(parents=True, exist_ok=True)
-        (d / "body.spice").write_text(build_deck(tb, pdk, switch, offset_v))
+        deck = build_deck(tb, pdk, switch, offset_v)
+        (d / "body.spice").write_bytes(deck.encode())
+        provenance = {
+            "variant": variant,
+            "dut": tb.dut_path,
+            "dut_sha256": tb.dut_sha256,
+            "dut_provenance_class": tb.dut_provenance_class,
+            "body_spice_sha256": hashlib.sha256(deck.encode()).hexdigest(),
+        }
+        (d / "deck-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         (d / "request.json").write_text(
             json.dumps(mc_requests.build_request(tb, pdk, manifest, args.n, args.seed, args.timeout_s), indent=2) + "\n"
         )
