@@ -54,16 +54,22 @@
 // top-level wrapper drives this low while already mid-packet (RX_ACTIVE),
 // so a SYNC-shaped byte value appearing inside payload/CRC data (a false
 // positive is not actually possible against a strict 8-bit match starting
-// from a clean idle run, but `enable` also gives a well-defined "not
+// from idle, but `enable` also gives a well-defined "not
 // currently searching" state for `line_state`-adjacent reasoning in the
 // wrapper). While `enable` is low the match state is held at zero, so
 // re-enabling always starts a fresh search rather than resuming a stale
 // partial match.
 //
+// A run longer than seven 0s: any run of seven or more 0s followed by a 1
+// ends in SYNC, so the state holds at 7 on a further 0 rather than
+// restarting. This matters at the turnaround (issue #582): after SE0 the
+// EOP's J decodes as a 0 if the last data level was K, and with no idle bit
+// time before the next SYNC that extra 0 runs straight into SYNC's seven.
+//
 // A byte value that does not match SYNC (malformed/missing SYNC, or line
 // noise) simply never produces `sync_valid` -- there is deliberately no
-// separate "bad sync" error output. The match state restarts from the
-// first sample that could itself begin a fresh match (this pattern's first
+// separate "bad sync" error output. On a mismatch the match state restarts
+// from the first sample that could itself begin a fresh match (this pattern's first
 // bit is 0, so any 0 sample restarts a 1-bit-deep match), which is the
 // standard behavior for a fixed-pattern correlator and is enough for this
 // receiver: a byte that never matches simply never asserts `RxActive`
@@ -132,12 +138,14 @@ module usb_sync_detector (
           end else begin
             match <= match + 4'd1;
           end
-        end else begin
+        end else if (match != 4'd7) begin
           // Mismatch: restart. If this sample itself equals SYNC's first
           // bit (0) it can begin a fresh match immediately; otherwise back
           // to a clean search.
           match <= (data_bit == expected_bit(3'd0)) ? 4'd1 : 4'd0;
         end
+        // Otherwise match == 7 and this is one more 0: the last seven
+        // samples are still all 0, so hold at 7 (issue #582).
       end
       // data_valid low: hold match state across the gap (mirrors
       // usb_bit_stuffer/usb_bit_destuffer's own "idle holds the run count"

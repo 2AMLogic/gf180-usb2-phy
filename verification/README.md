@@ -160,9 +160,10 @@ list in issue #328).
   cocotb *characterization* (issue #580) of what the receive outputs of the
   same `rtl/usb_utmi_phy.v` do while the device transmits (looped back), at
   the turnaround to a host packet, and across a UTMI `Reset` abort. The
-  asserted clock counts describe the present 12 MHz pipeline, including the
-  missed packet at gap 0 (#582); a change to that behavior is meant to fail
-  here. The table is in `spec/decisions/0003`.
+  asserted clock counts describe the present 12 MHz pipeline; a change to
+  that behavior is meant to fail here. It also checks that a host packet at
+  gap 0 is received whole after a device or host packet (#582). The table is
+  in `spec/decisions/0003`.
 
 - `test_usb_rx_clock_tolerance.py` / `request-usb-rx-clock-tolerance.json`
   — cocotb *characterization* (issue #108) of `rtl/usb_utmi_phy.v`'s RX

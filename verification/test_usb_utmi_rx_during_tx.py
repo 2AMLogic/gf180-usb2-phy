@@ -86,10 +86,10 @@ GAPS = range(0, 17)
 # Per device packet: the line level of its last data cell (the cell before the
 # first SE0), and the smallest swept gap from which every gap receives the host
 # packet whole. After a packet that ends on K, the J of its EOP decodes as a 0;
-# at gap 0 that 0 runs straight into the SYNC's seven 0s and usb_sync_detector
-# restarts its match too late, so the host packet is missed.
+# at gap 0 that 0 runs straight into the SYNC's seven 0s, and usb_sync_detector
+# holds its match through the extra 0 (issue #582).
 LAST_LEVEL = {"one byte": K_CELL, "bit stuffing": J_CELL, "long": K_CELL}
-MIN_WHOLE_GAP = {"one byte": 1, "bit stuffing": 0, "long": 1}
+MIN_WHOLE_GAP = {"one byte": 0, "bit stuffing": 0, "long": 0}
 
 HOST_TAIL = 14  # idle J cells after the host's EOP
 
@@ -284,13 +284,35 @@ async def test_turnaround_without_device_eop_loses_host_packet(dut):
         for gap in GAPS:
             trace, txoe_fall = await _turnaround(dut, payload, gap, remove_eop=True)
             what = f"{name} gap {gap}"
-            # (At gap 0 after a K-ending packet the host packet is lost even
-            # with the EOP; the other gaps and packets carry this control.)
             assert not _host_packet_received_whole(trace, payload), what
             packets = _packets(trace)
             assert len(packets) == 1, f"{what}: {packets}"
             # Still in the device's packet when the host's SYNC has ended.
             assert all(trace["active"][10:txoe_fall + gap + 8]), what
+
+
+@cocotb.test()
+async def test_host_packet_at_gap_0_after_host_packet(dut):
+    """Two host packets with no idle cell between the first one's EOP and the
+    second's SYNC, the first ending on K or on J (issue #582). Both are
+    received whole."""
+    await _start_clock(dut)
+    seen = set()
+    for name, payload in PACKETS.items():
+        await _reset(dut)
+        first = _rx_frame_cells(_good_body(payload))
+        seen.add(first[first.index(SE0_CELL) - 1])
+        trace = _new_trace()
+        await base._drive_rx_cells(
+            dut,
+            [J_CELL] * HOST_TAIL + first + _rx_frame_cells(_good_body(HOST_PAYLOAD)) + [J_CELL] * HOST_TAIL,
+            trace,
+        )
+        assert not any(trace["error"]), f"{name}: RxError"
+        packets = _packets(trace)
+        assert [p[2] for p in packets] == [payload, HOST_PAYLOAD], f"{name}: {packets}"
+        assert packets[-1][1] is not None, f"{name}: second packet left open"
+    assert seen == {J_CELL, K_CELL}, f"first packets end on {seen}"
 
 
 async def _abort(dut, payload, at, hold):

@@ -31,7 +31,7 @@
     },
     {
       "path": "rtl/usb_sync_detector.v",
-      "sha256": "sha256:1f69da425fec809895fbdeb61e1d308379ddabc9aa0ecb10bf2f88f8fa88cbdc"
+      "sha256": "sha256:8fabe043b6de4bc9bef1617fd73e378991cf04048953f9c9be119faed812c14e"
     },
     {
       "path": "rtl/usb_utmi_phy.v",
@@ -58,12 +58,6 @@
     {
       "path": "rtl/common/usb_nrzi_encoder.v",
       "sha256": "sha256:9ab1f95a877aab538d13784fa02e7c260d173cac851b4c9e9fa78d25ea01bf39"
-    }
-  ],
-  "gate_level_netlist": [
-    {
-      "path": "layout/digital/usb_utmi_phy_routed.v",
-      "sha256": "sha256:758af45eb102380a3b2e6abf7cbfdce8773a8d0c081272ad0e286d07bfab116b"
     }
   ]
 }

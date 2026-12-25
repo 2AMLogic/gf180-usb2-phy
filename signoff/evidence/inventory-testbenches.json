@@ -163,7 +163,7 @@
     },
     {
       "path": "verification/test_usb_sync_detector.py",
-      "sha256": "sha256:27603a53eb9715788a3b3c123c1819f17134f20397b0088cfd9bfd46490bb7f8"
+      "sha256": "sha256:edd238d059df9d13280c0d133d789deb3ad897fd6010ed7dda48e4cf0cb00f6a"
     },
     {
       "path": "verification/test_usb_utmi_phy.py",
@@ -171,7 +171,7 @@
     },
     {
       "path": "verification/test_usb_utmi_rx_during_tx.py",
-      "sha256": "sha256:e021a32541ba47329c22efc4ac7d037c29c2ea823b3061c53e52ee73b33ca55b"
+      "sha256": "sha256:5eac1546fc9686da633fdfd7a2d2d54a485d556d0160d4730a84f77fb965b619"
     },
     {
       "path": "verification/test_usb_utmi_txoe.py",

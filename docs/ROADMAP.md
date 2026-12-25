@@ -11,6 +11,11 @@ which has no statistical row). The three `unmet` rows are all in the analog
 partition; closing them gives 21 `met` and one `not_applicable`, and that is
 the target.
 
+**Since 2026-12-25 (#582):** the RTL moved ahead of the digital layout, so the
+manifest withdraws the `2`, `3`, `4`, `5`, `7` and `11` `.digital` citations.
+The frozen report reads 12 of 22 `met` until #586 regenerates the digital
+chain. The counts and digital `met` statements below predate that.
+
 Status as of 2026-12-21, `main` @ `31fa9bef`.
 
 This file orders the work; it is not evidence. The verdict of record stays the

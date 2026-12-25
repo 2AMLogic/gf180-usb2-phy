@@ -716,16 +716,19 @@ checking every byte.
 
 | Device packet | Last data level | Smallest gap received whole (and all above, to 16) |
 |---|---|---:|
-| one byte | K | 1 |
+| one byte | K | 0 |
 | bit stuffing | J | 0 |
-| long | K | 1 |
+| long | K | 0 |
 
-At gap 0 after a packet that ends on K, the host packet is missed whole: no
-`RxActive`, `RxValid` or `RxError`. The EOP's J decodes as a 0 there, and
-`usb_sync_detector` then sees eight 0s before SYNC's 1 and restarts too late
-(filed as #582). The USB 2.0 §7.1.18 minimum inter-packet delay of 2 bit
-times would put gap 0 out of bounds; that figure is **not verified** against
-the primary text, and `spec/` has no minimum-gap row.
+When first traced (#580), the host packet was missed whole at gap 0 after a
+packet that ends on K: no `RxActive`, `RxValid` or `RxError`. The EOP's J
+decodes as a 0 there, so `usb_sync_detector` saw eight 0s before SYNC's 1 and
+restarted too late. #582 makes the detector hold its match through a longer
+run of 0s, and the table above is the behaviour after that change. It is RTL
+simulation; the committed gate-level netlist predates the change. The USB 2.0
+§7.1.18 minimum inter-packet delay of 2 bit times would put gap 0 out of
+bounds; that figure is **not verified** against the primary text, and `spec/`
+has no minimum-gap row.
 
 Negative control: with J in place of the device's two SE0 cells, no swept gap
 delivers the host packet. `RxActive` stays high from the device's packet
@@ -1105,3 +1108,6 @@ and the zero-delay and SDF gate-level runs (#93, #53).
 - **2026-12-25 (issue #580)**: adds the baseline trace of RX during the
   device's own TX and at the turnaround, as gate 3 evidence. Status,
   options and gates are unchanged.
+- **2026-12-25 (issue #582)**: updates the turnaround table after the SYNC
+  detector change: all three device packets are followed by a whole host
+  packet from gap 0. Status, options and gates are unchanged.

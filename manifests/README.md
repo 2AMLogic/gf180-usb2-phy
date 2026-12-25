@@ -61,6 +61,17 @@ draws it exactly.
 
 ## Citations — what is cited, and why
 
+**The digital physical chain is not cited (issues #582, #586).**
+`rtl/usb_sync_detector.v` changed after the #131 regeneration, and the digital
+layout, routed netlist, DRC, LVS, ERC, STA and gate-level evidence were not
+regenerated. The manifest therefore cites nothing for `2.digital`,
+`3.digital`, `4.digital`, `5.digital`, `7.digital` and `11.digital`, and the
+frozen report grades them `unmet`/`no_evidence` (12/22 `met`, was 18/22). The
+1.digital inventory no longer lists the routed netlist. The per-item
+descriptions of those six rows below, and any counts that include them,
+describe the citations as they stood before and as #586 is to restore them
+from regenerated artifacts.
+
 Several manifest entries carry citations, each pinned to the cited
 envelope's recorded input revision (`content_hash`). Of the
 single-envelope ones below, 3.digital and 4.digital were verified fresh
@@ -650,7 +661,8 @@ diff /tmp/fresh.json manifests/t1-signoff-report.json   # regeneration = update 
 ```
 
 Exit `0` means every T1 item met (this repo is **not** there:
-exit `3`, `tier: null`, `18/22` item-rows met at the time of freezing —
+exit `3`, `tier: null`, `12/22` item-rows met since the #582 change withdrew six
+digital citations (above). Before that it was `18/22` —
 3.digital, 4.analog, 4.digital, 5.digital, 6.analog, 7.digital, 11.analog
 and 11.digital, plus item 8 in both partitions and the artifact-anchored
 rows 1.analog, 1.digital, 2.analog, 2.digital and items 9 and 10 in both

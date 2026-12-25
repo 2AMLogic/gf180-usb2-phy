@@ -15,7 +15,7 @@ This file is *input* to `klt functional-verification` (see
 """
 
 import cocotb
-from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge
+from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer
 
 from cocotb_helpers import start_clock as _start_clock
 
@@ -133,3 +133,22 @@ async def test_mismatch_then_restart_matches_on_second_attempt(dut):
     assert pulses == [0, 0, 0, 0, 0, 0, 0, 1], (
         f"second, clean attempt did not match: {pulses}"
     )
+
+
+@cocotb.test()
+async def test_long_zero_run_then_one_matches(dut):
+    """Eight or more 0s then a 1 still end in SYNC (issue #582): the last
+    seven 0s plus that 1 are the pattern. After a packet that ends on K, the J
+    of its EOP decodes as one such extra 0."""
+    await _start_clock(dut)
+    for zeros in (8, 9, 14, 15, 20):
+        await _reset(dut)
+        pulses = await _feed(dut, [0] * zeros)
+        assert not any(pulses), f"{zeros} zeros: premature sync_valid: {pulses}"
+
+        # Present the closing 1: `sync_next` is combinational on this clock.
+        dut.data_bit.value = 1
+        await Timer(1, "ns")
+        assert int(dut.sync_next.value) == 1, f"{zeros} zeros: no sync_next"
+        assert await _step(dut, valid=1, bit=1) == 1, f"{zeros} zeros: no sync_valid"
+        assert await _step(dut, valid=1, bit=1) == 0, f"{zeros} zeros: second pulse"
