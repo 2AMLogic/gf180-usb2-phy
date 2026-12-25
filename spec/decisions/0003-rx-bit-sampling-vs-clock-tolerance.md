@@ -675,7 +675,68 @@ DR-0004 amendment.
   owns it (below). The baseline RX pipeline is not `txoe`-gated:
   `rx_receiving` is armed from `sync_next` and cleared only by `eop_pulse`
   or `bus_reset` (`rtl/usb_utmi_phy.v:605-621`), and `txoe` only enables the
-  driver (`rtl/usb_utmi_phy.v:490`).
+  driver (`rtl/usb_utmi_phy.v:490`). The baseline was traced later (issue
+  #580, next section); the fast domain is still untraced.
+
+## RX during the device's own TX: the present 12 MHz pipeline (issue #580)
+
+Evidence for gate 3. It is the behavior of the **baseline** RTL, not of the
+proposed fast-domain receiver, so gate 3 stays open for the fast domain.
+The counts are asserted by `verification/test_usb_utmi_rx_during_tx.py`
+(RTL, zero delay; run by `npm run test`).
+
+**Line model.** `txdp`/`txdm` of each clock cell are copied to `rxdp`/`rxdm`
+in the middle of the same cell and sampled at the edge that ends it. There
+is no wire, driver or receiver delay and no skew, and the counts depend on
+this. One clock is one bit time. Clock 0 is the first cell with `txoe` high
+(the first SYNC K); "rises at n" means the output first reads 1 in cell n,
+"falls at n" that it first reads 0 there.
+
+**The receiver reports the device's own packet as a received packet.**
+
+| Device packet | `TxReady` reads 1, `txoe` high | First SE0 | `txoe` falls | `RxActive` rises / falls | `RxValid` pulses | `RxError` |
+|---|---|---:|---:|---|---|---|
+| one byte (`0x55`) | 14 | 16 | 19 | 10 / 20 | 19 | never |
+| bit stuffing (`00 FF FF 3C 01`) | 14, 23, 32, 40, 48 | 50 | 53 | 10 / 54 | 19, 28, 37, 45, 53 | never |
+| long (64 bytes, `(7i+3) mod 256`) | 14 + 8i (i = 0..35), then 304 + 8i (i = 0..27) | 522 | 525 | 10 / 526 | 19 + 8i (i = 0..35), then 309 + 8i (i = 0..27) | never |
+
+- Each byte's `RxValid` comes 5 clocks after the `TxReady` cell listed for
+  it.
+- At the end of the packet, `RxActive` falls 4 clocks after the first SE0
+  cell and **1 clock after `txoe` falls**. The last `RxValid` is in the
+  clock where `txoe` falls. So `txoe` alone does not mask the echo: the last
+  byte and the end of `RxActive` arrive after the driver is released. An
+  integrator ignores the whole `RxActive` episode that opens while `txoe`
+  is high.
+
+**Turnaround.** The gap is the number of idle J bit times between the last
+cell of the device's EOP (its J, the last cell with `txoe` high) and the
+host's first SYNC K. Gaps 0 to 16 were swept with host packet `69 FF 00 FC`,
+checking every byte.
+
+| Device packet | Last data level | Smallest gap received whole (and all above, to 16) |
+|---|---|---:|
+| one byte | K | 1 |
+| bit stuffing | J | 0 |
+| long | K | 1 |
+
+At gap 0 after a packet that ends on K, the host packet is missed whole: no
+`RxActive`, `RxValid` or `RxError`. The EOP's J decodes as a 0 there, and
+`usb_sync_detector` then sees eight 0s before SYNC's 1 and restarts too late
+(filed as #582). The USB 2.0 §7.1.18 minimum inter-packet delay of 2 bit
+times would put gap 0 out of bounds; that figure is **not verified** against
+the primary text, and `spec/` has no minimum-gap row.
+
+Negative control: with J in place of the device's two SE0 cells, no swept gap
+delivers the host packet. `RxActive` stays high from the device's packet
+through the host's SYNC, and only one `RxActive` episode is seen.
+
+**UTMI `Reset` abort.** `Reset` was raised in every clock of the one-byte and
+bit-stuffing transmissions (SYNC through the EOP J), for 1 and for 3 clocks.
+Raised in clock n, `txoe`, `RxActive`, `RxValid` and `RxError` all read 0
+from clock n + 1. Bytes whose `RxValid` was at n or earlier have been
+delivered and no others follow. A host packet sent after an idle line is
+received whole. The long packet and short gaps after an abort were not swept.
 
 ## Input synchronization: what #123 measured, and what it cannot show
 
@@ -1041,3 +1102,6 @@ and the zero-delay and SDF gate-level runs (#93, #53).
   timing and activity measurements needed for gate 4. Checks the USB
   source limits and makes the SYNC drift interval explicit. Status stays
   Proposed.
+- **2026-12-25 (issue #580)**: adds the baseline trace of RX during the
+  device's own TX and at the turnaround, as gate 3 evidence. Status,
+  options and gates are unchanged.
