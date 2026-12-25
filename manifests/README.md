@@ -61,6 +61,15 @@ draws it exactly.
 
 ## Citations — what is cited, and why
 
+**The digital physical chain is behind the RTL (issue #582).**
+`rtl/usb_sync_detector.v` changed after the #131 regeneration. The digital
+layout, routed netlist, and the DRC, LVS, ERC, STA and gate-level evidence
+cited below were not regenerated: they describe the earlier detector. Their
+`met` grades are claims about those artifacts, not about the current RTL. The
+1.digital inventory hashes the current RTL next to the earlier routed netlist;
+it does not show that one was built from the other. The 5.digital functional
+envelopes predate the change too.
+
 Several manifest entries carry citations, each pinned to the cited
 envelope's recorded input revision (`content_hash`). Of the
 single-envelope ones below, 3.digital and 4.digital were verified fresh
