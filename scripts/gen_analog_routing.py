@@ -1,8 +1,8 @@
 """Scripted routing for the analog-block layout generator (issues #251, #372).
 
 The geometry layer extracted from ``gen_analog_layout.py``: after klt's
-layout-plan executor has placed and routed what it can, this module completes
-every net it left unrouted with a scripted channel route and re-proves the
+layout-plan executor has placed the devices, this module draws every net
+(klt is asked to route none, issue #539) with a scripted channel route and re-proves the
 result (flat conductivity extraction plus KLayout's own LayoutToNetlist).
 ``gen_analog_layout.py`` imports everything public here; nothing in this
 module imports back from it. The on-grid origin assertion stays in
@@ -22,14 +22,13 @@ pin x. No device is moved or re-sized. klt 0.9.0 places instance origins on the
 0.005 um manufacturing grid (klayout-tools#4202, PR #4244); the generator
 
 Per-net track width (issue #484). A plan may declare
-``routing.nets.<net>.width_um`` (klt 0.9.2, klayout-tools#5094) for a net
-klt's own router leaves unrouted; the scripted route honours it on that
+``routing.nets.<net>.width_um`` (klt 0.9.2, klayout-tools#5094); the scripted route honours it on that
 net's metal-3 track, drawn first so it sits in the gap between the device
 row and whatever lies below it and its stubs are the shortest. Two such
 tracks that clear each other in x share that row instead of stacking. The
 stubs stay at ``WIRE_UM``: they leave 0.42 um strips 0.86 um from a
 neighbour's stub. Every other field of a ``routing.nets`` entry steers klt's
-own router only, so :func:`scripted_width_hints` reports it rather than
+own router only, which does not run, so :func:`scripted_width_hints` reports it rather than
 letting a plan believe it took effect. A plan that declares no width routes
 exactly as before -- origin, pitch and order -- which is what keeps the
 other committed streams reproducing.
