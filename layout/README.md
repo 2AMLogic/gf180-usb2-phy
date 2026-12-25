@@ -10,7 +10,10 @@ because they landed at very different maturity (issue #25, T1 checklist item
 > this layout was built. The GDS, DEF, routed netlist, and the DRC, LVS, ERC,
 > STA and gate-level results measured on them describe the earlier detector,
 > which misses a packet that starts at gap 0 after a K-ending packet. None of
-> them covers the current RTL; that needs a digital regeneration.
+> them covers the current RTL; that needs a digital regeneration (issue #586).
+> Until then the signoff manifest cites none of them, and those rows read
+> `unmet`. The DRC-clean and LVS-matched statements below are about the
+> earlier layout.
 
 `usb_utmi_phy.gds` / `usb_utmi_phy.def` / `usb_utmi_phy_routed.v` — the real
 PHY digital logic (`rtl/usb_utmi_phy.v` and every submodule it instantiates:

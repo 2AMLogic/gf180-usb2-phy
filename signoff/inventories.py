@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audited inventories behind T1 items 1, 2.analog, 2.digital, 8, 9 and 10.
+"""Audited inventories behind T1 items 1, 2.analog, 8, 9 and 10.
 
 `klt signoff` (>= 0.7.0) accepts a `kind: generic` envelope for these items
 when it is bound to an audited artifact: the envelope declares
@@ -14,8 +14,7 @@ for it this module is only the envelope's writer and the binding's verifier:
 `verify_item` checks the manifest pin, the envelope's declared path and the
 recomputed hash against the live file.
 
-So the artifacts bound here (except the routed GDS of 2.digital, which is
-bound directly) are inventories that carry the sha256 of every member file,
+So the artifacts bound here are inventories that carry the sha256 of every member file,
 and this module is both their only writer and their verifier:
 
 * `build_*` derives an inventory from the tree and **raises** when the audit
@@ -53,10 +52,7 @@ SPEC = "spec/usb2-device-phy.md"
 ENV_DOC = "docs/environment-setup.md"
 SETUP_ENV = "scripts/setup-env.sh"
 HARNESS_README = "sim/harness/README.md"
-GDS_TOP = "layout/digital/usb_utmi_phy.gds"
-ROUTED_NETLIST = "layout/digital/usb_utmi_phy_routed.v"
 SYNTH_REQUEST = "flow/request-usb-utmi-phy-synth.json"
-PAR_REQUEST = "flow/request-usb-utmi-phy-par.json"
 ANALOG_PROVENANCE = "layout/analog/provenance.json"
 ANALOG_PLAN_GLOB = "layout/analog/plans/*.json"
 
@@ -239,7 +235,6 @@ def build_digital_design_inventory(root: Path = REPO_ROOT) -> dict:
         },
         "rtl": _members(root, rtl),
         "rtl_vendored": _members(root, vendored + ["reuse.lock.json"]),
-        "gate_level_netlist": _members(root, [ROUTED_NETLIST]),
     }
 
 
@@ -573,11 +568,6 @@ ITEMS: dict[str, Item] = {
         title="Layout (analog partition)",
         builder=build_analog_layout_inventory,
     ),
-    "2.digital": Item(
-        artifact=GDS_TOP,
-        envelope="signoff/evidence/t1-item-2-digital-layout.json",
-        title="Layout (digital partition)",
-    ),
     "8": Item(
         artifact="docs/characterization-report.md",
         envelope="manifests/item8-characterization.json",
@@ -596,25 +586,6 @@ ITEMS: dict[str, Item] = {
         builder=build_hygiene_inventory,
     ),
 }
-
-
-def _layout_summary(root: Path) -> str:
-    if not (root / GDS_TOP).is_file():
-        raise AuditError(f"{GDS_TOP} is missing")
-    for rel in (PAR_REQUEST, "layout/digital/usb_utmi_phy.def", ROUTED_NETLIST):
-        if not (root / rel).is_file():
-            raise AuditError(f"{rel} is missing")
-    return (
-        f"Routed layout of the digital partition: {GDS_TOP}, bound by hash (the same GDS "
-        "the item 3.digital DRC and item 11.digital supply-ERC citations were run on). "
-        f"Its committed P&R flow is {PAR_REQUEST} (klt place-and-route; the pinned grader "
-        "binds a single input path, so the flow request is named here and is not itself "
-        "hash-bound; the item 11.digital place-and-route citation records the run). "
-        "This asserts the routed layout artifact exists and is the one the committed DRC "
-        "and ERC reports describe. " + _NOT_RERUN + " It does not assert area or timing, "
-        "and says nothing about the analog partition: the routed analog streams are cited "
-        "separately by item 2.analog."
-    )
 
 
 # Claims an envelope must explicitly disclaim, beyond the generic tail.
@@ -658,8 +629,6 @@ def build_envelope(root: Path, key: str) -> dict:
     artifact = record.artifact
     if key == "8":
         summary = _ITEM8_SUMMARY
-    elif key == "2.digital":
-        summary = _layout_summary(root)
     else:
         inv = json.loads(_read(root, artifact))
         if key == "1.analog":
@@ -671,9 +640,9 @@ def build_envelope(root: Path, key: str) -> dict:
         elif key == "1.digital":
             what = (
                 f"{len(inv['rtl'])} RTL sources, {len(inv['rtl_vendored'])} vendored files "
-                "under rtl/common/, the synthesis request and the routed gate-level netlist "
-                "item 4.digital LVS compares against (synthesis needs yosys and the PDK; not "
-                "run in CI)"
+                "under rtl/common/ and the synthesis request (synthesis needs yosys and the PDK; "
+                "not run in CI). The routed netlist is not listed: it predates the current "
+                "RTL (issue #586)"
             )
         elif key == "2.analog":
             what = (
@@ -728,7 +697,6 @@ def write_all(root: Path = REPO_ROOT) -> dict[str, str]:
     # Build everything before writing anything, so a failed audit leaves the
     # previous (honest) files untouched.
     built = {key: item.builder(root) for key, item in ITEMS.items() if item.builder is not None}
-    _layout_summary(root)
     (root / "signoff" / "evidence").mkdir(parents=True, exist_ok=True)
     for key, inventory in built.items():
         (root / ITEMS[key].artifact).write_text(dump_json(inventory))

@@ -8,19 +8,11 @@
     },
     "1.digital": {
       "file": "signoff/evidence/t1-item-1-digital-design-sources.json",
-      "content_hash": "sha256:1c8787e975a16afad38970a7325b1f2cbae9903b03d22e7689b338b73f668244"
+      "content_hash": "sha256:ab33c5c3f52be45f2f6765ae355725eec708bd55946f73ca476e28273886cc9e"
     },
     "2.analog": {
       "file": "signoff/evidence/t1-item-2-analog-layout.json",
       "content_hash": "sha256:0d629d506cfacb1cdb210367925661d6c1f378fd8f297b866cf64398c3471b83"
-    },
-    "2.digital": {
-      "file": "signoff/evidence/t1-item-2-digital-layout.json",
-      "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971"
-    },
-    "3.digital": {
-      "file": "verification/records/digital-drc/artifacts/20261015-011502-32db02a/drc-report.json",
-      "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971"
     },
     "4.analog": [
       {
@@ -44,10 +36,6 @@
         "content_hash": "sha256:132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15"
       }
     ],
-    "4.digital": {
-      "file": "verification/records/digital-lvs/artifacts/20261015-011503-32db02a/lvs-report.json",
-      "content_hash": "sha256:0c9650223a0698571b32ef8e6576712051bddd8e4c3d809fa64427834bbf4b28"
-    },
     "5.analog": [
       {
         "file": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
@@ -82,48 +70,6 @@
         ]
       }
     ],
-    "5.digital": [
-      {
-        "file": "verification/records/post-layout-pvt/artifacts/20261015-011505-32db02a/sta-corners.json",
-        "content_hash": "sha256:2bccf4bdddabd953f297d0d113253e802c3ad3750e0d56b5b3c87493c708964f"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/utmi-phy-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-codec-loopback-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-destuffer-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-stuffer-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/eop-detector-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/line-state-decode-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/nrzi-decoder-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/nrzi-encoder-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/rx-clock-tolerance-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/rx-sync-candidate-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/sync-detector-output.json"
-      },
-      {
-        "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/utmi-txoe-output.json"
-      }
-    ],
     "6.analog": [
       {
         "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json"
@@ -156,9 +102,6 @@
         }
       }
     },
-    "7.digital": {
-      "file": "verification/records/post-layout-functional/artifacts/20261118-220000-9c307a3/response-gate-sdf-ss_125C_1v62-klt-0.9.0.json"
-    },
     "8": {
       "file": "manifests/item8-characterization.json",
       "content_hash": "sha256:2a8f124ec2e5d5aabacf22ce0bcd316a7a59165ee5786f4e62877a2ee1e804b7"
@@ -179,19 +122,6 @@
       {
         "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
         "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
-      }
-    ],
-    "11.digital": [
-      {
-        "file": "verification/records/digital-erc/artifacts/20261015-011504-32db02a/erc-supply-report.json",
-        "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971"
-      },
-      {
-        "file": "verification/records/digital-lvs/artifacts/20261015-011503-32db02a/lvs-report.json",
-        "content_hash": "sha256:0c9650223a0698571b32ef8e6576712051bddd8e4c3d809fa64427834bbf4b28"
-      },
-      {
-        "file": "verification/records/place-and-route/artifacts/20261015-011501-32db02a/place-and-route-output.json"
       }
     ]
   },
