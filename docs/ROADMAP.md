@@ -37,7 +37,7 @@ three unmet rows are all analog:
 | T1 item (analog) | Report says | What is missing | Issue |
 |---|---|---|---|
 | 3 DRC clean | `unmet`, `no_evidence` | a cited `klt drc` envelope per block, for the post-merge block set | #246 |
-| 5 Full corner verification | `unmet`, `partial_coverage` | spec 8.2 has no numeric driver-jitter limit to grade against | #249 |
+| 5 Full corner verification | `unmet`, `partial_coverage` | a `sim/driver-jitter` record graded against the §8.2 jitter limits (DR-0009, PR #592); the committed record predates them | #249 |
 | 7 Post-layout verification | `unmet`, `no_evidence` | a citable `klt pex` report per block | none open |
 
 What has landed since the 2026-11-15 edition of this file:
@@ -69,9 +69,10 @@ and its citation carries no `content_hash` (`manifests/README.md`).
 
 Little is dispatchable. The path to `3.analog` no longer waits on a ruling:
 the operator ruled on the receiver merge on 2026-12-21, and its next step is
-a fleet run. The paths to `5.analog` and `7.analog` still wait on rulings
-(see Blocked and waiting; the 2026-12-15 Guide note on #3 predates the
-receiver ruling).
+a fleet run. The path to `5.analog` waits on PR #592 (DR-0009's two key
+reviews and merge) and then on the jitter-bench re-run. The path to
+`7.analog` still waits on a ruling (see Blocked and waiting; the
+2026-12-15 Guide note on #3 predates the receiver ruling).
 
 1. **Finish the single-ended receiver merge in PR #463 (#339 and #462
    together).** The operator ruled `merge-now` on 2026-11-18: one
@@ -120,9 +121,14 @@ receiver ruling).
 
 - **Close `5.analog` (#249).** The only declared gap is the driver-output
   timing jitter row. DR-0009
-  (`spec/decisions/0009-driver-output-jitter-limit.md`) proposes a limit and
-  is `Proposed`, not in force. It is a spec-target record, so it goes through
-  the two key reviews in `ratification/` before the operator ratifies.
+  (`spec/decisions/0009-driver-output-jitter-limit.md`) puts its limit into
+  §8.2 and is ratified by its two key reviews (PR #592: the merge is the
+  ratification once both keys approve its head, and the operator's control
+  is the 24-hour post-merge veto, `.loom/docs/ratification-lane.md` § "The
+  gate"). What remains is the evidence step: re-run `sim/driver-jitter`
+  with the limits in its request, cite the re-minted envelope for the
+  `driver-output-timing-jitter` row, drop the declared gap and regenerate
+  the report.
 - **RX sampling against independent host clocks (DR-0003).** `Proposed`:
   direction selected, not ratified. The operator selected
   transition-resynchronized oversampling; the record carries a phase-error
@@ -163,7 +169,7 @@ receiver ruling).
 | #3 tracker | every applicable T1 row `met` (21 `met`, `6.digital` `not_applicable`); stays parked by design |
 | #339, #462 / PR #463 | redispatch on a worker that can submit batch jobs and store artifacts, to run the 45-corner PVT and Monte Carlo campaigns and finish the superseding evidence and citation re-keying in the PR; #462 closes with the PR (operator ruling, 2026-12-21) |
 | #246 (`3.analog`) | PR #463 merging |
-| #249 (`5.analog`) | ratification of DR-0009 (two key reviews, then the operator) |
+| #249 (`5.analog`) | PR #592 merging (EE and market key reviews at its head), then the jitter-bench re-run and report regeneration |
 | #538 / PR #540, #461, #539 | an operator choice among the published klayout-tools releases that contain the fix (v0.10.1 to v0.10.9) and the lifting of the park on PR #540; then the five-block replay at that pin |
 | `7.analog` citation | an owner, and `klt pex` reports on the committed streams |
 | #320, #350, #375 | closing (#320 and #350 are in the #586 tree; #375 owes its verify and DR-0008 amendment) |

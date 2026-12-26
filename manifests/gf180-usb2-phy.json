@@ -165,11 +165,11 @@
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:2bd829997a64cc23cc8fcb9bac48ad66acbc6a27c97b798339bbcc9ffa9ddb52"
+      "content_hash": "sha256:71b0027e2d0f4e4b5eeb0ab7e1c6ff6e8b0435f18cf4579071a64c544fdfb679"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
-      "content_hash": "sha256:a115b54295bdb5293714052aabfc6dcaecae975a895052614adc50959a026038"
+      "content_hash": "sha256:df5955140b738eb0dae0715e6fede6259ee643f86fdff683ca1e16cbef3281cd"
     },
     "11.analog": [
       {
@@ -214,7 +214,7 @@
       },
       {
         "id": "driver-output-timing-jitter",
-        "gap": "spec section 8.2 ratifies no numeric jitter limit: the row is recorded as engineering data with no pass/fail attached (sim/driver-jitter, record 20261015-104027-d109790), so no envelope can grade it"
+        "gap": "spec section 8.2 limits this row (DR-0009), but the existing sim/driver-jitter records (current: 20261207-010219-330eed6) predate the limit and carry none, and the graded run is pending (DR-0009 Decision 5, issue #249), so no envelope grades it yet"
       }
     ]
   }
