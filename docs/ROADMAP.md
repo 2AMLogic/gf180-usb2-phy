@@ -11,10 +11,12 @@ which has no statistical row). The three `unmet` rows are all in the analog
 partition; closing them gives 21 `met` and one `not_applicable`, and that is
 the target.
 
-**Since 2026-12-25 (#582):** the RTL moved ahead of the digital layout, so the
-manifest withdraws the `2`, `3`, `4`, `5`, `7` and `11` `.digital` citations.
-The frozen report reads 12 of 22 `met` until #586 regenerates the digital
-chain. The counts and digital `met` statements below predate that.
+**Since 2026-12-26 (#586):** the digital chain is regenerated from the #582
+RTL. The manifest cites `2`, `4`, `5`, `7` and `11` `.digital` again and the
+frozen report reads 17 of 22 `met`. `3.digital` is now `unmet`: the layout is
+not DRC-clean at the klt 0.9.2 deck, whose newer on-grid and via-width rules
+`klt place-and-route`'s own output violates (filed as a klayout-tools gap).
+The counts and digital `met` statements below predate that.
 
 Status as of 2026-12-21, `main` @ `31fa9bef`.
 
@@ -140,9 +142,14 @@ receiver ruling).
   crossover sweep (#573) including false SE0 and SE1, receiver mismatch
   data, flip-flop metastability characterization and `RXD` verified in
   the differential range.
-- **Folds queued behind the next digital layout regeneration** (#320, #350,
-  and the first manifest-backed `post-layout-pvt` record, #375). All three
-  are decided and wait on that event; no issue schedules it.
+- **Close the folds the #586 regeneration carried.** #320 (one P&R request)
+  and #350 (the `txoe` tests in the main suite) are done in the tree and wait
+  only on their issues closing; #375 has its first manifest-backed
+  `post-layout-pvt` record (`20261226-045005-830975cc`) and still owes the
+  `klt artifact verify` and the DR-0008 amendment.
+- **Cite `3.digital` again** once `klt place-and-route` writes geometry that
+  the deck it ships with accepts (on-grid rows and PDN vias), then re-run the
+  DRC leg on that layout.
 - **Staged move of the sim harness onto the shared `klt sim` runner (#195).**
   Direction ruled, and the operator released the cutover on 2026-12-21: the
   four existing 45/45 batch records are accepted as parity evidence. The
@@ -163,7 +170,8 @@ receiver ruling).
 | #249 (`5.analog`) | ratification of DR-0009 (two key reviews, then the operator) |
 | #538 / PR #540, #461, #539 | an operator choice among the published klayout-tools releases that contain the fix (v0.10.1 to v0.10.9) and the lifting of the park on PR #540; then the five-block replay at that pin |
 | `7.analog` citation | an owner, and `klt pex` reports on the committed streams |
-| #320, #350, #375 | the next digital layout regeneration |
+| #320, #350, #375 | closing (#320 and #350 are in the #586 tree; #375 owes its verify and DR-0008 amendment) |
+| `3.digital` citation | a `klt place-and-route` whose output passes the shipped deck's on-grid and via-width rules (#586 record `digital-drc/20261226-045002-830975cc`) |
 | #195 / PR #561 | PR #561 landing (open, changes requested); the executor prerequisite was lifted by the operator ruling of 2026-12-21 |
 | #488 | a verified resolution of its decision block |
 | #98 | parked as an audit-only record; no Builder deliverable |

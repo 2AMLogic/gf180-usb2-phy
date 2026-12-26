@@ -27,7 +27,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "sha256:d6cffbc1ea2da5221f0a246a443e81e086ff552dc037a5e34782eb9dc43c2f65"
+      "sha256": "sha256:915513b9074d76199feba32362105c8a0034713b815aada9cf70d546f609aa69"
     },
     {
       "path": "spec/usb2-device-phy.md",

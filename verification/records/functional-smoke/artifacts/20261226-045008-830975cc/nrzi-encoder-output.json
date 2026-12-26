@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "engine": "icarus",
+  "hdl_toplevel": "usb_nrzi_encoder",
+  "testbench": "test_usb_nrzi_encoder",
+  "status": "pass",
+  "test_count": 6,
+  "passed_count": 6,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "test_reset_idles_j",
+      "status": "passed",
+      "sim_time_ns": 291.669,
+      "real_time_s": 0.001
+    },
+    {
+      "name": "test_all_ones_hold_the_line",
+      "status": "passed",
+      "sim_time_ns": 2875.023,
+      "real_time_s": 0.001
+    },
+    {
+      "name": "test_all_zeros_transition_every_bit",
+      "status": "passed",
+      "sim_time_ns": 2875.0229999999997,
+      "real_time_s": 0.001
+    },
+    {
+      "name": "test_random_stream_matches_model",
+      "status": "passed",
+      "sim_time_ns": 42875.343,
+      "real_time_s": 0.02
+    },
+    {
+      "name": "test_sof_rederives_reference_from_j",
+      "status": "passed",
+      "sim_time_ns": 375.00300000000425,
+      "real_time_s": 0.0
+    },
+    {
+      "name": "test_bypass_passes_the_bit_through_raw",
+      "status": "passed",
+      "sim_time_ns": 958.3410000000003,
+      "real_time_s": 0.001
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.1.0",
+    "results_xml": {
+      "path": "verification/.klt/functional-verification/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:dd3c784b7275cfa46385e2953105f0e1a318182e7e98a165db5ca230c742b3a2"
+    },
+    "test_log": {
+      "path": "verification/.klt/functional-verification/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:4868cd7680f09513d4b036e352e849525abcf6c4d8d3d34c2dba3c1e6f89d1ab"
+    },
+    "build_log": {
+      "path": "verification/.klt/functional-verification/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "random_seed": 1,
+    "source_defines": {},
+    "env": {},
+    "initial_state": null,
+    "sdf": null
+  }
+}

@@ -4,16 +4,20 @@ GDS/OASIS and DRC/LVS evidence for this PHY. Two halves, tracked separately
 because they landed at very different maturity (issue #25, T1 checklist item
 2).
 
-## Digital — `layout/digital/` (delivered, DRC-clean, LVS-matched)
+## Digital — `layout/digital/` (delivered, LVS-matched, DRC not clean at the 0.9.2 deck)
 
-> **Behind the RTL (issue #582).** `rtl/usb_sync_detector.v` changed after
-> this layout was built. The GDS, DEF, routed netlist, and the DRC, LVS, ERC,
-> STA and gate-level results measured on them describe the earlier detector,
-> which misses a packet that starts at gap 0 after a K-ending packet. None of
-> them covers the current RTL; that needs a digital regeneration (issue #586).
-> Until then the signoff manifest cites none of them, and those rows read
-> `unmet`. The DRC-clean and LVS-matched statements below are about the
-> earlier layout.
+> **Regenerated 2026-12-26 (issue #586)** from the #582 `usb_sync_detector`. GDS `0623131f...`, DEF
+> `2ace01e5...`, routed netlist `cd56a216...`: one `klt place-and-route` run of
+> `flow/request-usb-utmi-phy-par.json` at klt 0.9.2 (P&R record `20261226-045001-830975cc`).
+> LVS `match` with its negative control rejecting, supply ERC clean with the substrate path
+> evaluated, gate-level replays 116/116 at zero delay and under the `tt` and `ss` SDFs, and the
+> #582 gap-0 check passing on the netlist (it fails on the pre-#582 one). **DRC is not clean**:
+> the klt 0.9.2 deck (`c3f2cce4...`) added on-grid, via-width and tap-distance rules that the
+> 0.5.0 deck lacked, and `klt place-and-route`'s own output violates the first two classes
+> (2624 markers; the pre-#582 layout fails the same deck the same way). The request now sets
+> `power.tapcell.distance_um: 14`, which clears the tap-distance class. Every "clean" DRC
+> statement below describes the superseded layout at the older deck; item `3.digital` is
+> uncited until the flow and the deck agree (record `digital-drc/20261226-045002-830975cc`).
 
 `usb_utmi_phy.gds` / `usb_utmi_phy.def` / `usb_utmi_phy_routed.v` — the real
 PHY digital logic (`rtl/usb_utmi_phy.v` and every submodule it instantiates:

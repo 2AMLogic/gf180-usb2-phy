@@ -12,7 +12,13 @@ below.
 - `request-usb-utmi-phy-synth.json` / `request-usb-utmi-phy-par.json` — the
   real PHY digital flow (issue #25): `klt synthesize` then
   `klt place-and-route`, synthesizing and routing `rtl/usb_utmi_phy.v` and
-  every submodule it instantiates against gf180mcu. See "Digital
+  every submodule it instantiates against gf180mcu. The P&R request also
+  sets `post_route_spef`/`post_route_sdf` (issue #320 folded the former
+  `request-usb-utmi-phy-par-sdf.json` into it at the #586 regeneration), so
+  one run produces the DEF, the as-built netlist, the GDS, the route SPEF and
+  the nominal SDF. Its `power.tapcell.distance_um: 14` overrides the table
+  default (100 um, ORFS's own value) because the klt 0.9.2 DRC deck limits
+  diffusion-to-tap distance to 15 um; the default left 610 violations. See "Digital
   synthesis + place-and-route" below.
 
 ## Running the synthesis smoke check
@@ -83,9 +89,11 @@ scratch output lands under `flow/.klt/` (gitignored); the committed,
 evidence-backed copies of the routed GDS/DEF/as-built netlist live under
 `layout/digital/`, and the measurement is recorded under
 `verification/records/place-and-route/` (synthesis + P&R) and
-`verification/records/digital-drc/` (the DRC leg — **clean**, 0 violations
-against the curated `gf180mcu` deck; see that record for the scope of what
-a clean result there does and does not claim).
+`verification/records/digital-drc/`. **The DRC leg is not clean at klt
+0.9.2** (record `20261226-045002-830975cc`): the layout carries 2624 on-grid
+and via-width markers against the deck klt 0.9.2 ships, and the earlier
+`clean` verdicts were measured on the 0.5.0 deck, which had neither rule
+class. The LVS and ERC legs are clean; see `layout/README.md`.
 
 ### Power delivery (`request.power`)
 
@@ -143,7 +151,7 @@ part of this flow:
 
 ```bash
 PDK=gf180mcuD klt drc layout/digital/usb_utmi_phy.gds \
-    --deck gf180mcu --top usb_utmi_phy --format json     # -> "clean", 0 violations
+    --deck gf180mcu --top usb_utmi_phy --format json     # -> "violations" at klt 0.9.2 (see above)
 PDK=gf180mcuD python3 scripts/digital_lvs.py              # -> "match", 0 mismatches
 PDK=gf180mcuD python3 scripts/digital_lvs.py --negative-control
 ```

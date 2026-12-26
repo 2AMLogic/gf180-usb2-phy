@@ -108,18 +108,13 @@
       "toplevel": "usb_utmi_phy",
       "level": "rtl"
     },
-    "verification/request-usb-utmi-rx-during-tx.json": {
+    "verification/request-usb-utmi-rx-during-tx-gate-zero-delay.json": {
       "module": "test_usb_utmi_rx_during_tx",
-      "toplevel": "usb_utmi_phy",
-      "level": "rtl"
-    },
-    "verification/request-usb-utmi-txoe-gate-zero-delay.json": {
-      "module": "test_usb_utmi_txoe",
       "toplevel": "usb_utmi_phy",
       "level": "gate"
     },
-    "verification/request-usb-utmi-txoe.json": {
-      "module": "test_usb_utmi_txoe",
+    "verification/request-usb-utmi-rx-during-tx.json": {
+      "module": "test_usb_utmi_rx_during_tx",
       "toplevel": "usb_utmi_phy",
       "level": "rtl"
     }
@@ -167,15 +162,11 @@
     },
     {
       "path": "verification/test_usb_utmi_phy.py",
-      "sha256": "sha256:19f9f6f58f808bdf18b329a16687a07dcf4f83947c470e36121100be564962c7"
+      "sha256": "sha256:9ccd9e44e88ca01b43223963ac5a3762ea47cec84b25176dfb720848a95b4fe4"
     },
     {
       "path": "verification/test_usb_utmi_rx_during_tx.py",
       "sha256": "sha256:5eac1546fc9686da633fdfd7a2d2d54a485d556d0160d4730a84f77fb965b619"
-    },
-    {
-      "path": "verification/test_usb_utmi_txoe.py",
-      "sha256": "sha256:dcd73671cc20bf72030546486e25b7ab3a10a43d57fb6f6f8c0c4975db39f1d6"
     }
   ],
   "cocotb_support": [
@@ -225,11 +216,11 @@
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-sdf-ss.json",
-      "sha256": "sha256:41b0b21a27eb1868f0acae6f1177eb51e79f5e9ee8577d24877b76cc5025d75d"
+      "sha256": "sha256:e11a06120f9ec0be57eb11a58036c6ca866a9ba0965196eac02fce78a99b4666"
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-sdf-tt.json",
-      "sha256": "sha256:a134a0c8e1d4cd52803560aa5999e58e7e1e21520d5bc68e6aef4e9379c59eff"
+      "sha256": "sha256:7023021e6e067448a8339586a07d7706671ec6254ae41b58ebb0d2ea2d77d651"
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-zero-delay.json",
@@ -240,16 +231,12 @@
       "sha256": "sha256:67ae085b36887380c4f27b39ad3eb753d9039e175557238495ec7c6fb3714b92"
     },
     {
+      "path": "verification/request-usb-utmi-rx-during-tx-gate-zero-delay.json",
+      "sha256": "sha256:8713d0e7992d13f22f13b91908f891fd07389c3eb2014dfca70e343003bbbba2"
+    },
+    {
       "path": "verification/request-usb-utmi-rx-during-tx.json",
       "sha256": "sha256:13bea75d6b97071974da1522bfa6142c44dc58ebd20f478e0301d9c073f51b09"
-    },
-    {
-      "path": "verification/request-usb-utmi-txoe-gate-zero-delay.json",
-      "sha256": "sha256:29e4b7adeca609f24af1866b9fc11af59e811236ce371b1ae7f03dba22617edf"
-    },
-    {
-      "path": "verification/request-usb-utmi-txoe.json",
-      "sha256": "sha256:d9b11dbc3c0845da75c3c214bd05fc88bc0c008a5a411f121377f819ce1725e6"
     },
     {
       "path": "verification/rx_sync_candidate_summary.py",

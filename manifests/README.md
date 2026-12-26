@@ -61,16 +61,25 @@ draws it exactly.
 
 ## Citations — what is cited, and why
 
-**The digital physical chain is not cited (issues #582, #586).**
-`rtl/usb_sync_detector.v` changed after the #131 regeneration, and the digital
-layout, routed netlist, DRC, LVS, ERC, STA and gate-level evidence were not
-regenerated. The manifest therefore cites nothing for `2.digital`,
-`3.digital`, `4.digital`, `5.digital`, `7.digital` and `11.digital`, and the
-frozen report grades them `unmet`/`no_evidence` (12/22 `met`, was 18/22). The
-1.digital inventory no longer lists the routed netlist. The per-item
-descriptions of those six rows below, and any counts that include them,
-describe the citations as they stood before and as #586 is to restore them
-from regenerated artifacts.
+**The digital physical chain is regenerated (issue #586); `3.digital` alone is
+not cited.** The layout, routed netlist, DRC, LVS, ERC, STA and gate-level
+evidence were re-measured on the #582 `usb_sync_detector` at klt 0.9.2, and the
+manifest cites the new artifacts for `2.digital`, `4.digital`, `5.digital`,
+`7.digital` and `11.digital`; the 1.digital inventory lists the routed netlist
+again. The frozen report reads **17 of 22 `met`** (12/22 while the citations were
+withdrawn, 18/22 before #582). The one digital row still `unmet` is
+`3.digital`: the regenerated layout is **not DRC-clean** at the klt 0.9.2 deck,
+which added on-grid, via-width and tap-distance rules the 0.5.0 deck behind the
+old `clean` verdict did not have, and `klt place-and-route`'s own output
+violates the first two classes (record
+`verification/records/digital-drc/records/20261226-045002-830975cc.md`; the
+pre-#582 layout fails the same deck the same way). A violating envelope cannot
+be cited, so nothing is. Two verdict changes against the pre-#582 report are
+worth naming: `3.digital` `met` to `unmet` (above), and `11.digital`, which klt
+0.9.2 grades `unmet` on a deck-less ERC envelope, is cited with `--deck
+gf180mcu` so the substrate path is evaluated. The per-item descriptions below
+were written for the #131 generation; where they name a record id or a hash,
+the live citation in `manifests/gf180-usb2-phy.json` names the #586 successor.
 
 Several manifest entries carry citations, each pinned to the cited
 envelope's recorded input revision (`content_hash`). Of the
