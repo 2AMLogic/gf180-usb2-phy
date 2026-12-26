@@ -85,3 +85,64 @@ clone size is unchanged (the blobs remain in history); the saving is about
 `ONE_TIME_CARVE_OUTS` requires a further amendment. The ratified spec, every
 bound and the scope are untouched. Disjoint from any forward-only amendment
 for `verification/records/`; each uses its own dated section.
+
+## Update 2026-12-26 (issue #375) — the `verification/records/` follow-up, landed and broker-verified
+
+- **Status**: Recorded. Nothing above changes: Decisions 1–5, the
+  Consequences and A1 (**Proposed — awaiting ratification**) stand as written.
+- **Raised by**: Builder agent, issue #375.
+
+The Consequences deferred `verification/records/` to "a documented
+`klt artifact put` recipe plus the same CI check", with a follow-up to
+automate it. That has landed (#366) and is now proven on a real record: the
+first `post-layout-pvt` record of the #586 regenerated digital layout.
+
+- **Record** — `verification/records/post-layout-pvt/records/20261226-045005-830975cc.md`
+  (PR #591, commit `e80f0e34`). Minted **forward-only** with the #366
+  verification writer, `scripts/store_verification_evidence.py`: the record
+  was authored by hand, its staged bytes went to the store through
+  `klt artifact put`, and the record and manifest were committed together.
+  Its "Stored evidence" section cites this decision and #366. It supersedes
+  `20261015-011505-32db02a`, which is kept as written.
+- **Manifest** — `manifests/artifacts/post-layout-pvt-20261226-045005-830975cc.manifest.json`:
+  seven objects, 9,315,772 B, each listed by sha256, size and a logical
+  `artifact:` uri. **The uncited bytes are off-tree**: no entry's `name` is
+  in the Git tree at `f7cb4c42`, and the offline CI check
+  (`scripts/check_artifact_manifests.py check --tree HEAD`) holds.
+- **Broker result** — from fleet worker `loom-crew-12` with
+  `KLT_ARTIFACT_BROKER` set, 2026-12-26; each entry stat'd, fetched and
+  re-hashed against the broker:
+
+  ```
+  $ klt artifact verify manifests/artifacts/post-layout-pvt-20261226-045005-830975cc.manifest.json
+  manifests/artifacts/post-layout-pvt-20261226-045005-830975cc.manifest.json: ok (0 of 7 failed)
+  exit 0
+  ```
+
+  Twice, with the same result: host klt `0.10.14.dev14+g05cb9a93fdbc`
+  (above; each of the seven entries `ok`) and the repo pin klt `0.9.2`
+  (`--format json`: `status: ok`, `entry_count: 7`, `failed_count: 0`). One
+  object was also fetched back with `klt artifact get` and matched by a
+  local `sha256sum`, so the bytes round-trip rather than only
+  self-describe: `usb_utmi_phy_route.spef`, `verified 37b42b6a… 511875 bytes`.
+- **Signoff-cited evidence stays in Git.** The split is per file, as #366
+  designed. The record's `sta-corners.json` was left out of the store
+  (`--exclude`) and committed, because `manifests/gf180-usb2-phy.json`
+  cited it for T1 item `5.digital` at minting; `ed7246ac` re-pointed that
+  citation to the `20261226-054917-a284deb5` envelope the same day, so the
+  file is now tracked but uncited, and it is not removed (Decision 2). The
+  cited set as a whole — 24 artefacts under `verification/records/` across
+  9 experiments at `f7cb4c42`, a live count, not a fixed one — is tracked
+  in Git and named in no manifest, and stays that way: at the repo pin
+  (klt `0.9.2`) `klt signoff` cannot resolve or re-hash a manifest-backed
+  citation (#412). The upstream fix, `--artifact-manifest`
+  (`2AMLogic/klayout-tools#5976`), is newer than the pin; moving the set
+  is a separate step, not part of this update. `python3 signoff/check.py`
+  and `python3 scripts/check_signoff_report.py` pass with the manifest
+  present (fresh render at klt `0.9.2`: 18 of 22 item rows `met`).
+
+**Not changed.** Decisions 1–5 and the append-only rule; no committed
+record, artefact, manifest or signoff citation was edited, moved or
+deleted, and no earlier record was migrated. `layout/digital/`, the other
+deferred tree, still has no writer and is still not admitted by
+`scripts/check_artifact_manifests.py`. A1 keeps its status.
