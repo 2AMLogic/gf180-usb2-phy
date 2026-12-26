@@ -14,17 +14,17 @@ a 14 µm tap pitch. It routes 345 logic instances and 224 taps. The in-flow
 [Flow instructions](../flow/README.md) ·
 [P&R record](../verification/records/place-and-route/records/20261226-054917-a284deb5.md)
 
-- The pinned klt 0.9.2 `gf180mcu` deck reports zero violations. A paired
-  reroute with the original Metal3 split reproduces 2,624 on-grid and via
-  width markers. The T1 claim discloses the deck's layer and rule coverage.
-  [DRC record](../verification/records/digital-drc/records/20261226-054917-a284deb5.md) ·
+- The klt 0.10.10 `gf180mcu` deck reports zero violations. The same
+  deck reports 2,624 on-grid and via-width markers on the archived route
+  with the original Metal3 split. The T1 claim discloses the deck's layer and rule coverage.
+  [DRC record](../verification/records/digital-drc/records/20261226-153844-8fde82ed.md) ·
   [T1 coverage](../manifests/README.md#citations--what-is-cited-and-why)
 - Gate-level LVS matches for signals and per-instance power connectivity.
   The extracted SPICE is committed so the grader can rehash it. Rewiring
   one gate input causes a mismatch. Supply ERC reports zero findings,
   including the substrate-isolation check.
-  [LVS record](../verification/records/digital-lvs/records/20261226-092811-80752424.md) ·
-  [ERC record](../verification/records/digital-erc/records/20261226-054917-a284deb5.md)
+  [LVS record](../verification/records/digital-lvs/records/20261226-153121-8fde82ed.md) ·
+  [ERC record](../verification/records/digital-erc/records/20261226-153849-8fde82ed.md)
 - Extracted SPEF delays attach at three liberty corners. The zero-delay,
   nominal SDF and slow SDF gate replays each pass 116/116. The #582
   gap-zero regression passes 5/5 and fails the two gap-zero cases on the

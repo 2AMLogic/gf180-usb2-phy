@@ -297,7 +297,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-drc/artifacts/20261226-054917-a284deb5/drc-report.json",
+        "file": "verification/records/digital-drc/artifacts/20261226-153844-8fde82ed/drc-report.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
@@ -320,6 +320,7 @@
             "comp.separation.guard_ring_mk.1",
             "comp.tap_distance.nwell.lv.1",
             "comp.tap_distance.psub.lv.1",
+            "comp.width.moscap.1",
             "diode_mk.ongrid.1",
             "dnwell.ongrid.1",
             "drc_bjt.ongrid.1",
@@ -365,6 +366,7 @@
             "poly2.separation.guard_ring_mk.1",
             "res_mk.ongrid.1",
             "resistor.ongrid.1",
+            "sab.area.1",
             "sab.ongrid.1",
             "sab.separation.contact.1",
             "sab.space.1",
@@ -393,10 +395,10 @@
           ]
         },
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
           "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         }
       }
     },
@@ -589,18 +591,18 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
+        "file": "verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723",
+        "content_hash": "sha256:e5ce65f3a6afce7b8aeb3dc7de41a692287583243e5eb04a6493126640aad0a6",
         "input_verified": true,
         "exit_status": 0,
         "deck_drift": {
           "state": "unverifiable",
           "cited_deck_content_hash": null,
           "running_deck_content_hash": null,
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         },
         "reference_drift": {
           "state": "current",
@@ -1352,7 +1354,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:ba60dba06c6d920fb0c4f248a80aece7ed1e5c5a6bdefaf2487879f586e98693",
+        "content_hash": "sha256:75e9211f49a5bd04ab08fb4d6b13fbfafd042c5e01125eb0254e7f0e112239a9",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1361,7 +1363,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:ba60dba06c6d920fb0c4f248a80aece7ed1e5c5a6bdefaf2487879f586e98693",
+          "content_hash": "sha256:75e9211f49a5bd04ab08fb4d6b13fbfafd042c5e01125eb0254e7f0e112239a9",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 10 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -1383,7 +1385,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:ba60dba06c6d920fb0c4f248a80aece7ed1e5c5a6bdefaf2487879f586e98693",
+        "content_hash": "sha256:75e9211f49a5bd04ab08fb4d6b13fbfafd042c5e01125eb0254e7f0e112239a9",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1392,7 +1394,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:ba60dba06c6d920fb0c4f248a80aece7ed1e5c5a6bdefaf2487879f586e98693",
+          "content_hash": "sha256:75e9211f49a5bd04ab08fb4d6b13fbfafd042c5e01125eb0254e7f0e112239a9",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 10 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -1562,7 +1564,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json",
+        "file": "verification/records/digital-erc/artifacts/20261226-153849-8fde82ed/erc-supply-report.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
@@ -1570,14 +1572,14 @@
         "input_verified": true,
         "exit_status": 0,
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
           "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         },
         "parts": [
           {
-            "file": "verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json",
+            "file": "verification/records/digital-erc/artifacts/20261226-153849-8fde82ed/erc-supply-report.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
@@ -1585,25 +1587,25 @@
             "input_verified": true,
             "exit_status": 0,
             "deck_drift": {
-              "state": "stale",
-              "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+              "state": "current",
+              "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
               "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-              "cited_klt_version": "0.9.2"
+              "cited_klt_version": "0.10.10"
             }
           },
           {
-            "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
+            "file": "verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723",
+            "content_hash": "sha256:e5ce65f3a6afce7b8aeb3dc7de41a692287583243e5eb04a6493126640aad0a6",
             "input_verified": true,
             "exit_status": 0,
             "deck_drift": {
               "state": "unverifiable",
               "cited_deck_content_hash": null,
               "running_deck_content_hash": null,
-              "cited_klt_version": "0.9.2"
+              "cited_klt_version": "0.10.10"
             },
             "reference_drift": {
               "state": "current",

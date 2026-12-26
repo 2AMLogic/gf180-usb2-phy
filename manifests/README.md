@@ -88,17 +88,17 @@ alone are 3 and 7. Only item 8 uses a bare key and so grades in both
 partitions:
 
 - **Item 3.digital, DRC clean** — `status: clean`, zero violations at the
-  pinned klt 0.9.2 `gf180mcu` deck (`sha256:c3f2cce4…`). The grader rehashes
+  pinned klt 0.10.10 `gf180mcu` deck (`sha256:7c0dac60…`). The grader rehashes
   the committed `layout/digital/usb_utmi_phy.gds`. The claim covers the
   curated deck, including the following coverage fields from the cited
   envelope.
-  [DRC report](../verification/records/digital-drc/artifacts/20261226-054917-a284deb5/drc-report.json)
+  [DRC report](../verification/records/digital-drc/artifacts/20261226-153844-8fde82ed/drc-report.json)
 
   - `layers_in_stream_without_rules` lists `0/0`, `21/10`, `34/10`, `36/10`,
     `63/63`, `81/10`, `204/10`.
   - `rules_skipped` lists `bjt.separation.comp.1`, `cap_mk.ongrid.1`,
     `comp.separation.guard_ring_mk.1`, `comp.tap_distance.nwell.lv.1`,
-    `comp.tap_distance.psub.lv.1`, `diode_mk.ongrid.1`, `dnwell.ongrid.1`,
+    `comp.tap_distance.psub.lv.1`, `comp.width.moscap.1`, `diode_mk.ongrid.1`, `dnwell.ongrid.1`,
     `drc_bjt.ongrid.1`, `efuse_mk.enclosing.lvs_source.1`,
     `efuse_mk.ongrid.1`, `efuse_mk.space.1`, `esd.area.1`,
     `esd.holes_area.1`, `esd.overlap.comp.1`, `esd.separation.nplus.1`,
@@ -116,8 +116,11 @@ partitions:
     `plfuse.separation.esd.1`, `plfuse.separation.nplus.1`,
     `plfuse.separation.resistor.1`, `plfuse.separation.sab.1`,
     `poly2.enclosing.sab.1`, `poly2.separation.guard_ring_mk.1`,
-    `res_mk.ongrid.1`, `resistor.ongrid.1`, `sab.ongrid.1`,
+    `res_mk.ongrid.1`, `resistor.ongrid.1`, `sab.area.1`, `sab.ongrid.1`,
     `sab.separation.contact.1`, `sab.space.1`, `sab.width.1`.
+  - `approximated_rules` discloses whole-polygon selection and incomplete
+    voltage-domain coverage for the n-well and p-substrate medium-voltage
+    tap-distance checks.
   - `deck_scope` lists `10.4.2 MIM Option B`, `10.7 DRC_BJT Mark Layer`,
     `7.12 Contact`, `7.13 Metaln`, `7.14 Vian`, `7.15 MetalTop`, `7.4 Nwell`,
     `7.5 Comp`, `7.7 Poly2`, `7.8 Nplus`, `7.9 Pplus`, `9.1 Bond Pad`, `EF`,
@@ -127,8 +130,8 @@ partitions:
   both read `match`, with zero errors and five disclosed warnings. The
   envelope names the routed Verilog and the repository-scoped extracted
   SPICE. The grader reads `input_verified: true` when it rehashes that SPICE.
-  [LVS report](../verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json) ·
-  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-092811-80752424.md)
+  [LVS report](../verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json) ·
+  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-153121-8fde82ed.md)
 
   **Item 3.analog is still `unmet`/`no_evidence`** (item 4.analog is
   cited, below). Until issue #95 these two citations sat under the bare
@@ -253,7 +256,7 @@ partitions:
 - **Item 11.digital, power delivery (structural) — cited, `met`** — the
   first T1 item no single artifact proves, so its manifest entry is a
   **list**: the digital partition's `klt erc` supply report
-  (`verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json`,
+  (`verification/records/digital-erc/artifacts/20261226-153849-8fde82ed/erc-supply-report.json`,
   issue [#83] — `erc_status` clean, zero `erc.unconnected_net` /
   `erc.supply_short` / `erc.missing_tie`, with **both `ties[]` entries
   reported in `erc_coverage.checked`** — the spec now declares its

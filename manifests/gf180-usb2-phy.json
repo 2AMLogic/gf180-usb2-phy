@@ -19,7 +19,7 @@
       "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d"
     },
     "3.digital": {
-      "file": "verification/records/digital-drc/artifacts/20261226-054917-a284deb5/drc-report.json",
+      "file": "verification/records/digital-drc/artifacts/20261226-153844-8fde82ed/drc-report.json",
       "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d"
     },
     "4.analog": [
@@ -45,8 +45,8 @@
       }
     ],
     "4.digital": {
-      "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
-      "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723"
+      "file": "verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json",
+      "content_hash": "sha256:e5ce65f3a6afce7b8aeb3dc7de41a692287583243e5eb04a6493126640aad0a6"
     },
     "5.analog": [
       {
@@ -165,7 +165,7 @@
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:ba60dba06c6d920fb0c4f248a80aece7ed1e5c5a6bdefaf2487879f586e98693"
+      "content_hash": "sha256:75e9211f49a5bd04ab08fb4d6b13fbfafd042c5e01125eb0254e7f0e112239a9"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
@@ -183,12 +183,12 @@
     ],
     "11.digital": [
       {
-        "file": "verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json",
+        "file": "verification/records/digital-erc/artifacts/20261226-153849-8fde82ed/erc-supply-report.json",
         "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d"
       },
       {
-        "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
-        "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723"
+        "file": "verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json",
+        "content_hash": "sha256:e5ce65f3a6afce7b8aeb3dc7de41a692287583243e5eb04a6493126640aad0a6"
       },
       {
         "file": "verification/records/place-and-route/artifacts/20261226-054917-a284deb5/place-and-route-output.json"

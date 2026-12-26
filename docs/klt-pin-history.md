@@ -419,3 +419,10 @@ future bump appends the next move here and changes the table there.
     now binds each GDS individually alongside the audited layout inventory.
     The grader verifies all six members and compares the stream hashes with
     the LVS and ERC reports in the same partition.
+
+    After merging the #586 digital route from main at `f7cb4c42`, the
+    0.10.10 replay of digital DRC, supply ERC and gate-level LVS supplied
+    fresh citations for items 3.digital, 4.digital and 11.digital.
+    The comparison against that main revision preserved all 25 row
+    verdicts and reasons. Of the 22 T1 rows, 18 are met, three are unmet
+    and one is not applicable.
