@@ -606,8 +606,7 @@ def _layout_summary(root: Path) -> str:
             raise AuditError(f"{rel} is missing")
     return (
         f"Routed layout of the digital partition: {GDS_TOP}, bound by hash (the same GDS "
-        "the item 11.digital supply-ERC citation was run on; the item 3.digital DRC run on it "
-        "is recorded but not cited, because it is not clean at the pinned deck). "
+        "the item 3.digital DRC and item 11.digital supply-ERC citations were run on). "
         f"Its committed P&R flow is {PAR_REQUEST} (klt place-and-route; the pinned grader "
         "binds a single input path, so the flow request is named here and is not itself "
         "hash-bound; the item 11.digital place-and-route citation records the run). "

@@ -216,11 +216,11 @@
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-sdf-ss.json",
-      "sha256": "sha256:e11a06120f9ec0be57eb11a58036c6ca866a9ba0965196eac02fce78a99b4666"
+      "sha256": "sha256:7f5c53e48cf945e139be420868c0dbdd54f19e4edd282150a98917b8c9e715ff"
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-sdf-tt.json",
-      "sha256": "sha256:7023021e6e067448a8339586a07d7706671ec6254ae41b58ebb0d2ea2d77d651"
+      "sha256": "sha256:eccd20f2c6ceb2b7464824b9df32f7ea26297a80af21c06331053f0510fc45f8"
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-zero-delay.json",
