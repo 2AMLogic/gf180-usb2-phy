@@ -48,10 +48,16 @@ point and measurement as the report's `monte_carlo.by_corner` already has them
 beside the schematic `results/20261105-n100/yield.json`, and the issue #579
 gates. Each variant must cover the exact 45-point request grid at the expected
 N with all nine measurements and limits from `tb.json`. The provenance record
-must identify the variant and match the staged deck digest. All four variants
-must share the extracted DUT, N and seed. `control` must have zero sigma on
-every row at every point. `mismatch` must have positive sigma on each `vth_*`
-row at every point.
+must identify the variant and match the staged deck digest. Each report must
+record worker execution with the batch backend and identify a batch fleet job
+for every shard.
+
+All four variants must use the request builder's `mismatch` variation mode and
+share the extracted DUT, N and base seed. The summarizer also compares the
+ngspice, process and mismatch seeds for every PVT point and sample index.
+It records a digest of the ordered seed records for each variant.
+`control` must have zero sigma on every row at every point. `mismatch` must
+have positive sigma on each `vth_*` row at every point.
 
 Both nominal runs must pass their limits. Measured limit failures count as
 completed draws for the injected controls. Errors and inconclusive units fail
@@ -62,7 +68,8 @@ records `klt yield`'s detection verdicts. It requires `detected` on all six
 `degraded_neg`. Only a complete N=100 campaign with every gate passing exits
 0. A smaller `--expected-n` evaluates pilot coverage and still exits 1.
 
-Post-layout status is in the attempts table below.
+The December pilot and partial N=100 summaries in the attempts table predate
+the per-draw seed and fleet provenance gates.
 
 ## Run (fleet only)
 

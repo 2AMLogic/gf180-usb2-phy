@@ -39,7 +39,8 @@ def points_45():
             for v in ("2.970", "3.300", "3.630") for t in (-40, 27, 125)]
 
 
-def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=ROWS, seed=20261017):
+def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=ROWS, seed=20261017,
+           vary="mismatch"):
     """A `klt sim --format json` MC report with ``sigma[name]`` (sample sigma) at every point."""
     sigma = sigma or {}
     point_ids = point_ids if point_ids is not None else points_45()
@@ -50,17 +51,24 @@ def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=R
         "by_corner": [{"corner_id": pid, "n": n, "errored": 0, "inconclusive": 0, "mean": -0.02,
                        "stddev": sigma.get(r, 0.0), "min": -0.03, "max": -0.01} for pid in point_ids]}}
         for r in rows]
-    corners = [{"corner_id": f"{pid}/mc{k}", "status": "pass", "runtime_s": 0.2} for pid in point_ids for k in range(n)]
+    corners = [
+        {"corner_id": f"{pid}/mc{k}", "status": status, "runtime_s": 0.2, "monte_carlo": {
+            "sample_index": k, "seed": 1000 * i + k + 1, "process_seed": i + 1, "mismatch_seed": k + 1,
+        }}
+        for i, pid in enumerate(point_ids) for k in range(n)
+    ]
     return {
         "netlist": {"path": None, "scope": "external"},
         "status": status,
         "corner_count": len(corners), "passed": len(corners) if status == "pass" else 0,
         "failed": 0 if status == "pass" else len(corners), "errored": 0, "inconclusive": 0,
         "provenance": {"klt_version": "0.0"},
-        "environment": {"engine_version": "47", "netlist_sha256": None,
-                        "monte_carlo": {"n": n, "seed": seed, "vary": "mismatch"},
-                        "remote": {"fleet": [{"job_id": "klt-sim-0", "state": "done", "instance_type": "m6i.4xlarge",
-                                              "elapsed_seconds": 12}, None]}},
+        "environment": {"engine_version": "47", "engine_host": "worker", "backend": {"resolved": "batch"},
+                        "netlist_sha256": None, "monte_carlo": {"n": n, "seed": seed, "vary": vary},
+                        "remote": {"fleet": [
+                            {"provider": "aws-batch-fleet", "job_id": "klt-sim-0", "state": "done",
+                             "instance_type": "m6i.4xlarge", "elapsed_seconds": 12},
+                        ]}},
         "measurements": measurements,
         "corners": corners,
     }
@@ -73,7 +81,7 @@ def write_variant(work: Path, variant: str, rep: dict, staged="match", dut=DUT) 
     own (``"match"``) or something else.
     """
     d = work / variant
-    d.mkdir(parents=True)
+    d.mkdir(parents=True, exist_ok=True)
     if staged is not None:
         (d / "body.spice").write_text(f"deck {variant}\n")
         digest = hashlib.sha256((d / "body.spice").read_bytes()).hexdigest()
@@ -108,7 +116,9 @@ def campaign(work: Path, **overrides):
 
 class LoadVariantTest(unittest.TestCase):
     def test_per_point_stats_come_from_by_corner_and_pooled_from_rollup(self):
-        v = load(report(n=4, sigma=VTH_SIGMA), staged=None)
+        rep = report(n=4, sigma=VTH_SIGMA)
+        rep["environment"]["remote"]["fleet"].append(None)
+        v = load(rep, staged=None)
         self.assertEqual(points_45(), list(v["points"]))
         self.assertEqual(ROWS, tuple(v["pooled"]))
         self.assertEqual(0.006, v["points"][POINT0]["vth_cm080_mv"]["stddev"])
@@ -118,6 +128,7 @@ class LoadVariantTest(unittest.TestCase):
         self.assertEqual(0.006, v["pooled"]["vth_cm080_mv"]["stddev"])
         self.assertEqual({"min": 0.2, "max": 0.2}, v["unit_runtime_s"])
         self.assertEqual([("klt-sim-0", "done", 12)], [(j["job_id"], j["state"], j["elapsed_seconds"]) for j in v["jobs"]])
+        self.assertEqual(2, v["reported_shards"])
         self.assertEqual(180, v["units"]["passed"])
         self.assertFalse(v["deck_provenance_tied"])
         self.assertEqual({"n": 4, "seed": 20261017, "vary": "mismatch"}, v["monte_carlo"])
@@ -321,7 +332,7 @@ class BuildTest(unittest.TestCase):
             campaign(work)
             doc = summ.build(work, self.schematic(work), 100)
             self.assertTrue(doc["all_gates_pass"], json.dumps(doc["gates"])[:1200])
-            for k in ("complete", "deck_provenance_tied"):
+            for k in ("complete", "deck_provenance_tied", "fleet_provenance"):
                 for v in summ.VARIANTS:
                     self.assertTrue(doc["gates"][k][v]["ok"], (k, v))
             for k in summ.CAMPAIGN_GATES:
@@ -331,6 +342,7 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(100, doc["gates"]["same_n_all_variants"]["by_variant"]["degraded"])
             for v in summ.VARIANTS:
                 self.assertEqual(45, len(doc["variants"][v]["points"]))
+                self.assertEqual(4500, doc["variants"][v]["draw_seeds"]["recorded_draws"])
             for v, rows in TARGETS.items():
                 self.assertEqual(4500, doc["variants"][v]["units"]["failed"])
                 self.assertTrue(doc["gates"]["negative_control"][v]["ok"])
@@ -480,6 +492,89 @@ class BuildTest(unittest.TestCase):
                 doc = summ.build(work, None)
                 self.assertEqual(expected, doc["gates"]["same_seed_all_variants"]["ok"])
                 self.assertEqual(expected, doc["all_gates_pass"])
+
+    def test_draw_seed_comparison_uses_point_and_index_regardless_of_report_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            degraded = report(status="fail")
+            degraded["corners"].reverse()
+            write_variant(work, "degraded", degraded)
+            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+
+            for field in ("seed", "process_seed", "mismatch_seed"):
+                with self.subTest(field=field):
+                    draw = degraded["corners"][-1]["monte_carlo"]
+                    draw[field] += 10
+                    write_variant(work, "degraded", degraded)
+                    doc = summ.build(work, None)
+                    self.assertFalse(doc["all_gates_pass"])
+                    self.assertTrue(doc["gates"]["same_seed_all_variants"]["ok"])
+                    self.assertTrue(doc["variants"]["degraded"]["draw_seeds"]["complete"])
+                    gate = doc["gates"]["same_draw_seeds_all_variants"]
+                    self.assertFalse(gate["ok"])
+                    self.assertNotEqual(gate["sha256_by_variant"]["mismatch"], gate["sha256_by_variant"]["degraded"])
+                    draw[field] -= 10
+
+    def test_agreement_cannot_make_incomplete_draw_records_pass(self):
+        for defect in ("missing seed", "duplicate draw", "inconsistent index"):
+            with self.subTest(defect=defect), tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                for variant in summ.VARIANTS:
+                    rep = report(sigma={} if variant == "control" else VTH_SIGMA,
+                                 status="fail" if variant in TARGETS else "pass")
+                    if defect == "missing seed":
+                        del rep["corners"][0]["monte_carlo"]["seed"]
+                    elif defect == "duplicate draw":
+                        rep["corners"][0] = rep["corners"][1]
+                    else:
+                        rep["corners"][0]["monte_carlo"]["sample_index"] = 1
+                    write_variant(work, variant, rep)
+                doc = summ.build(work, None)
+                self.assertFalse(doc["all_gates_pass"])
+                self.assertEqual(1, doc["variants"]["mismatch"]["draw_seeds"]["invalid_or_duplicate_draws"])
+                gate = doc["gates"]["same_draw_seeds_all_variants"]
+                self.assertEqual(1, len(set(gate["sha256_by_variant"].values())))
+                self.assertFalse(gate["ok"])
+
+    def test_builder_mismatch_variation_mode_is_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work, degraded={"vary": "process"})
+            doc = summ.build(work, None)
+            self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
+            self.assertFalse(doc["gates"]["complete"]["degraded"]["variation_mode_matches"])
+            self.assertFalse(doc["all_gates_pass"])
+
+    def test_every_variant_requires_batch_worker_and_job_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            control = report()
+            fleet_job = control["environment"]["remote"]["fleet"][0]
+            for overrides in (
+                {"engine_host": "local", "backend": {"resolved": "local"}, "remote": None},
+                {"engine_host": "local"},
+                {"backend": {"resolved": "remote"}},
+                {"remote": None},
+                {"remote": {"fleet": [fleet_job, None]}},
+                {"remote": {"fleet": [fleet_job, fleet_job]}},
+                {"remote": {"fleet": [{**fleet_job, "provider": None}]}},
+                {"remote": {"fleet": [{**fleet_job, "job_id": ""}]}},
+            ):
+                with self.subTest(overrides=overrides):
+                    rep = {**control, "environment": {**control["environment"], **overrides}}
+                    write_variant(work, "control", rep)
+                    doc = summ.build(work, None)
+                    self.assertFalse(doc["all_gates_pass"])
+                    self.assertFalse(doc["gates"]["fleet_provenance"]["control"]["ok"])
+                    self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
+                    self.assertEqual(100, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
+
+            # Unsharded batch reports put the job directly under remote.
+            control["environment"]["remote"] = fleet_job
+            write_variant(work, "control", control)
+            self.assertTrue(summ.build(work, None)["all_gates_pass"])
 
     def test_schematic_dut_is_not_tied_as_extracted(self):
         with tempfile.TemporaryDirectory() as tmp:

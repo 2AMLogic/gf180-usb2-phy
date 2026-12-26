@@ -21,12 +21,15 @@ so a report carrying fewer rows cannot pass by its own account:
 
 * ``complete`` (per variant): the exact request grid, N at each point equal
   to ``--expected-n`` (default 100), all nine ratified measurements and
-  limits, no errored or inconclusive units. Only the injected controls
-  may have measured limit failures;
+  limits, the builder's mismatch variation mode, and no errored or
+  inconclusive units. Only the injected controls may have measured limit
+  failures.
 * ``deck_provenance_tied`` (per variant): the report's
   ``environment.netlist_sha256`` (the deck the fleet staged) equals
   ``deck-provenance.json``'s ``body_spice_sha256``, and the DUT is classed
   ``extracted`` and the sidecar names the variant being graded;
+* The per-variant ``fleet_provenance`` gate requires batch backend and worker
+  execution provenance and a batch fleet job for each shard.
 * ``negative_control``: compare each injected control with mismatch using
   ``klt yield-samples`` and ``klt yield`` (requires klayout-tools[yield]).
   Require detection on all threshold and low rows for ``degraded`` and
@@ -37,9 +40,10 @@ so a report carrying fewer rows cannot pass by its own account:
   ``vth_*`` rows at every point (``hi_*``/``lo_*`` are reported, not required);
 * ``same_dut_all_variants``, ``same_n_all_variants``,
   ``same_seed_all_variants``: every present variant's DUT record, N and seed
-  (from the report's own ``environment.monte_carlo``) are identical, because
-  "control 0, mismatch above 0" is only evidence about one deck if the
-  variants ran the same deck, draws and seed.
+  (from the report's own ``environment.monte_carlo``) are identical.
+* ``same_draw_seeds_all_variants`` checks that each report records one seed
+  tuple per PVT point and sample index, and the sorted tuples have the same
+  digest.
 
 Exit status is 0 only for all four variants at N=100 with every gate passing.
 Smaller pilots can be evaluated at their own N and always exit 1.
@@ -58,13 +62,12 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 sys.path.insert(0, str(SIM))
 
-from harness import corners  # noqa: E402
+from harness import corners, mc_requests  # noqa: E402
 
 VARIANTS = ("mismatch", "control", "degraded", "degraded_neg")
-PER_VARIANT_GATES = ("complete", "deck_provenance_tied", "negative_control")
-# What the four variants must share for "control sigma 0, mismatch sigma > 0"
-# to be evidence about one deck: the same netlist, the same N and the same seed.
-CAMPAIGN_GATES = ("same_dut_all_variants", "same_n_all_variants", "same_seed_all_variants")
+PER_VARIANT_GATES = ("complete", "deck_provenance_tied", "fleet_provenance", "negative_control")
+CAMPAIGN_GATES = ("same_dut_all_variants", "same_n_all_variants", "same_seed_all_variants",
+                  "same_draw_seeds_all_variants")
 CAMPAIGN_N = 100
 STAT_KEYS = ("n", "errored", "inconclusive", "mean", "stddev", "min", "max")
 
@@ -98,7 +101,38 @@ def ratified_limits(name: str) -> dict:
     return {"min": check["min"] / scale, "max": check["max"] / scale}
 
 
-def load_variant(workdir: Path, variant: str) -> dict:
+def summarize_draw_seeds(draws: list[dict], expected_n: int) -> dict:
+    """Digest the klt seed records in PVT point and sample index order."""
+    seeds_by_draw = {}
+    invalid = 0
+    for draw in draws:
+        record = draw.get("monte_carlo")
+        corner_id = draw.get("corner_id")
+        if not isinstance(record, dict) or not isinstance(corner_id, str):
+            invalid += 1
+            continue
+        point, separator, suffix = corner_id.rpartition("/mc")
+        index = record.get("sample_index")
+        seeds = tuple(record.get(field) for field in ("seed", "process_seed", "mismatch_seed"))
+        if (not separator or point not in EXPECTED_POINTS or type(index) is not int
+                or not 0 <= index < expected_n or suffix != str(index)
+                or any(type(seed) is not int for seed in seeds) or (point, index) in seeds_by_draw):
+            invalid += 1
+            continue
+        seeds_by_draw[point, index] = seeds
+    # The allowed keys are exactly EXPECTED_POINTS × range(expected_n).
+    encoded = json.dumps(sorted(seeds_by_draw.items()), separators=(",", ":")).encode()
+    expected_draws = len(EXPECTED_POINTS) * expected_n
+    return {
+        "complete": invalid == 0 and len(seeds_by_draw) == expected_draws,
+        "recorded_draws": len(seeds_by_draw),
+        "expected_draws": expected_draws,
+        "invalid_or_duplicate_draws": invalid,
+        "sha256": hashlib.sha256(encoded).hexdigest(),
+    }
+
+
+def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> dict:
     d = workdir / variant
     report_path, prov_path = d / "report.json", d / "deck-provenance.json"
     raw = report_path.read_bytes() if report_path.is_file() else b""
@@ -108,7 +142,8 @@ def load_variant(workdir: Path, variant: str) -> dict:
     provenance = json.loads(prov_path.read_text()) if prov_path.is_file() else None
     # The report names the deck it staged by digest; that is what ties the
     # provenance record to what the fleet actually simulated.
-    staged = (report.get("environment") or {}).get("netlist_sha256")
+    environment = report.get("environment") or {}
+    staged = environment.get("netlist_sha256")
     if provenance and staged and staged != provenance.get("body_spice_sha256"):
         raise SystemExit(f"{report_path}: staged netlist sha256 {staged} differs from deck-provenance.json")
     deck = d / "body.spice"
@@ -126,9 +161,16 @@ def load_variant(workdir: Path, variant: str) -> dict:
         limits[m["name"]] = m["limits"]
         for c in mc["by_corner"]:
             points.setdefault(c["corner_id"], {})[m["name"]] = {k: c[k] for k in STAT_KEYS}
-    runtimes = [c["runtime_s"] for c in report["corners"] if c.get("runtime_s") is not None]
-    fleet = ((report.get("environment") or {}).get("remote") or {}).get("fleet") or []
-    mc_env = (report.get("environment") or {}).get("monte_carlo") or {}
+    draws = report["corners"]
+    runtimes = [c["runtime_s"] for c in draws if c.get("runtime_s") is not None]
+    # klt reports a single job in remote or a list in remote.fleet.
+    remote = environment.get("remote")
+    if not isinstance(remote, dict):
+        remote = {}
+    fleet = remote.get("fleet", [remote] if remote.get("job_id") else [])
+    if not isinstance(fleet, list):
+        fleet = []
+    mc_env = environment.get("monte_carlo") or {}
     return {
         "deck_provenance": provenance,
         "staged_deck_sha256": staged,
@@ -139,11 +181,17 @@ def load_variant(workdir: Path, variant: str) -> dict:
         "status": report["status"],
         "units": {k: report[k] for k in ("corner_count", "passed", "failed", "errored", "inconclusive")},
         "monte_carlo": {k: mc_env.get(k) for k in ("n", "seed", "vary")},
+        "draw_seeds": summarize_draw_seeds(draws, expected_n),
         "klt_version": (report.get("provenance") or {}).get("klt_version"),
-        "engine_version": (report.get("environment") or {}).get("engine_version"),
+        "engine_version": environment.get("engine_version"),
+        "engine_host": environment.get("engine_host"),
+        "backend": (environment.get("backend") or {}).get("resolved"),
+        "reported_shards": len(fleet),
         # one entry per shard that ran; a shard lost before launch is a null in the fleet array
-        "jobs": [{"job_id": f.get("job_id"), "state": f.get("state"), "instance_type": f.get("instance_type"),
-                  "elapsed_seconds": f.get("elapsed_seconds")} for f in fleet if f],
+        "jobs": [
+            {k: job.get(k) for k in ("provider", "job_id", "state", "instance_type", "elapsed_seconds")}
+            for job in fleet if isinstance(job, dict) and job
+        ],
         "unit_runtime_s": {"min": min(runtimes), "max": max(runtimes)} if runtimes else None,
         "limits": limits,
         "pooled": pooled,
@@ -165,9 +213,11 @@ def gate_complete(variant: dict, expected_n: int, *, injected: bool = False) -> 
     limits_ok = variant["limits"] == {name: ratified_limits(name) for name in EXPECTED_ROWS}
     measured = units["passed"] + units["failed"]
     status_ok = variant["status"] == ("fail" if units["failed"] else "pass")
+    monte_carlo = variant["monte_carlo"]
+    vary_ok = monte_carlo["vary"] == mc_requests.VARY
     ok = (
         not missing and not unexpected and rows_ok and not bad_points
-        and ns == {expected_n} and (variant.get("monte_carlo") or {}).get("n") == expected_n
+        and ns == {expected_n} and monte_carlo["n"] == expected_n and vary_ok
         and units["errored"] == 0 and units["inconclusive"] == 0
         and measured == units["corner_count"] == len(EXPECTED_POINTS) * expected_n
         and (injected or units["failed"] == 0) and status_ok and limits_ok
@@ -181,10 +231,27 @@ def gate_complete(variant: dict, expected_n: int, *, injected: bool = False) -> 
         "expected_n": expected_n,
         "measurements_present": names,
         "all_ratified_measurements_present": rows_ok,
+        "variation_mode_matches": vary_ok,
         "units": units,
         "limits_match_ratified_spec": limits_ok,
         "points_incomplete_or_errored": bad_points,
         "status": variant["status"],
+    }
+
+
+def gate_fleet_provenance(variant: dict) -> dict:
+    batch_job_ids = [
+        job["job_id"] for job in variant["jobs"]
+        if job["provider"] == "aws-batch-fleet"
+        and isinstance(job["job_id"], str) and job["job_id"].strip()
+    ]
+    host, backend, reported = variant["engine_host"], variant["backend"], variant["reported_shards"]
+    return {
+        "ok": host == "worker" and backend == "batch" and len(set(batch_job_ids)) == reported > 0,
+        "engine_host": host,
+        "backend": backend,
+        "reported_shards": reported,
+        "batch_job_ids": batch_job_ids,
     }
 
 
@@ -272,7 +339,7 @@ def compare_schematic(variant: dict, schematic: dict) -> dict:
 
 
 def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIGN_N) -> dict:
-    variants = {v: d for v in VARIANTS if (d := load_variant(workdir, v))}
+    variants = {v: d for v in VARIANTS if (d := load_variant(workdir, v, expected_n))}
     duts = {}
     for v, d in variants.items():
         provenance = d["deck_provenance"] or {}
@@ -281,6 +348,7 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
             duts[v] = identity
     gates = {
         "complete": {v: gate_complete(d, expected_n, injected=v in INJECTED_ROWS) for v, d in variants.items()},
+        "fleet_provenance": {v: gate_fleet_provenance(d) for v, d in variants.items()},
         "deck_provenance_tied": {
             v: {"ok": v in duts and d["deck_provenance_tied"] and duts[v]["dut_provenance_class"] == "extracted",
                 "dut": (d["deck_provenance"] or {}).get("dut"), "dut_sha256": (d["deck_provenance"] or {}).get("dut_sha256"),
@@ -302,6 +370,12 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
     }
     gates["same_n_all_variants"] = gate_same(variants, "n", "samples per point (environment.monte_carlo.n)")
     gates["same_seed_all_variants"] = gate_same(variants, "seed", "Monte Carlo seed (environment.monte_carlo.seed)")
+    draw_seed_digests = {v: d["draw_seeds"]["sha256"] for v, d in variants.items()}
+    gates["same_draw_seeds_all_variants"] = {
+        "ok": len(set(draw_seed_digests.values())) == 1
+        and all(d["draw_seeds"]["complete"] for d in variants.values()),
+        "sha256_by_variant": draw_seed_digests,
+    }
     out = {
         "schema_version": 1,
         "dut_by_variant": duts,
