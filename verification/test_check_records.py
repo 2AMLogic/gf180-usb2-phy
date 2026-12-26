@@ -394,6 +394,23 @@ class TestCheckRecords(unittest.TestCase):
         self.assertEqual(0, exit_code, f"linter output:\n{output}")
         self.assertIn("PASS: all records valid", output)
 
+    def test_supersession_is_scoped_to_experiment(self) -> None:
+        repo = build_fixture_repo(self.tmp)
+        shared_id = "20260101-000000-abc1234"
+        live = record_path(repo, "other", shared_id)
+        live.parent.mkdir(parents=True)
+        live.write_text(
+            make_record(shared_id, "other", inputs=[("rtl/dut.v", _sha256_text(DUMMY_RTL))]),
+            encoding="utf-8",
+        )
+        # Both records cite the old RTL, but only demo gets a successor.
+        case_superseded_record_exempt_from_freshness(repo)
+        exit_code, output = run_linter(repo)
+        self.assertEqual(1, exit_code, f"linter output:\n{output}")
+        self.assertIn(f"FAIL: {live.relative_to(repo)}", output)
+        self.assertIn("provenance hash for `rtl/dut.v` is stale", output)
+        self.assertIn(f"OK:   verification/records/demo/records/{shared_id}.md", output)
+
     def test_bad_record_id_grammar_fails(self) -> None:
         exit_code, output = self._run_case(case_bad_record_id_grammar)
         self.assertEqual(1, exit_code, f"linter output:\n{output}")
