@@ -50,12 +50,21 @@ gates. Each variant must cover the exact 45-point request grid at the expected
 N with all nine measurements and limits from `tb.json`. The provenance record
 must identify the variant and match the staged deck digest. Each report must
 record worker execution with the batch backend and identify a batch fleet job
-for every shard.
+for every shard. In klt 0.9.2 those job IDs cover the draws dispatched in that
+invocation. On a resume, `environment.resume.resumed_corners` counts draws
+copied from a checkpoint whose report entries carry no originating job ID.
+A positive count fails the fleet gate. A resume that reports zero reused
+draws can pass, including when klt re-attaches to identified fleet jobs.
+Per-point statistics are available in either case.
 
 All four variants must use the request builder's `mismatch` variation mode and
 share the extracted DUT, N and base seed. The summarizer also compares the
 ngspice, process and mismatch seeds for every PVT point and sample index.
 It records a digest of the ordered seed records for each variant.
+`sw_stat_mismatch` must be 0 for `control` and 1 for the other three variants.
+The summary records the effective strength from the generated deck setting or
+the report's explicit `monte_carlo.mismatch_scale` override. An override must
+name the gf180 switch, match the variant's strength and agree with every draw.
 `control` must have zero sigma on every row at every point. `mismatch` must
 have positive sigma on each `vth_*` row at every point.
 
@@ -69,7 +78,7 @@ records `klt yield`'s detection verdicts. It requires `detected` on all six
 0. A smaller `--expected-n` evaluates pilot coverage and still exits 1.
 
 The December pilot and partial N=100 summaries in the attempts table predate
-the per-draw seed and fleet provenance gates.
+the mismatch-strength, per-draw seed and fleet provenance checks.
 
 ## Run (fleet only)
 

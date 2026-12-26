@@ -131,7 +131,10 @@ class LoadVariantTest(unittest.TestCase):
         self.assertEqual(2, v["reported_shards"])
         self.assertEqual(180, v["units"]["passed"])
         self.assertFalse(v["deck_provenance_tied"])
-        self.assertEqual({"n": 4, "seed": 20261017, "vary": "mismatch"}, v["monte_carlo"])
+        mc = v["monte_carlo"]
+        self.assertEqual((4, 20261017, "mismatch"), (mc["n"], mc["seed"], mc["vary"]))
+        self.assertNotIn("mismatch_scale", mc)
+        self.assertEqual(1, mc["effective_mismatch_scale"])
 
     def test_absent_variant_is_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -545,6 +548,78 @@ class BuildTest(unittest.TestCase):
             self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
             self.assertFalse(doc["gates"]["complete"]["degraded"]["variation_mode_matches"])
             self.assertFalse(doc["all_gates_pass"])
+
+    def test_reduced_mismatch_fails_despite_positive_sigma_and_identical_seeds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            rep = report(sigma={row: sigma * 0.01 for row, sigma in VTH_SIGMA.items()})
+            rep["environment"]["monte_carlo"].update(mismatch_param="sw_stat_mismatch", mismatch_scale=0.01)
+            for draw in rep["corners"]:
+                draw["monte_carlo"]["mismatch_scale"] = 0.01
+            write_variant(work, "mismatch", rep)
+            doc = summ.build(work, None)
+            self.assertTrue(doc["gates"]["mismatch_vth_sigma_positive"]["ok"])
+            self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertFalse(doc["gates"]["complete"]["mismatch"]["mismatch_strength_matches"])
+            self.assertEqual(0.01, doc["variants"]["mismatch"]["monte_carlo"]["effective_mismatch_scale"])
+
+    def test_default_and_explicit_mismatch_strength_for_each_variant(self):
+        for variant, expected in (("control", 0), ("mismatch", 1), ("degraded", 1), ("degraded_neg", 1)):
+            rep = report(n=2)
+            with self.subTest(variant=variant):
+                self.assertEqual(expected, load(rep, variant)["monte_carlo"]["effective_mismatch_scale"])
+                for scale in (expected, 1 - expected):
+                    rep["environment"]["monte_carlo"].update(mismatch_param="sw_stat_mismatch", mismatch_scale=scale)
+                    for draw in rep["corners"]:
+                        draw["monte_carlo"]["mismatch_scale"] = scale
+                    summary = load(rep, variant)
+                    self.assertEqual(scale, summary["monte_carlo"]["effective_mismatch_scale"])
+                    self.assertEqual(scale == expected, summ.gate_complete(summary, 2)["ok"])
+
+    def test_malformed_or_contradictory_mismatch_override_is_incomplete(self):
+        for settings, draw_scales in (
+            ({"mismatch_scale": 1}, [1]),
+            ({"mismatch_scale": 1, "mismatch_param": "mc_mm_switch"}, [1]),
+            ({"mismatch_scale": True, "mismatch_param": "sw_stat_mismatch"}, [True]),
+            ({"mismatch_param": "sw_stat_mismatch"}, []),
+            ({"mismatch_scale": 1, "mismatch_param": "sw_stat_mismatch"}, []),
+            ({"mismatch_scale": 1, "mismatch_param": "sw_stat_mismatch"}, [1, 0.01]),
+            ({}, [0.01]),
+        ):
+            with self.subTest(settings=settings, draw_scales=draw_scales):
+                rep = report(n=2)
+                rep["environment"]["monte_carlo"].update(settings)
+                if draw_scales:
+                    for i, draw in enumerate(rep["corners"]):
+                        draw["monte_carlo"]["mismatch_scale"] = draw_scales[i % len(draw_scales)]
+                self.assertFalse(summ.gate_complete(load(rep), 2)["ok"])
+
+    def test_batch_resume_cannot_vouch_for_checkpointed_draws(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            control = report()
+            # klt echoes the current job even when the other 4,499 draws
+            # came from a local run using the same request fingerprint.
+            for resumed in (4499, 0):
+                control["environment"]["resume"] = {"resumed_corners": resumed, "checkpoint_retained": False}
+                write_variant(work, "control", control)
+                doc = summ.build(work, None)
+                gate = doc["gates"]["fleet_provenance"]["control"]
+                self.assertEqual(resumed, gate["resumed_corners"])
+                self.assertEqual(["klt-sim-0"], gate["batch_job_ids"])
+                self.assertEqual(resumed == 0, gate["ok"])
+                self.assertEqual(resumed == 0, doc["all_gates_pass"])
+                self.assertEqual(100, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
+
+    def test_resume_requires_an_explicit_integer_draw_count(self):
+        for resume in (None, {}, {"resumed_corners": False}, {"resumed_corners": "0"}, {"resumed_corners": -1}):
+            with self.subTest(resume=resume):
+                rep = report(n=2)
+                rep["environment"]["resume"] = resume
+                self.assertFalse(summ.gate_fleet_provenance(load(rep))["ok"])
 
     def test_every_variant_requires_batch_worker_and_job_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:

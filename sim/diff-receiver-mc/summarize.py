@@ -21,15 +21,16 @@ so a report carrying fewer rows cannot pass by its own account:
 
 * ``complete`` (per variant): the exact request grid, N at each point equal
   to ``--expected-n`` (default 100), all nine ratified measurements and
-  limits, the builder's mismatch variation mode, and no errored or
+  limits, the builder's mismatch variation mode and strength, and no errored or
   inconclusive units. Only the injected controls may have measured limit
   failures.
 * ``deck_provenance_tied`` (per variant): the report's
   ``environment.netlist_sha256`` (the deck the fleet staged) equals
   ``deck-provenance.json``'s ``body_spice_sha256``, and the DUT is classed
   ``extracted`` and the sidecar names the variant being graded;
-* The per-variant ``fleet_provenance`` gate requires batch backend and worker
-  execution provenance and a batch fleet job for each shard.
+* The per-variant ``fleet_provenance`` gate requires batch worker execution
+  and a fleet job for each shard. In klt 0.9.2 these jobs cover only newly
+  dispatched draws, so the count of draws reused from a checkpoint must be zero.
 * ``negative_control``: compare each injected control with mismatch using
   ``klt yield-samples`` and ``klt yield`` (requires klayout-tools[yield]).
   Require detection on all threshold and low rows for ``degraded`` and
@@ -101,6 +102,34 @@ def ratified_limits(name: str) -> dict:
     return {"min": check["min"] / scale, "max": check["max"] / scale}
 
 
+def summarize_monte_carlo(variant: str, settings: dict, draws: list[dict]) -> dict:
+    """Resolve klt's optional override of the builder's gf180 mismatch switch."""
+    deck_scale = 0 if variant == "control" else 1
+    override = {k: settings[k] for k in ("mismatch_scale", "mismatch_param") if k in settings}
+    effective = deck_scale
+    if override:
+        effective = override.get("mismatch_scale")
+        if type(effective) not in (int, float) or override.get("mismatch_param") != "sw_stat_mismatch":
+            effective = None
+
+    def draw_confirms_scale(draw: dict) -> bool:
+        sample = draw.get("monte_carlo")
+        if not isinstance(sample, dict):
+            return False
+        if not override:
+            return "mismatch_scale" not in sample
+        sample_scale = sample.get("mismatch_scale")
+        return type(sample_scale) in (int, float) and sample_scale == effective
+
+    return {
+        **{k: settings.get(k) for k in ("n", "seed", "vary")},
+        **override,
+        "expected_mismatch_scale": deck_scale,
+        "effective_mismatch_scale": effective,
+        "unconfirmed_draw_scales": sum(not draw_confirms_scale(draw) for draw in draws),
+    }
+
+
 def summarize_draw_seeds(draws: list[dict], expected_n: int) -> dict:
     """Digest the klt seed records in PVT point and sample index order."""
     seeds_by_draw = {}
@@ -170,7 +199,9 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
     fleet = remote.get("fleet", [remote] if remote.get("job_id") else [])
     if not isinstance(fleet, list):
         fleet = []
-    mc_env = environment.get("monte_carlo") or {}
+    # klt omits the resume block on a fresh run. A present block must
+    # report its reused count, even for a resume that dispatched every draw.
+    resume = environment.get("resume", {"resumed_corners": 0})
     return {
         "deck_provenance": provenance,
         "staged_deck_sha256": staged,
@@ -180,13 +211,14 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
         "report_sha256": hashlib.sha256(raw).hexdigest(),
         "status": report["status"],
         "units": {k: report[k] for k in ("corner_count", "passed", "failed", "errored", "inconclusive")},
-        "monte_carlo": {k: mc_env.get(k) for k in ("n", "seed", "vary")},
+        "monte_carlo": summarize_monte_carlo(variant, environment.get("monte_carlo") or {}, draws),
         "draw_seeds": summarize_draw_seeds(draws, expected_n),
         "klt_version": (report.get("provenance") or {}).get("klt_version"),
         "engine_version": environment.get("engine_version"),
         "engine_host": environment.get("engine_host"),
         "backend": (environment.get("backend") or {}).get("resolved"),
         "reported_shards": len(fleet),
+        "resumed_corners": resume.get("resumed_corners") if isinstance(resume, dict) else None,
         # one entry per shard that ran; a shard lost before launch is a null in the fleet array
         "jobs": [
             {k: job.get(k) for k in ("provider", "job_id", "state", "instance_type", "elapsed_seconds")}
@@ -215,9 +247,13 @@ def gate_complete(variant: dict, expected_n: int, *, injected: bool = False) -> 
     status_ok = variant["status"] == ("fail" if units["failed"] else "pass")
     monte_carlo = variant["monte_carlo"]
     vary_ok = monte_carlo["vary"] == mc_requests.VARY
+    strength_ok = (
+        monte_carlo["effective_mismatch_scale"] == monte_carlo["expected_mismatch_scale"]
+        and monte_carlo["unconfirmed_draw_scales"] == 0
+    )
     ok = (
         not missing and not unexpected and rows_ok and not bad_points
-        and ns == {expected_n} and monte_carlo["n"] == expected_n and vary_ok
+        and ns == {expected_n} and monte_carlo["n"] == expected_n and vary_ok and strength_ok
         and units["errored"] == 0 and units["inconclusive"] == 0
         and measured == units["corner_count"] == len(EXPECTED_POINTS) * expected_n
         and (injected or units["failed"] == 0) and status_ok and limits_ok
@@ -232,6 +268,7 @@ def gate_complete(variant: dict, expected_n: int, *, injected: bool = False) -> 
         "measurements_present": names,
         "all_ratified_measurements_present": rows_ok,
         "variation_mode_matches": vary_ok,
+        "mismatch_strength_matches": strength_ok,
         "units": units,
         "limits_match_ratified_spec": limits_ok,
         "points_incomplete_or_errored": bad_points,
@@ -246,11 +283,16 @@ def gate_fleet_provenance(variant: dict) -> dict:
         and isinstance(job["job_id"], str) and job["job_id"].strip()
     ]
     host, backend, reported = variant["engine_host"], variant["backend"], variant["reported_shards"]
+    resumed = variant["resumed_corners"]
     return {
-        "ok": host == "worker" and backend == "batch" and len(set(batch_job_ids)) == reported > 0,
+        "ok": (
+            host == "worker" and backend == "batch" and len(set(batch_job_ids)) == reported > 0
+            and type(resumed) is int and resumed == 0
+        ),
         "engine_host": host,
         "backend": backend,
         "reported_shards": reported,
+        "resumed_corners": resumed,
         "batch_job_ids": batch_job_ids,
     }
 
