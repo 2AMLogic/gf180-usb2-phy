@@ -413,3 +413,9 @@ future bump appends the next move here and changes the table there.
     All five parasitic netlists changed. The earlier simulation records
     describe their archived DUTs. New post-layout PVT measurements on the
     selected release need their own records.
+    Regenerating the inventories and frozen report at 0.10.10 preserved
+    the status and reason of all 25 rows relative to main at `de84f237`.
+    Of the 22 T1 rows, 12 are met and one is not applicable. Item 2.analog
+    now binds each GDS individually alongside the audited layout inventory.
+    The grader verifies all six members and compares the stream hashes with
+    the LVS and ERC reports in the same partition.

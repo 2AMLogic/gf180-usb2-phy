@@ -3,14 +3,14 @@
   "about": "The routed analog GDS set cited by T1 item 2.analog. Every block's stream, layout plan and SPICE netlist is listed with its sha256, alongside the generator sidecar that records how each was produced.",
   "sidecar": {
     "path": "layout/analog/provenance.json",
-    "sha256": "sha256:6e218bcee80b2f103bcb989fdbf594fd2bbf4f9bb6d01632b23ed49a9ba357c0"
+    "sha256": "sha256:f2d4edfd607d61aa92bac5623a186683a54a6cd2920b5dd1b7f03529fdd7b9c5"
   },
   "blocks": [
     {
       "block": "differential_driver",
       "gds": {
         "path": "layout/analog/differential_driver.gds",
-        "sha256": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
+        "sha256": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2"
       },
       "plan": {
         "path": "layout/analog/plans/differential_driver.json",
@@ -22,21 +22,21 @@
       },
       "net_count": 20,
       "routing_method": {
-        "klt-plan": 4,
-        "scripted": 16
+        "klt-plan": 0,
+        "scripted": 20
       },
       "drc": {
         "status": "clean",
         "violation_count": 0
       },
-      "klt_version": "0.9.2",
+      "klt_version": "0.10.10",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver"
     },
     {
       "block": "differential_receiver",
       "gds": {
         "path": "layout/analog/differential_receiver.gds",
-        "sha256": "sha256:d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be"
+        "sha256": "sha256:e7021a66c6073b5fc359d8cad5a4319998780fd9571c1fed3f80a69e96e7f55a"
       },
       "plan": {
         "path": "layout/analog/plans/differential_receiver.json",
@@ -55,14 +55,14 @@
         "status": "clean",
         "violation_count": 0
       },
-      "klt_version": "0.9.2",
+      "klt_version": "0.10.10",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver"
     },
     {
       "block": "dplus_pullup",
       "gds": {
         "path": "layout/analog/dplus_pullup.gds",
-        "sha256": "sha256:8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c"
+        "sha256": "sha256:cc6e7b5800e6939d93aa04b288415ed5d49bd7674bd58dd661552ade8428cef5"
       },
       "plan": {
         "path": "layout/analog/plans/dplus_pullup.json",
@@ -74,21 +74,21 @@
       },
       "net_count": 21,
       "routing_method": {
-        "klt-plan": 6,
-        "scripted": 15
+        "klt-plan": 0,
+        "scripted": 21
       },
       "drc": {
         "status": "clean",
         "violation_count": 0
       },
-      "klt_version": "0.9.2",
+      "klt_version": "0.10.10",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver"
     },
     {
       "block": "se_receiver_dm",
       "gds": {
         "path": "layout/analog/se_receiver_dm.gds",
-        "sha256": "sha256:282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc"
+        "sha256": "sha256:666c800b5cc19d6417815144e18fd4950887130edc909b1a5d42c32b3b6193bf"
       },
       "plan": {
         "path": "layout/analog/plans/se_receiver_dm.json",
@@ -107,14 +107,14 @@
         "status": "clean",
         "violation_count": 0
       },
-      "klt_version": "0.9.2",
+      "klt_version": "0.10.10",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver"
     },
     {
       "block": "se_receiver_dp",
       "gds": {
         "path": "layout/analog/se_receiver_dp.gds",
-        "sha256": "sha256:132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15"
+        "sha256": "sha256:c6e9b6b6da88043ee9c909eb51b14830328454fdad1c4832313f9105de21245a"
       },
       "plan": {
         "path": "layout/analog/plans/se_receiver_dp.json",
@@ -133,7 +133,7 @@
         "status": "clean",
         "violation_count": 0
       },
-      "klt_version": "0.9.2",
+      "klt_version": "0.10.10",
       "regeneration_command": "PDK_ROOT=$HOME/.volare .venv/bin/python scripts/gen_analog_layout.py --deliver"
     }
   ],

@@ -111,7 +111,7 @@ All five analog blocks (`differential_driver`, `differential_receiver`,
 `layout/analog/`: the four receiver/pull-up blocks from issue #251 (child A of
 #245) and `differential_driver` from issue #252 (child B), delivered once the
 driver re-size (#166/#167) landed. See "Outcome per block" immediately below.
-The 0.10.10 delivery (#538) reproduces all five stream hashes under
+The [0.10.10 delivery](../verification/records/analog-layout/records/20261226-063502-39be4407.md) (#538) reproduces all five stream hashes under
 `scripts/gen_analog_layout.py --check`. Its GDS files also match the
 [0.10.10 scratch run from #539](../verification/records/analog-layout/artifacts/20261225-164228-68c15f3a/).
 The preceding 0.9.2 delivery and its evidence are recorded in
@@ -303,7 +303,7 @@ routing's: the two 800 µm `rm1` series resistors sat at the far right end of
 a 1831 µm single row, their wired heads about 867 µm (`DP`) and 1642 µm
 (`DM`) past the output banks, and `DP_OUTINT` / `DM_OUTINT`, which klt's
 router left unrouted, were completed by the scripted pass as minimum-width
-0.28 µm tracks about 0.98 mm and 1.76 mm long. The committed driver stream is the re-route
+0.28 µm tracks about 0.98 mm and 1.76 mm long. The #484 stream was the re-route
 that closed it (delivery `20261207-005200-0c9c9ef5`; extraction
 `20261207-005100-0c9c9ef5`; 45-corner records
 `sim/driver-{signal-quality,jitter,disabled-leakage}/records/20261207-010219-330eed6.md`).
@@ -452,7 +452,7 @@ what that verdict does and does not establish.
 Metal-3 is used for the first time in this repo; nothing yet checks it beyond the
 deck's `metal3.*` and `via2.*` rules.
 
-### Current state in one paragraph
+### Current physical verification
 
 All five delivered analog blocks replay at klt 0.10.10 and KLayout
 0.30.14. The scripted pass routes all 67 nets. Standalone DRC reports

@@ -731,6 +731,18 @@ class KltCliTests(_KltFixture):
         from klayout_tools import sim, sim_decks
 
         settings = self.configure_remote()
+        # Exercise the real corners.params capability check with a known runner.
+        # The packaged example AMI predates that feature.
+        manifest = self.root / "ami-manifest.json"
+        manifest.write_text(json.dumps({
+            "schema_version": 1,
+            "images": [{
+                "pdk": "gf180mcu", "region": settings["region"],
+                "ami_id": "ami-00000000000000000", "klt_version": "0.10.10",
+                "built_at": "2026-12-25T00:00:00Z",
+            }],
+        }))
+        os.environ["KLT_AMI_MANIFEST"] = str(manifest)
         # The deck transport resolves a simulator binary during planning. No
         # simulator or cloud process should run in this test.
         ngspice = self.root / "ngspice"

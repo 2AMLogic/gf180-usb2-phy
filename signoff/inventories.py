@@ -623,16 +623,11 @@ _ITEM8_SUMMARY = (
 )
 
 
-def _bound_input(root: Path, key: str, inventory: dict | None) -> dict:
-    artifact = ITEMS[key].artifact
-    binding = {"path": {"path": artifact, "scope": "repo"}, "content_hash": sha256_file(root / artifact)}
-    if key != "2.analog":
-        return binding
-
+def _analog_stream_binding(inventory_input: dict, blocks: list[dict]) -> dict:
     # klt compares each physical report's layout hash to the stream members.
     # Keep the audited inventory in the set as a distinct generator input.
-    members = [dict(binding, role="input")]
-    for block in inventory["blocks"]:
+    members = [dict(inventory_input, role="input")]
+    for block in blocks:
         stream = block["gds"]
         members.append({
             "role": "stream",
@@ -645,14 +640,20 @@ def _bound_input(root: Path, key: str, inventory: dict | None) -> dict:
         f"{member['content_hash'].removeprefix('sha256:')}  {member['path']['path']}\n"
         for member in members
     )
-    return {"paths": members, "content_hash": "sha256:" + hashlib.sha256(lines.encode()).hexdigest()}
+    return {
+        "paths": members,
+        "content_hash": "sha256:" + hashlib.sha256(lines.encode()).hexdigest(),
+    }
 
 
 def build_envelope(root: Path, key: str) -> dict:
     """The generic envelope for `key`, derived from the bound artifact on disk."""
     record = ITEMS[key]
     artifact = record.artifact
-    inv = None
+    binding = {
+        "path": {"path": artifact, "scope": "repo"},
+        "content_hash": sha256_file(root / artifact),
+    }
     if key == "8":
         summary = _ITEM8_SUMMARY
     else:
@@ -671,6 +672,7 @@ def build_envelope(root: Path, key: str) -> dict:
                 "RTL (issue #586)"
             )
         elif key == "2.analog":
+            binding = _analog_stream_binding(binding, inv["blocks"])
             what = (
                 f"{len(inv['blocks'])} routed analog GDS "
                 f"({', '.join(b['block'] for b in inv['blocks'])}) and the generator "
@@ -710,7 +712,7 @@ def build_envelope(root: Path, key: str) -> dict:
             "klayout_version": None,
             "pdk": None,
             "deck": None,
-            "input": _bound_input(root, key, inv),
+            "input": binding,
         },
     }
 

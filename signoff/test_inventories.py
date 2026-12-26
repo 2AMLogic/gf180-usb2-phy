@@ -104,11 +104,16 @@ class AnalogLayoutInventoryTests(_AnalogFixture):
             m["path"]["path"]: (m["role"], m["content_hash"])
             for m in binding["paths"]
         }
-        expected = {item.artifact: ("input", inventories.sha256_file(self.root / item.artifact))}
-        expected.update({b["gds"]["path"]: ("stream", b["gds"]["sha256"]) for b in inv["blocks"]})
+        expected = {
+            item.artifact: ("input", inventories.sha256_file(self.root / item.artifact))
+        }
+        for block in inv["blocks"]:
+            stream = block["gds"]
+            expected[stream["path"]] = ("stream", stream["sha256"])
         self.assertEqual(members, expected)
         self.write(item.envelope, inventories.dump_json(envelope).encode())
-        manifest = {"evidence": {"2.analog": {"file": item.envelope, "content_hash": binding["content_hash"]}}}
+        citation = {"file": item.envelope, "content_hash": binding["content_hash"]}
+        manifest = {"evidence": {"2.analog": citation}}
         self.assertEqual(inventories.verify_item(self.root, "2.analog", manifest), [])
         binding["paths"].pop()
         self.write(item.envelope, inventories.dump_json(envelope).encode())
