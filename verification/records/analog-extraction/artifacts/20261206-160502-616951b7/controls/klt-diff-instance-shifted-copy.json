@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "top": null,
+  "status": "different",
+  "equivalent": false,
+  "stream_identical": false,
+  "a": {
+    "file": "layout/analog/se_receiver_dp.gds",
+    "stream_sha256": "132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15",
+    "canonical_hash": "70af7c347830d819d7e308440ef11a99bde6767ea69d8ce3e615ef35a7eeeaeb",
+    "dbu_um": 0.0005,
+    "cell_count": 27
+  },
+  "b": {
+    "file": "/tmp/issue538-eq/shifted-se_receiver_dp.gds",
+    "stream_sha256": "2ed9442ec7ed7590c86ff93c60afc28256bbce503052ffb02f81d0a2a5a5f967",
+    "canonical_hash": "67e0c1dd763eca24327b932c7e57e7131ac030943f9c9c0c98ca54aa5e15370c",
+    "dbu_um": 0.0005,
+    "cell_count": 27
+  },
+  "dbu_equal": true,
+  "cells_only_in_a": [],
+  "cells_only_in_b": [],
+  "different_cell_count": 1,
+  "differences": [
+    {
+      "cell": "se_receiver_dp",
+      "layers": [],
+      "instances": {
+        "only_in_a_count": 13,
+        "only_in_b_count": 13,
+        "only_in_a": [
+          {
+            "angle": 0.0,
+            "cell": "mn_n_b1__mn_n_b1_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 844560,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_n_b2__mn_n_b2_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 855200,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_n_ina__mn_n_ina_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 866260,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_n_inb__mn_n_inb_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 877740,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_nbias__mn_nbias_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 833480,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_tail__mn_tail_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 934640,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_b1__mp_p_b1_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 889200,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_b2__mp_p_b2_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 900640,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_loada__mp_p_loada_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 912100,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_loadb__mp_p_loadb_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 923580,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "r_1__r_1_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 0,
+            "y": 440
+          },
+          {
+            "angle": 0.0,
+            "cell": "r_2__r_2_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 13680,
+            "y": 440
+          },
+          {
+            "angle": 0.0,
+            "cell": "r_bias__r_bias_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 25360,
+            "y": 440
+          }
+        ],
+        "only_in_b": [
+          {
+            "angle": 0.0,
+            "cell": "mn_n_b1__mn_n_b1_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 844570,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_n_b2__mn_n_b2_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 855210,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_n_ina__mn_n_ina_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 866270,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_n_inb__mn_n_inb_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 877750,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_nbias__mn_nbias_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 833490,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mn_tail__mn_tail_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 934650,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_b1__mp_p_b1_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 889210,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_b2__mp_p_b2_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 900650,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_loada__mp_p_loada_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 912110,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "mp_p_loadb__mp_p_loadb_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 923590,
+            "y": 2460
+          },
+          {
+            "angle": 0.0,
+            "cell": "r_1__r_1_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 10,
+            "y": 440
+          },
+          {
+            "angle": 0.0,
+            "cell": "r_2__r_2_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 13690,
+            "y": 440
+          },
+          {
+            "angle": 0.0,
+            "cell": "r_bias__r_bias_0",
+            "mag": 1.0,
+            "mirror": false,
+            "x": 25370,
+            "y": 440
+          }
+        ]
+      },
+      "truncated": false
+    }
+  ],
+  "truncated": false,
+  "max_items": 50
+}

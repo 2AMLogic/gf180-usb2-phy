@@ -8,6 +8,11 @@ append-only evidence that answers them. It is not the characterization report
 it exists so that "does every §8.2 row have a recorded pass/fail?" is a
 question with a one-page answer instead of a directory crawl.
 
+**Physical delivery, 2026-12-26 (#538).** The 0.10.10 pin changed every
+stream and each extracted DUT. The post-layout results below refer to the
+earlier streams and to the DUT hashes in their records. The new delivery
+still needs the corresponding PVT runs.
+
 Every row below was run over the **full 45-corner matrix** of §8.1 — 5 process
 corners (`tt`, `ff`, `ss`, `fs`, `sf`) × 3 temperatures (−40, 27, 125 °C) × 3
 supplies (2.97, 3.30, 3.63 V). No subset justification is claimed by any of
@@ -26,7 +31,7 @@ these records, because none of them is a subset.
   `verification/records/analog-extraction/records/20261117-011552-45b284d.md`).
   Two groups. **The three driver rows (issue #484, 2026-12-07)** were re-run
   on the extraction of the **re-routed** `differential_driver` stream at klt
-  0.9.2 — the stream committed today (delivery record
+  0.9.2 — the stream delivered for #484 (delivery record
   `verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`;
   extraction record
   `verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md`,

@@ -94,6 +94,31 @@ class AnalogLayoutInventoryTests(_AnalogFixture):
         self.assertTrue(inventory["sidecar"]["sha256"].startswith("sha256:"))
         self.assertTrue(any("LVS" in claim for claim in inventory["not_claimed"]))
 
+    def test_attestation_binds_the_inventory_and_every_physical_stream(self):
+        item = inventories.ITEMS["2.analog"]
+        inv = self.build()
+        self.write(item.artifact, inventories.dump_json(inv).encode())
+        envelope = inventories.build_envelope(self.root, "2.analog")
+        binding = envelope["provenance"]["input"]
+        members = {
+            m["path"]["path"]: (m["role"], m["content_hash"])
+            for m in binding["paths"]
+        }
+        expected = {
+            item.artifact: ("input", inventories.sha256_file(self.root / item.artifact))
+        }
+        for block in inv["blocks"]:
+            stream = block["gds"]
+            expected[stream["path"]] = ("stream", stream["sha256"])
+        self.assertEqual(members, expected)
+        self.write(item.envelope, inventories.dump_json(envelope).encode())
+        citation = {"file": item.envelope, "content_hash": binding["content_hash"]}
+        manifest = {"evidence": {"2.analog": citation}}
+        self.assertEqual(inventories.verify_item(self.root, "2.analog", manifest), [])
+        binding["paths"].pop()
+        self.write(item.envelope, inventories.dump_json(envelope).encode())
+        self.assertTrue(inventories.verify_item(self.root, "2.analog", manifest))
+
     # -- the refusals ------------------------------------------------------
     def test_refuses_a_plan_with_no_delivered_gds(self):
         """The exact partial-set case: a planned block nobody delivered."""

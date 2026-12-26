@@ -1,0 +1,41 @@
+klt: 0.9.2   plans: layout/analog/plans
+out: /tmp/loom-nt/cc2c7b14125b4796/gen-analog-layout-_f0yau52
+
+== differential_driver
+   status: executed (klt exit 3), 40 device groups
+   nets routed: 20/20
+   routing: 2 nets by klt-plan, 18 scripted
+   cross-check: KLayout LayoutToNetlist finds 20 wired nets (plan has 20)
+   drc: clean (0 violations)
+
+== differential_receiver
+   status: executed (klt exit 3), 11 device groups
+   nets routed: 8/8
+   routing: 0 nets by klt-plan, 8 scripted
+   cross-check: KLayout LayoutToNetlist finds 8 wired nets (plan has 8)
+   drc: clean (0 violations)
+
+== dplus_pullup
+   status: executed (klt exit 3), 24 device groups
+   nets routed: 21/21
+   routing: 6 nets by klt-plan, 15 scripted
+   cross-check: KLayout LayoutToNetlist finds 21 wired nets (plan has 21)
+   drc: clean (0 violations)
+
+== se_receiver_dm
+   status: executed (klt exit 3), 13 device groups
+   nets routed: 9/9
+   routing: 0 nets by klt-plan, 9 scripted
+   cross-check: KLayout LayoutToNetlist finds 9 wired nets (plan has 9)
+   drc: clean (0 violations)
+
+== se_receiver_dp
+   status: executed (klt exit 3), 13 device groups
+   nets routed: 9/9
+   routing: 0 nets by klt-plan, 9 scripted
+   cross-check: KLayout LayoutToNetlist finds 9 wired nets (plan has 9)
+   drc: clean (0 violations)
+
+SUMMARY: 5/5 blocks executed, 5 fully routed, 5 DRC-clean; of the four child-A blocks 5/5 fully routed, 5/5 also DRC-clean
+VERDICT: analog layout DELIVERED
+CHECK OK: 5 block(s) regenerated; provenance reproduced

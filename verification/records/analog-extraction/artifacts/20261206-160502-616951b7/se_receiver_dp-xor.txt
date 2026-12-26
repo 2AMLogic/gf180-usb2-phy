@@ -1,0 +1,31 @@
+A = /tmp/issue538-eq/old/se_receiver_dp.gds
+B = layout/analog/se_receiver_dp.gds
+klayout.db 0.30.13
+dbu: A=0.0005 B=0.0005 equal=True
+top cell: A=se_receiver_dp B=se_receiver_dp equal=True
+cells: A=27 B=27 name sets equal=True
+cells whose dbbox differs: 0 []
+layers present (layer/datatype): 15
+2. top-cell-flattened per-layer comparison
+   layer      shapes A   shapes B         area A         area B       XOR area
+    21/0             8          8      1777267200      1777267200              0
+    22/0            62         62       907411200       907411200              0
+    30/0            33         33      3498032000      3498032000              0
+    31/0            32         32       816051200       816051200              0
+    32/0            30         30       541049600       541049600              0
+    33/0            88         88        17036800        17036800              0
+    34/0           157        157      1972029600      1972029600              0
+    34/10            0          0               0               0              0
+    35/0            46         46        12438400        12438400              0
+    36/0            51         51       913914400       913914400              0
+    38/0            55         55        14872000        14872000              0
+    42/0            14         14      2240067200      2240067200              0
+    49/0             3          3      3968416000      3968416000              0
+    62/0             3          3      3252800000      3252800000              0
+   110/5             3          3      3252800000      3252800000              0
+   total XOR area over all layers (dbu^2): 0
+3. per-cell, non-recursive comparison (own shapes, instances, texts)
+   instances compared: 26   texts compared (per side): 4
+   cells whose shape/instance/text CONTENT differs: 0 []
+   cells identical in content but differing in instance emission order: 0
+RESULT: EQUAL

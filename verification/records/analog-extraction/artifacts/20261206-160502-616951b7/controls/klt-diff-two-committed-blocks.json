@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "top": null,
+  "status": "different",
+  "equivalent": false,
+  "stream_identical": false,
+  "a": {
+    "file": "layout/analog/se_receiver_dp.gds",
+    "stream_sha256": "132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15",
+    "canonical_hash": "70af7c347830d819d7e308440ef11a99bde6767ea69d8ce3e615ef35a7eeeaeb",
+    "dbu_um": 0.0005,
+    "cell_count": 27
+  },
+  "b": {
+    "file": "layout/analog/se_receiver_dm.gds",
+    "stream_sha256": "282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc",
+    "canonical_hash": "454db5b2a2fcc8c5293cb6a5fec7468ff18ccaa6a100391c502fe0c5cf760164",
+    "dbu_um": 0.0005,
+    "cell_count": 27
+  },
+  "dbu_equal": true,
+  "cells_only_in_a": [
+    "se_receiver_dp"
+  ],
+  "cells_only_in_b": [
+    "se_receiver_dm"
+  ],
+  "different_cell_count": 0,
+  "differences": [],
+  "truncated": false,
+  "max_items": 50
+}

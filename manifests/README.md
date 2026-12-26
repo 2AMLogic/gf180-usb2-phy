@@ -88,17 +88,17 @@ alone are 3 and 7. Only item 8 uses a bare key and so grades in both
 partitions:
 
 - **Item 3.digital, DRC clean** — `status: clean`, zero violations at the
-  pinned klt 0.9.2 `gf180mcu` deck (`sha256:c3f2cce4…`). The grader rehashes
+  pinned klt 0.10.10 `gf180mcu` deck (`sha256:7c0dac60…`). The grader rehashes
   the committed `layout/digital/usb_utmi_phy.gds`. The claim covers the
   curated deck, including the following coverage fields from the cited
   envelope.
-  [DRC report](../verification/records/digital-drc/artifacts/20261226-054917-a284deb5/drc-report.json)
+  [DRC report](../verification/records/digital-drc/artifacts/20261226-153844-8fde82ed/drc-report.json)
 
   - `layers_in_stream_without_rules` lists `0/0`, `21/10`, `34/10`, `36/10`,
     `63/63`, `81/10`, `204/10`.
   - `rules_skipped` lists `bjt.separation.comp.1`, `cap_mk.ongrid.1`,
     `comp.separation.guard_ring_mk.1`, `comp.tap_distance.nwell.lv.1`,
-    `comp.tap_distance.psub.lv.1`, `diode_mk.ongrid.1`, `dnwell.ongrid.1`,
+    `comp.tap_distance.psub.lv.1`, `comp.width.moscap.1`, `diode_mk.ongrid.1`, `dnwell.ongrid.1`,
     `drc_bjt.ongrid.1`, `efuse_mk.enclosing.lvs_source.1`,
     `efuse_mk.ongrid.1`, `efuse_mk.space.1`, `esd.area.1`,
     `esd.holes_area.1`, `esd.overlap.comp.1`, `esd.separation.nplus.1`,
@@ -116,8 +116,11 @@ partitions:
     `plfuse.separation.esd.1`, `plfuse.separation.nplus.1`,
     `plfuse.separation.resistor.1`, `plfuse.separation.sab.1`,
     `poly2.enclosing.sab.1`, `poly2.separation.guard_ring_mk.1`,
-    `res_mk.ongrid.1`, `resistor.ongrid.1`, `sab.ongrid.1`,
+    `res_mk.ongrid.1`, `resistor.ongrid.1`, `sab.area.1`, `sab.ongrid.1`,
     `sab.separation.contact.1`, `sab.space.1`, `sab.width.1`.
+  - `approximated_rules` discloses whole-polygon selection and incomplete
+    voltage-domain coverage for the n-well and p-substrate medium-voltage
+    tap-distance checks.
   - `deck_scope` lists `10.4.2 MIM Option B`, `10.7 DRC_BJT Mark Layer`,
     `7.12 Contact`, `7.13 Metaln`, `7.14 Vian`, `7.15 MetalTop`, `7.4 Nwell`,
     `7.5 Comp`, `7.7 Poly2`, `7.8 Nplus`, `7.9 Pplus`, `9.1 Bond Pad`, `EF`,
@@ -127,8 +130,8 @@ partitions:
   both read `match`, with zero errors and five disclosed warnings. The
   envelope names the routed Verilog and the repository-scoped extracted
   SPICE. The grader reads `input_verified: true` when it rehashes that SPICE.
-  [LVS report](../verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json) ·
-  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-092811-80752424.md)
+  [LVS report](../verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json) ·
+  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-153121-8fde82ed.md)
 
   **Item 3.analog is still `unmet`/`no_evidence`** (item 4.analog is
   cited, below). Until issue #95 these two citations sat under the bare
@@ -141,41 +144,19 @@ partitions:
   count, not a regression — and 4.analog has since been earned on its own
   analog evidence rather than restored by un-keying.
 - **Item 4.analog, LVS clean — cited, `met` since #247** — cites a list of
-  five `klt lvs` envelopes, one per committed analog block, from record
-  `verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/`
-  (`<block>-lvs-report.json`; issue #484's re-measurement after the
-  `differential_driver` re-route — dated history: `20261202-011329-21a492a7`
-  issue #518's re-mint under the shared version gate,
-  `20261123-033612-661ffac1` issue #495's re-mint after making the harness's
-  scratch directory unique per run, `20261123-022949-eaa62070` issue #493's
-  re-mint after the scratch default moved outside the repository,
-  `20261120-191501-372cca1d` the 0.9.2 re-mint of #483 whose envelopes still
-  cited the in-repo scratch copies, `20261115-175000-5279711` the
-  #361-regenerated streams at klt 0.9.0, and the first clean record
-  `20261113-163000-35e9b6e5ab87` the pre-#361 streams — all with the same
-  request shape and nothing relaxed; on the four blocks issue #484 did not
-  touch, its artifacts are byte-identical to the previous head's modulo the
-  embedded scratch-path string and `timing`, per #497). These frozen pins
-  move with the chain head: when a new analog-LVS record supersedes it,
-  the manifest citations and the frozen report are re-pointed in the
-  same change (#497), as issue #484 does here. All five read
-  `status: "match"` with
-  `error_count: 0`, against the schematic netlist
-  (`design/netlist/<block>.spice`, `reference.form: "subckt-call"`,
-  `reference_top` upper-cased) that item 1.analog cites — the reference is
-  a byte copy of the committed netlist, not a hand-edited one. Each
-  citation is pinned to the GDS revision its envelope was minted against
-  (`provenance.input`, `role: "layout"`). Minted at the repo pin
-  (`klt 0.9.2`, KLayout `0.30.12`, deck `gf180mcu`
-  `sha256:c3f2cce4…`).
+  five `klt lvs` envelopes at klt 0.10.10 / KLayout 0.30.14 and deck
+  `gf180mcu` (`sha256:7c0dac60…`). Each report matches the corresponding
+  schematic with zero errors. The [LVS record](../verification/records/analog-lvs/records/20261226-063500-39be4407.md)
+  binds the new GDS and schematic bytes. The preceding 0.9.2 delivery
+  was measured for #484 in `20261207-005002-0c9c9ef5`.
 
   | block | GDS (`content_hash`) | reference netlist | devices | nets | pins | `device.geometry_not_compared` | `device.placeholder_value` | `topology` |
   |---|---|---|---|---|---|---|---|---|
-  | `differential_driver` | `dacadddb…` | `b5dda530…` | 40 | 22 | 7 | 2 | 2 | 1 |
-  | `differential_receiver` | `d577baf5…` | `76a1e6f9…` | 11 | 10 | 5 | 1 | 1 | 1 |
-  | `dplus_pullup` | `8187245c…` | `9c645ecf…` | 78 | 21 | 9 | 1 | 1 | 1 |
-  | `se_receiver_dm` | `282b2c7a…` | `ebfc91ac…` | 13 | 10 | 4 | 1 | 1 | 1 |
-  | `se_receiver_dp` | `132abde2…` | `1f854210…` | 13 | 10 | 4 | 1 | 1 | 1 |
+  | `differential_driver` | `55c9ba79…` | `b5dda530…` | 40 | 22 | 7 | 2 | 2 | 1 |
+  | `differential_receiver` | `e7021a66…` | `76a1e6f9…` | 11 | 10 | 5 | 1 | 1 | 1 |
+  | `dplus_pullup` | `cc6e7b58…` | `9c645ecf…` | 78 | 21 | 9 | 1 | 1 | 1 |
+  | `se_receiver_dm` | `666c800b…` | `ebfc91ac…` | 13 | 10 | 4 | 1 | 1 | 1 |
+  | `se_receiver_dp` | `c6e9b6b6…` | `1f854210…` | 13 | 10 | 4 | 1 | 1 | 1 |
 
   Device, net and pin columns are *matched* counts, and layout equals
   reference equals matched on every block. **What this claim does not
@@ -275,7 +256,7 @@ partitions:
 - **Item 11.digital, power delivery (structural) — cited, `met`** — the
   first T1 item no single artifact proves, so its manifest entry is a
   **list**: the digital partition's `klt erc` supply report
-  (`verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json`,
+  (`verification/records/digital-erc/artifacts/20261226-153849-8fde82ed/erc-supply-report.json`,
   issue [#83] — `erc_status` clean, zero `erc.unconnected_net` /
   `erc.supply_short` / `erc.missing_tie`, with **both `ties[]` entries
   reported in `erc_coverage.checked`** — the spec now declares its
@@ -337,7 +318,7 @@ are written by `signoff/inventories.py`.
 |---|---|---|---|
 | 1.analog | `t1-item-1-analog-design-sources.json` | `inventory-design-sources-analog.json` | `design/*.sch` (5), derived `design/netlist/*.spice` (5), `design/netlist.py`, `design/xschemrc` |
 | 1.digital | `t1-item-1-digital-design-sources.json` | `inventory-design-sources-digital.json` | `rtl/*.v`, vendored `rtl/common/*.v`, `reuse.lock.json`, the synthesis request, the routed gate-level netlist `layout/digital/usb_utmi_phy_routed.v` that item 4.digital LVS compares against |
-| 2.analog | `t1-item-2-analog-layout.json` | `inventory-analog-layout.json` | the 5 routed analog GDS under `layout/analog/`, each with the layout plan and SPICE netlist it was built from, plus the generator sidecar `layout/analog/provenance.json` (issue #252) |
+| 2.analog | `t1-item-2-analog-layout.json` | `inventory-analog-layout.json` | the inventory plus all five GDS bound individually in `provenance.input.paths`. The inventory lists each stream with the layout plan and SPICE netlist it was built from, plus the generator sidecar `layout/analog/provenance.json` (issue #252) |
 | 2.digital | `t1-item-2-digital-layout.json` | `layout/digital/usb_utmi_phy.gds` (bound directly; the same GDS items 3.digital and 11.digital pin) | — |
 | 9 (both partitions) | `t1-item-9-testbenches.json` | `inventory-testbenches.json` | every cocotb test and `verification/request-*.json`, the `sim/*/testbench/` files of the 7 analog experiments, `sim/harness/`, the cold-start commands and the klt / cocotb / PDK pins |
 | 10 (both partitions) | `t1-item-10-repo-hygiene.json` | `inventory-repo-hygiene.json` | `README.md`, `LICENSE`, `spec/usb2-device-phy.md`, `docs/environment-setup.md`, `.github/workflows/ci.yml`, `package.json` |
@@ -516,15 +497,22 @@ repo's rule that an envelope must actually support the item to be cited:
   analog partition `met` (the first of those records, Result 6), so the
   citation lands only when all five reports exist. As of this update that
   citation path has no owner: #53, which owned it, closes with it.
+  **Update for the 0.10.10 delivery (#538).** All five parasitic
+  netlists changed. The previous PVT runs apply to the DUT hashes recorded
+  in those runs. New post-layout matrices are outstanding. Item 7.analog
+  continues to grade `unmet` / `no_evidence`.
+  [Extraction record](../verification/records/analog-extraction/records/20261226-063504-39be4407.md)
+
 - **Item 11.analog, power delivery (structural), analog partition — cited,
   `met`** (issue #248; it read `unmet`/`no_evidence` until this change,
   because no analog layout existed when the row was first frozen). Its
   manifest entry is a **two-part list**, the shape item 11 requires: the
   `differential_driver` `klt erc` supply report
-  (`verification/records/analog-erc/artifacts/20261207-005028-0c9c9ef5/differential_driver-erc-supply-report.json`,
-  pinned to that stream's GDS hash `sha256:dacadddb…`), **plus** that same
+  (`verification/records/analog-erc/artifacts/20261226-063501-39be4407/differential_driver-erc-supply-report.json`,
+  pinned to that stream's GDS hash `sha256:55c9ba79…`), **plus** that same
   block's `analog-lvs` envelope — the identical artifact item 4.analog cites,
-  at the identical pin. The ERC artifact's record,
+  at the identical pin. The [0.10.10 ERC record](../verification/records/analog-erc/records/20261226-063501-39be4407.md)
+  reports five positive and five negative-control runs. An earlier record,
   `20261207-005028-0c9c9ef5`, re-ran the same gates on the re-routed driver
   and the four unchanged streams at klt 0.9.2 (issue #484), pairing each
   block with an LVS report on its own bytes — dated history:
@@ -626,7 +614,7 @@ tree, and keep it outside the repository.
 ```bash
 # the grader pin is the klayout-tools release in .github/workflows/ci.yml
 # (`scripts/setup-env.sh` uses the same one, see docs/environment-setup.md), e.g.:
-python3 -m venv /tmp/klt-pin && /tmp/klt-pin/bin/pip install "klayout-tools==0.9.2" cocotb==2.0.1
+python3 -m venv /tmp/klt-pin && /tmp/klt-pin/bin/pip install "klayout-tools==0.10.10" "klayout==0.30.14" cocotb==2.0.1
 export PATH=/tmp/klt-pin/bin:$PATH
 python3 signoff/check.py --regen   # only if an inventoried file changed on purpose
 klt signoff --manifest manifests/gf180-usb2-phy.json --format json > /tmp/fresh.json

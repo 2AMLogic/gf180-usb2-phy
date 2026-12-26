@@ -652,10 +652,37 @@ _ITEM8_SUMMARY = (
 )
 
 
+def _analog_stream_binding(inventory_input: dict, blocks: list[dict]) -> dict:
+    # klt compares each physical report's layout hash to the stream members.
+    # Keep the audited inventory in the set as a distinct generator input.
+    members = [dict(inventory_input, role="input")]
+    for block in blocks:
+        stream = block["gds"]
+        members.append({
+            "role": "stream",
+            "path": {"path": stream["path"], "scope": "repo"},
+            "content_hash": stream["sha256"],
+        })
+    members.sort(key=lambda member: member["path"]["path"])
+    # klt's set digest hashes sha256sum lines in path order.
+    lines = "".join(
+        f"{member['content_hash'].removeprefix('sha256:')}  {member['path']['path']}\n"
+        for member in members
+    )
+    return {
+        "paths": members,
+        "content_hash": "sha256:" + hashlib.sha256(lines.encode()).hexdigest(),
+    }
+
+
 def build_envelope(root: Path, key: str) -> dict:
     """The generic envelope for `key`, derived from the bound artifact on disk."""
     record = ITEMS[key]
     artifact = record.artifact
+    binding = {
+        "path": {"path": artifact, "scope": "repo"},
+        "content_hash": sha256_file(root / artifact),
+    }
     if key == "8":
         summary = _ITEM8_SUMMARY
     elif key == "2.digital":
@@ -676,6 +703,7 @@ def build_envelope(root: Path, key: str) -> dict:
                 "run in CI)"
             )
         elif key == "2.analog":
+            binding = _analog_stream_binding(binding, inv["blocks"])
             what = (
                 f"{len(inv['blocks'])} routed analog GDS "
                 f"({', '.join(b['block'] for b in inv['blocks'])}) and the generator "
@@ -715,10 +743,7 @@ def build_envelope(root: Path, key: str) -> dict:
             "klayout_version": None,
             "pdk": None,
             "deck": None,
-            "input": {
-                "path": {"path": artifact, "scope": "repo"},
-                "content_hash": sha256_file(root / artifact),
-            },
+            "input": binding,
         },
     }
 
@@ -791,28 +816,12 @@ def verify_item(root: Path, key: str, manifest: dict) -> list[str]:
     artifact = record.artifact
     if not (root / artifact).is_file():
         return problems + [f"{artifact}: bound artifact is missing"]
-    actual = sha256_file(root / artifact)
-    if entry["content_hash"] != actual:
-        problems.append(
-            f"manifest item {key}: pins {entry['content_hash']} but {artifact} hashes to {actual}"
-        )
     if committed_env.get("kind") != "generic":
         problems.append(f"{envelope_rel}: kind must be 'generic'")
     number = _item_number(key)
     if committed_env.get("t1_item") != number or isinstance(committed_env.get("t1_item"), bool):
         problems.append(f"{envelope_rel}: t1_item is {committed_env.get('t1_item')!r}, expected {number}")
     prov_input = (committed_env.get("provenance") or {}).get("input") or {}
-    if committed_env.get("source") != artifact or prov_input.get("path") != {
-        "path": artifact,
-        "scope": "repo",
-    }:
-        problems.append(
-            f"{envelope_rel}: `source` and provenance.input.path must both name {artifact} "
-            "(repo scope), so the grader and check.py read the same artifact"
-        )
-    if prov_input.get("content_hash") != actual:
-        problems.append(f"{envelope_rel}: provenance.input.content_hash is stale vs {artifact}")
-
     builder = record.builder
     try:
         if builder is not None:
@@ -822,6 +831,19 @@ def verify_item(root: Path, key: str, manifest: dict) -> list[str]:
         expected_env = build_envelope(root, key)
     except (AuditError, ValueError) as exc:
         return problems + [f"item {key}: audit failed: {exc}"]
+    expected_input = expected_env["provenance"]["input"]
+    actual = expected_input["content_hash"]
+    if entry["content_hash"] != actual:
+        problems.append(
+            f"manifest item {key}: pins {entry['content_hash']} but the bound input hashes to {actual}"
+        )
+    if committed_env.get("source") != artifact:
+        problems.append(f"{envelope_rel}: source must name {artifact}")
+    if prov_input.get("content_hash") != actual:
+        problems.append(f"{envelope_rel}: provenance.input.content_hash is stale vs the bound input")
+    path_field = "paths" if "paths" in expected_input else "path"
+    if prov_input.get(path_field) != expected_input[path_field]:
+        problems.append(f"{envelope_rel}: provenance.input.{path_field} differs from the audited input")
     if not problems and committed_env != expected_env:
         problems.append(
             f"{envelope_rel}: differs from the envelope derived from the tree "

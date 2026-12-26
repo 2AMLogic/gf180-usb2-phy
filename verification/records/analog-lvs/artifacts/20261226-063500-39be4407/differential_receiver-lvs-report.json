@@ -1,0 +1,570 @@
+{
+  "schema_version": 3,
+  "engine": "klayout",
+  "layout": {
+    "path": null,
+    "scope": "external"
+  },
+  "reference": {
+    "path": null,
+    "scope": "external"
+  },
+  "top": "differential_receiver",
+  "reference_top": "DIFFERENTIAL_RECEIVER",
+  "reference_conversion": {
+    "form": "subckt-call",
+    "deck": null,
+    "device_map": null
+  },
+  "parameter_tolerance": null,
+  "options": {
+    "combine_devices": false,
+    "combine_devices_per_circuit": null,
+    "combine_devices_max_attempts": 25,
+    "flatten_layout": false,
+    "flatten_reference": false,
+    "netgen_setup": null,
+    "parameter_tolerance": null,
+    "compare_parameters": null,
+    "power_connectivity": null,
+    "anchor_top_level_pins": null,
+    "strict_top_level_pin_count": false,
+    "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
+    "supply_nets": [
+      "GND",
+      "VCC",
+      "VDD",
+      "VGND",
+      "VPWR",
+      "VSS"
+    ],
+    "finfet_bulk": null,
+    "normalize_stacks": false
+  },
+  "hints_applied": null,
+  "constant_nets_applied": null,
+  "status": "match",
+  "power_connectivity": {
+    "status": "unchecked",
+    "reason": "reference.form is 'subckt-call', whose reference netlist carries its own power/ground pins and nets -- they take part in the ordinary compare, so this check (which exists to cover the signal-only 'gate-level-verilog' form) does not apply",
+    "power_pins": [],
+    "power_pins_derivation": null,
+    "instance_count": 0,
+    "expected_nets": null,
+    "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
+    "findings": [],
+    "finding_count": 0
+  },
+  "body_verification": {
+    "status": "verified",
+    "reason": null,
+    "device_classes": [],
+    "device_count": 0,
+    "inspected_count": 10,
+    "findings": [],
+    "finding_count": 0
+  },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
+  "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 6,
+      "reference_devices": 6,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 4,
+      "reference_devices": 4,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "ppolyf_u_1k",
+      "device_kind": "resistor",
+      "layout_devices": 1,
+      "reference_devices": 1,
+      "compared": [],
+      "not_compared": [
+        {
+          "parameter": "R",
+          "reason": "placeholder_value"
+        },
+        {
+          "parameter": "L",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "W",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "A",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "P",
+          "reason": "secondary"
+        }
+      ]
+    }
+  ],
+  "mismatches_omitted": false,
+  "mismatch_count": 3,
+  "error_count": 0,
+  "category_counts": {
+    "device.geometry_not_compared": 1,
+    "device.placeholder_value": 1,
+    "topology": 1
+  },
+  "category_error_counts": {},
+  "counts": {
+    "nets": {
+      "layout": 10,
+      "reference": 10,
+      "matched": 10
+    },
+    "devices": {
+      "layout": 11,
+      "reference": 11,
+      "matched": 11
+    },
+    "pins": {
+      "layout": 5,
+      "reference": 5,
+      "matched": 5
+    }
+  },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [],
+    "layout_only_pins_count": 0,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [],
+  "warnings": [],
+  "device_classes": [
+    "nfet",
+    "pfet",
+    "bjt",
+    "cap_mim_2f0_m4m5_noshield",
+    "cap_nmos_03v3",
+    "cap_nmos_03v3_dn",
+    "cap_pmos_03v3",
+    "cap_pmos_03v3_dn",
+    "cap_nmos_06v0",
+    "cap_nmos_06v0_dn",
+    "cap_pmos_06v0",
+    "cap_pmos_06v0_dn",
+    "cap_nmos_03v3_b",
+    "cap_pmos_03v3_b",
+    "cap_nmos_06v0_b",
+    "cap_pmos_06v0_b",
+    "resistor",
+    "diode_nd2ps_06v0",
+    "diode_pd2nw_06v0",
+    "diode_nd2ps_03v3",
+    "diode_pd2nw_03v3",
+    "sc_diode"
+  ],
+  "environment": {
+    "engine": "klayout",
+    "engine_version": "0.30.14",
+    "netgen_binary": null,
+    "layout_sha256": "e7021a66c6073b5fc359d8cad5a4319998780fd9571c1fed3f80a69e96e7f55a",
+    "reference_sha256": "76a1e6f9263a115f9103461a03d1f796ec92644e15398a463659c25cce78b13d",
+    "reference_netlist_closure": [
+      {
+        "path": null,
+        "scope": "external",
+        "sha256": "76a1e6f9263a115f9103461a03d1f796ec92644e15398a463659c25cce78b13d"
+      }
+    ],
+    "extracted_netlist": "/workspace/work/2amlogic-gf180-usb2-phy-64c9a096/.loom/worktrees/2amlogic-gf180-usb2-phy-64c9a096/pr-540/.venv/pr540/lvs/differential_receiver/.klt/lvs/differential_receiver.spice"
+  },
+  "provenance": {
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": {
+      "name": "gf180mcu",
+      "content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
+      "released": true,
+      "options": {
+        "metal_top": "9K",
+        "mim_cap": "cap_mim_2f0_m4m5_noshield",
+        "poly_res": "1k"
+      },
+      "options_explicit": {
+        "metal_top": false,
+        "mim_cap": false,
+        "poly_res": false
+      },
+      "options_hash": "sha256:6a7dc7660a470994263c5ca8ace6d8ac8c605d77e6876a9c5490949de6e7cb05"
+    },
+    "input": {
+      "content_hash": "sha256:e7021a66c6073b5fc359d8cad5a4319998780fd9571c1fed3f80a69e96e7f55a",
+      "role": "layout"
+    },
+    "klayout_version_mismatch": false
+  },
+  "mismatches": [
+    {
+      "category": "device.geometry_not_compared",
+      "severity": "warning",
+      "description": "device class 'ppolyf_u_1k' is a resistor class, whose ['A', 'L', 'P', 'W'] parameter(s) KLayout declares *secondary*: kdb.NetlistComparer compares primary parameters only, so none of them took part in this compare and each is NOT verified -- this resistor's geometry could differ between the two sides by any amount and this run would still report 'match'. No parameter of this class was compared at all: the remaining parameter(s) were separately excluded from this run (see the device.placeholder_value/device.parameter_excluded entries), so the two sides were paired on topology alone. Name them in options.compare_parameters to compare them (see docs/cli/lvs.md, 'device.geometry_not_compared')",
+      "side": "both",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "ppolyf_u_1k"
+      },
+      "property": null,
+      "details": {
+        "device_kind": "resistor",
+        "compared_parameters": [],
+        "not_compared_parameters": [
+          "A",
+          "L",
+          "P",
+          "W"
+        ],
+        "layout_devices": 1,
+        "reference_devices": 1
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "device.placeholder_value",
+      "severity": "warning",
+      "description": "reference device class 'PPOLYF_U_1K' was converted from a subcircuit call (request.reference.form: \"subckt-call\"), so its 'R' value is the literal 0 placeholder on all 1 reference instance(s) -- klt lvs has no PDK sheet-resistance/capacitance-per-area data to compute a real one. 'R' was therefore excluded from this compare on both sides (layout: 1 instance(s), R 200000) and the two sides were paired on topology alone -- that dimension of the compare is not independently verified. Supply a reference in the plain-element form carrying real 'R' values to compare it (see docs/cli/lvs.md, 'device.placeholder_value')",
+      "side": "reference",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "PPOLYF_U_1K"
+      },
+      "property": null,
+      "details": {
+        "parameter": "R",
+        "device_kind": "resistor",
+        "reference_devices": 1,
+        "layout_devices": 1,
+        "layout_values": [
+          200000.0
+        ]
+      },
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    },
+    {
+      "category": "topology",
+      "severity": "warning",
+      "description": "device class has no counterpart on the other side, but no devices of this class were extracted either -- not a real topology mismatch: 'bjt'",
+      "side": "layout",
+      "net": null,
+      "device": {
+        "layout": null,
+        "reference": null,
+        "class": "bjt"
+      },
+      "property": null,
+      "details": null,
+      "circuit": null,
+      "instance": null,
+      "subcircuit": null
+    }
+  ],
+  "net_correspondence": [
+    {
+      "layout": "\\$8",
+      "layout_id": 6,
+      "layout_structural_id": "$1.g,$10.d,$6.d,$8.g",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 410.03,
+          "bottom": 0.98,
+          "right": 410.45,
+          "top": 4.4
+        }
+      },
+      "reference": "AMPOUT",
+      "reference_id": 8,
+      "reference_structural_id": "N_B1.g,N_INB.d,P_B1.g,P_LOADB.d",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$6",
+      "layout_id": 4,
+      "layout_structural_id": "$1.d,$3.g,$7.g,$8.d",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 415.35,
+          "bottom": 0.98,
+          "right": 415.77,
+          "top": 10.4
+        }
+      },
+      "reference": "BUF1",
+      "reference_id": 9,
+      "reference_structural_id": "N_B1.d,N_B2.g,P_B1.d,P_B2.g",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "DM",
+      "layout_id": 8,
+      "layout_structural_id": "$6.g",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 426.62,
+          "bottom": 0.98,
+          "right": 427.04,
+          "top": 22.4
+        }
+      },
+      "reference": "DM",
+      "reference_id": 3,
+      "reference_structural_id": "N_INB.g",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "DP",
+      "layout_id": 7,
+      "layout_structural_id": "$5.g",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 420.88,
+          "bottom": 0.98,
+          "right": 421.3,
+          "top": 22.4
+        }
+      },
+      "reference": "DP",
+      "reference_id": 2,
+      "reference_structural_id": "N_INA.g",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "\\$5",
+      "layout_id": 3,
+      "layout_structural_id": "$11.a,$2.d,$2.g,$4.g",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 0.0,
+          "bottom": 0.22,
+          "right": 0.52,
+          "top": 2.22
+        }
+      },
+      "reference": "IBIASN",
+      "reference_id": 5,
+      "reference_structural_id": "BIAS.a,NBIAS.d,NBIAS.g,TAIL.g",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "\\$7",
+      "layout_id": 5,
+      "layout_structural_id": "$10.g,$5.d,$9.d,$9.g",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 443.82,
+          "bottom": 0.98,
+          "right": 444.24,
+          "top": 42.4
+        }
+      },
+      "reference": "LOADDIODE",
+      "reference_id": 7,
+      "reference_structural_id": "N_INA.d,P_LOADA.d,P_LOADA.g,P_LOADB.g",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "RXD",
+      "layout_id": 1,
+      "layout_structural_id": "$3.d,$7.d",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 415.88,
+          "bottom": 5.12,
+          "right": 416.1,
+          "top": 5.34
+        }
+      },
+      "reference": "RXD",
+      "reference_id": 4,
+      "reference_structural_id": "N_B2.d,P_B2.d",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "\\$4",
+      "layout_id": 2,
+      "layout_structural_id": "$4.d,$5.s,$6.s",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 420.55,
+          "bottom": 11.12,
+          "right": 420.77,
+          "top": 11.34
+        }
+      },
+      "reference": "TAIL",
+      "reference_id": 6,
+      "reference_structural_id": "N_INA.s,N_INB.s,TAIL.d",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": false
+    },
+    {
+      "layout": "VDD",
+      "layout_id": 0,
+      "layout_structural_id": "$10.b,$10.s,$11.b,$7.b,$7.s,$8.b,$8.s,$9.b,$9.s",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 30,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 400.52,
+          "bottom": 0.22,
+          "right": 401.04,
+          "top": 2.22
+        }
+      },
+      "reference": "VDD",
+      "reference_id": 0,
+      "reference_structural_id": "BIAS.b,P_B1.b,P_B1.s,P_B2.b,P_B2.s,P_LOADA.b,P_LOADA.s,P_LOADB.b,P_LOADB.s",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": true
+    },
+    {
+      "layout": "VSS",
+      "layout_id": 9,
+      "layout_structural_id": "$1.b,$1.s,$11.w,$2.b,$2.s,$3.b,$3.s,$4.b,$4.s,$5.b,$6.b",
+      "layout_circuit": "differential_receiver",
+      "layout_anchor": {
+        "cell": "differential_receiver",
+        "layer": 33,
+        "datatype": 0,
+        "bbox_um": {
+          "left": 403.3,
+          "bottom": 0.26,
+          "right": 403.52,
+          "top": 0.48
+        }
+      },
+      "reference": "VSS",
+      "reference_id": 1,
+      "reference_structural_id": "BIAS.w,NBIAS.b,NBIAS.s,N_B1.b,N_B1.s,N_B2.b,N_B2.s,N_INA.b,N_INB.b,TAIL.b,TAIL.s",
+      "reference_circuit": "DIFFERENTIAL_RECEIVER",
+      "reference_anchor": null,
+      "pin": true
+    }
+  ]
+}
