@@ -69,31 +69,22 @@ wrapper) and every submodule it instantiates (`usb_nrzi_encoder`,
 place-and-routes to a committed, routed GDS
 under `layout/digital/`, via two chained request files:
 
+With Yosys and OpenROAD on `PATH` (see the [OpenROAD setup](../docs/environment-setup.md#openroad)),
+run from the repository root:
+
 ```bash
-# 1. Synthesize (Yosys)
-PDK=gf180mcuD klt synthesize flow/request-usb-utmi-phy-synth.json --format json
-
-# 2. OpenROAD needs to be on $PATH -- see docs/environment-setup.md's
-#    "OpenROAD" section if it isn't (this repo provisions it via the
-#    pinned openroad/orfs Docker image, scripts/openroad-docker.sh).
-
-# 3. Place and route (OpenROAD), consuming step 1's netlist_path output
-PDK=gf180mcuD klt place-and-route flow/request-usb-utmi-phy-par.json --format json
+PDK=gf180mcuD .venv/bin/python scripts/digital_par.py
 ```
 
-`request-usb-utmi-phy-par.json`'s `netlist` field
-(`.klt/synthesize/usb_utmi_phy_synth.v`) is step 1's own scratch output
-path, resolved relative to the request file's own directory (`flow/`) —
-running step 1 first is required before step 3 can find it. Both steps'
-scratch output lands under `flow/.klt/` (gitignored); the committed,
-evidence-backed copies of the routed GDS/DEF/as-built netlist live under
-`layout/digital/`, and the measurement is recorded under
-`verification/records/place-and-route/` (synthesis + P&R) and
-`verification/records/digital-drc/`. **The DRC leg is not clean at klt
-0.9.2** (record `20261226-045002-830975cc`): the layout carries 2624 on-grid
-and via-width markers against the deck klt 0.9.2 ships, and the earlier
-`clean` verdicts were measured on the 0.5.0 deck, which had neither rule
-class. The LVS and ERC legs are clean; see `layout/README.md`.
+The script runs the pinned `klt synthesize`, reads the successful response's
+`netlist_path.path`, and stages that specific file at the path the P&R request
+names relative to `flow/` (`.klt/synthesize/usb_utmi_phy_synth.v`). It then
+runs `klt place-and-route` and prints the route response. Each synthesis uses a
+new run directory, so the same command works when retrying with prior runs
+still present. Scratch output is under `flow/.klt/`. The committed GDS, DEF
+and as-built netlist are in `layout/digital/`, with evidence under
+`verification/records/place-and-route/` and
+`verification/records/digital-drc/`. See [Digital layout](../layout/README.md#digital--layoutdigital).
 
 ### Power delivery (`request.power`)
 
@@ -107,17 +98,17 @@ route stage. Without it, `klt place-and-route` writes a DEF with no
 net and every inter-cell row gap left unbridged — which is exactly the 153
 `Metal1` violations the superseded DRC record reports.
 
-The strap geometry is **not invented here**. It is transcribed from
-OpenROAD-flow-scripts' own gf180 platform PDN config,
-`flow/platforms/gf180/openROAD/pdn/pdn_grid_strategy_9t_6M.cfg`, read out of
-the pinned `openroad/orfs` image: `Metal1` 0.900 µm followpins at 5.040 µm
-pitch; `Metal4` 4.480 µm wide / 0.56 µm spacing at 44.8 µm pitch, 22.4 µm
-offset; `Metal5` 4.480 µm at 89.6 µm pitch, 44.8 µm offset; and the
-`Metal1`→`Metal4` via stack tuned `-max_columns 5 -ongrid {Metal2 Metal3
-Metal4} -split_cuts {Metal3 0.128}`. The `Metal4`→`Metal5` pair takes klt's
-default bare `add_pdn_connect`, matching that config's own second line.
-Tapcell / endcap / filler masters are not in the request at all — klt
-resolves them per cell library from its own ORFS-sourced tables.
+The strap geometry comes from OpenROAD-flow-scripts' gf180 platform PDN
+configuration, `flow/platforms/gf180/openROAD/pdn/pdn_grid_strategy_9t_6M.cfg`.
+Metal1 followpins are 0.900 µm wide at a 5.040 µm pitch. Metal4 straps are
+4.480 µm wide, with 0.56 µm spacing, 44.8 µm pitch and 22.4 µm offset.
+Metal5 straps are 4.480 µm wide at an 89.6 µm pitch and 44.8 µm offset.
+The Metal1→Metal4 connection keeps `max_columns: 5` and the Metal2–Metal4
+`ongrid` layers. The old Metal3 split placed 0.260 µm cuts on a 0.128 µm
+pitch, so the cuts overlapped and landed off the manufacturing grid. The
+request uses the via-rule spacing, with the 14 µm tap pitch retained.
+The Metal4→Metal5 connection uses klt's default `add_pdn_connect`.
+Klt resolves the tap, endcap and filler masters from its cell-library tables.
 
 `request-usb-utmi-phy-par.json`'s `floorplan.site` is
 `GF018hv5v_green_sc9` (`gf180mcu_fd_sc_mcu9t5v0`'s own LEF `SITE` name,
@@ -151,7 +142,7 @@ part of this flow:
 
 ```bash
 PDK=gf180mcuD klt drc layout/digital/usb_utmi_phy.gds \
-    --deck gf180mcu --top usb_utmi_phy --format json     # -> "violations" at klt 0.9.2 (see above)
+    --deck gf180mcu --top usb_utmi_phy --format json
 PDK=gf180mcuD python3 scripts/digital_lvs.py              # -> "match", 0 mismatches
 PDK=gf180mcuD python3 scripts/digital_lvs.py --negative-control
 ```

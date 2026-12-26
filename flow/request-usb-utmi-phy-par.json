@@ -29,8 +29,7 @@
       {
         "layers": ["Metal1", "Metal4"],
         "max_columns": 5,
-        "ongrid": ["Metal2", "Metal3", "Metal4"],
-        "split_cuts": { "layer": "Metal3", "width_um": 0.128 }
+        "ongrid": ["Metal2", "Metal3", "Metal4"]
       }
     ]
   },
