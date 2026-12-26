@@ -57,7 +57,9 @@ What has landed since the 2026-11-15 edition of this file:
   fleet (`sim/diff-receiver-mc/results/20261226-extracted-pilot/`: mismatch
   spread above zero at 45/45 points, control spread exactly zero at every
   point measured, deck digest tied to the provenance record), and its N=100
-  four-variant campaign is waiting on fleet launch admission.
+  campaign is part-run (`results/20261226-extracted-n100-partial/`: control
+  36/45 points, mismatch 18/45, both clean; `degraded` / `degraded_neg` not
+  submitted) waiting on fleet launch admission.
 - **Resistor dimensions are checked** against the netlists (#370), closing
   the gap the analog LVS match declares (it compares MOS `L`/`W` only).
 - **The `klt` pin moved 0.9.0 to 0.9.2** (#483) and the streams, LVS, ERC and
