@@ -12,7 +12,13 @@ below.
 - `request-usb-utmi-phy-synth.json` / `request-usb-utmi-phy-par.json` — the
   real PHY digital flow (issue #25): `klt synthesize` then
   `klt place-and-route`, synthesizing and routing `rtl/usb_utmi_phy.v` and
-  every submodule it instantiates against gf180mcu. See "Digital
+  every submodule it instantiates against gf180mcu. The P&R request also
+  sets `post_route_spef`/`post_route_sdf` (issue #320 folded the former
+  `request-usb-utmi-phy-par-sdf.json` into it at the #586 regeneration), so
+  one run produces the DEF, the as-built netlist, the GDS, the route SPEF and
+  the nominal SDF. Its `power.tapcell.distance_um: 14` overrides the table
+  default (100 um, ORFS's own value) because the klt 0.9.2 DRC deck limits
+  diffusion-to-tap distance to 15 um; the default left 610 violations. See "Digital
   synthesis + place-and-route" below.
 
 ## Running the synthesis smoke check
@@ -63,29 +69,22 @@ wrapper) and every submodule it instantiates (`usb_nrzi_encoder`,
 place-and-routes to a committed, routed GDS
 under `layout/digital/`, via two chained request files:
 
+With Yosys and OpenROAD on `PATH` (see the [OpenROAD setup](../docs/environment-setup.md#openroad)),
+run from the repository root:
+
 ```bash
-# 1. Synthesize (Yosys)
-PDK=gf180mcuD klt synthesize flow/request-usb-utmi-phy-synth.json --format json
-
-# 2. OpenROAD needs to be on $PATH -- see docs/environment-setup.md's
-#    "OpenROAD" section if it isn't (this repo provisions it via the
-#    pinned openroad/orfs Docker image, scripts/openroad-docker.sh).
-
-# 3. Place and route (OpenROAD), consuming step 1's netlist_path output
-PDK=gf180mcuD klt place-and-route flow/request-usb-utmi-phy-par.json --format json
+PDK=gf180mcuD .venv/bin/python scripts/digital_par.py
 ```
 
-`request-usb-utmi-phy-par.json`'s `netlist` field
-(`.klt/synthesize/usb_utmi_phy_synth.v`) is step 1's own scratch output
-path, resolved relative to the request file's own directory (`flow/`) —
-running step 1 first is required before step 3 can find it. Both steps'
-scratch output lands under `flow/.klt/` (gitignored); the committed,
-evidence-backed copies of the routed GDS/DEF/as-built netlist live under
-`layout/digital/`, and the measurement is recorded under
-`verification/records/place-and-route/` (synthesis + P&R) and
-`verification/records/digital-drc/` (the DRC leg — **clean**, 0 violations
-against the curated `gf180mcu` deck; see that record for the scope of what
-a clean result there does and does not claim).
+The script runs the pinned `klt synthesize`, reads the successful response's
+`netlist_path.path`, and stages that specific file at the path the P&R request
+names relative to `flow/` (`.klt/synthesize/usb_utmi_phy_synth.v`). It then
+runs `klt place-and-route` and prints the route response. Each synthesis uses a
+new run directory, so the same command works when retrying with prior runs
+still present. Scratch output is under `flow/.klt/`. The committed GDS, DEF
+and as-built netlist are in `layout/digital/`, with evidence under
+`verification/records/place-and-route/` and
+`verification/records/digital-drc/`. See [Digital layout](../layout/README.md#digital).
 
 ### Power delivery (`request.power`)
 
@@ -99,17 +98,17 @@ route stage. Without it, `klt place-and-route` writes a DEF with no
 net and every inter-cell row gap left unbridged — which is exactly the 153
 `Metal1` violations the superseded DRC record reports.
 
-The strap geometry is **not invented here**. It is transcribed from
-OpenROAD-flow-scripts' own gf180 platform PDN config,
-`flow/platforms/gf180/openROAD/pdn/pdn_grid_strategy_9t_6M.cfg`, read out of
-the pinned `openroad/orfs` image: `Metal1` 0.900 µm followpins at 5.040 µm
-pitch; `Metal4` 4.480 µm wide / 0.56 µm spacing at 44.8 µm pitch, 22.4 µm
-offset; `Metal5` 4.480 µm at 89.6 µm pitch, 44.8 µm offset; and the
-`Metal1`→`Metal4` via stack tuned `-max_columns 5 -ongrid {Metal2 Metal3
-Metal4} -split_cuts {Metal3 0.128}`. The `Metal4`→`Metal5` pair takes klt's
-default bare `add_pdn_connect`, matching that config's own second line.
-Tapcell / endcap / filler masters are not in the request at all — klt
-resolves them per cell library from its own ORFS-sourced tables.
+The strap geometry comes from OpenROAD-flow-scripts' gf180 platform PDN
+configuration, `flow/platforms/gf180/openROAD/pdn/pdn_grid_strategy_9t_6M.cfg`.
+Metal1 followpins are 0.900 µm wide at a 5.040 µm pitch. Metal4 straps are
+4.480 µm wide, with 0.56 µm spacing, 44.8 µm pitch and 22.4 µm offset.
+Metal5 straps are 4.480 µm wide at an 89.6 µm pitch and 44.8 µm offset.
+The Metal1→Metal4 connection keeps `max_columns: 5` and the Metal2–Metal4
+`ongrid` layers. The old Metal3 split placed 0.260 µm cuts on a 0.128 µm
+pitch, so the cuts overlapped and landed off the manufacturing grid. The
+request uses the via-rule spacing, with the 14 µm tap pitch retained.
+The Metal4→Metal5 connection uses klt's default `add_pdn_connect`.
+Klt resolves the tap, endcap and filler masters from its cell-library tables.
 
 `request-usb-utmi-phy-par.json`'s `floorplan.site` is
 `GF018hv5v_green_sc9` (`gf180mcu_fd_sc_mcu9t5v0`'s own LEF `SITE` name,
@@ -143,7 +142,7 @@ part of this flow:
 
 ```bash
 PDK=gf180mcuD klt drc layout/digital/usb_utmi_phy.gds \
-    --deck gf180mcu --top usb_utmi_phy --format json     # -> "clean", 0 violations
+    --deck gf180mcu --top usb_utmi_phy --format json
 PDK=gf180mcuD python3 scripts/digital_lvs.py              # -> "match", 0 mismatches
 PDK=gf180mcuD python3 scripts/digital_lvs.py --negative-control
 ```
@@ -196,7 +195,7 @@ after step 1 above, from the repo root:
 PDK_ROOT=~/.volare PDK=gf180mcuD klt sta flow/request-usb-utmi-phy-sta-corners.json --format json
 ```
 
-Caveat: record `20261008-200000-8139bb6`'s envelope (`delay_changed: false`, 307 partially unannotated drivers) is wire-parasitic-free timing: its SPEF was extracted without `--def-pins` and did not attach. The cited envelope is now the #131 regeneration's, record `20261015-011505-32db02a` (same method as `20261008-195826-74ccfac`, which measured the previous layout); see below.
+Caveat: record `20261008-200000-8139bb6`'s envelope (`delay_changed: false`, 307 partially unannotated drivers) is wire-parasitic-free timing: its SPEF was extracted without `--def-pins` and did not attach. The current cited envelope is from the #586 reroute, record `20261226-054917-a284deb5` (response hashes pinned by successor `20261226-084814-d4982817`).
 
 Scope: these three corners are the whole claim; spec §8.1's 45-corner
 matrix is not covered by the digital liberty library's corner set here.
@@ -215,14 +214,14 @@ and `partially_unannotated_driver_count`. Record
 `20261008-200000-8139bb6` had 342/342 nets matched, `delay_changed:
 false` and 307 partially unannotated drivers, so its timing had no wire
 parasitics. Its successor `20261008-195826-74ccfac` (`--def-pins`) has
-`delay_changed: true`, and so does the current `20261015-011505-32db02a`
-(regenerated layout, 359/359 design nets matched). The remaining 7 + 3
+`delay_changed: true`, and so does the #586 reroute, record `20261226-084814-d4982817`
+(364/364 design nets matched at each corner). The remaining 7 + 3
 drivers (the same ones in both) are identified and
 measured there: CTS dummy-load outputs, and three nets whose DEF PIN name
 differs from their NET name. On the previous layout they were shown not to move worst slack; that cross-check was not repeated for the regenerated one. The
 extractor's wire resistance never sits between two pins: every pin has a
 0 Ω leg to its net's hub, so each net is timed as a lumped capacitance.
-`annotation-probe/run.sh` in that record re-derives all of this.
+The historical `annotation-probe/run.sh` in record `20261015-011505-32db02a` documents the earlier cross-check.
 
 **The first attempt at this had incomplete annotation** —
 `verification/records/post-layout-pvt/records/20260825-233200-1c84648.md`
@@ -240,6 +239,6 @@ unrouted single-pin nets with no wire to extract, not a correlation miss)
 `verification/records/post-layout-pvt/records/20260905-182000-80d4593.md`,
 which supersedes the record above. ("Annotated" there means name-matched: the
 caveat at the top of this section applies, and the current evidence is
-`20261015-011505-32db02a`.) Every reported timing/power/skew number
+`20261226-054917-a284deb5`.) Every reported timing/power/skew number
 is unchanged between the two runs. Read the newer record's "Result" section
 before citing numbers from either.
