@@ -70,21 +70,21 @@ budget belong to other devices in the path.
    differential crossover into the §6 50 pF load:
    - consecutive transitions: |deviation| ≤ **2.0 ns**
    - paired transitions: |deviation| ≤ **1.0 ns**
-2. **Mapping to measurements** (`sim/driver-jitter`). The consecutive limit
-   applies to `jit_cons_max_ps`, the largest deviation of any
-   consecutive-transition interval from its nominal bit count. The paired
-   limit applies to the largest deviation, over every same-polarity pair (a
-   JK transition and the next JK, or a KJ and the next KJ), of that pair's
-   interval from its nominal bit count. The existing testbench does not
-   measure a pair directly: it reduces each crossing to `dev[k]`, its
-   deviation from the bit grid anchored on the first crossing. A pair's
-   deviation is the difference of two such deviations, so no pair can exceed
-   the peak-to-peak `jit_grid_pp_ps`, whereas `jit_grid_max_ps` (the largest
-   single `dev[k]`) bounds a pair only by twice itself. The paired limit is
-   therefore applied, conservatively, to `jit_grid_pp_ps`, which also covers
-   the opposite-polarity pairs the specification does not limit. A direct
-   same-polarity measurement is the tighter check and may replace it; the
-   limit is the same either way.
+2. **Mapping to measurements** (`sim/driver-jitter`). The testbench reduces
+   each crossing to `dev[k]`, its deviation from the bit grid anchored on the
+   first crossing. The consecutive limit applies to `jit_cons_max_ps`, the
+   largest deviation of any consecutive-transition interval from its nominal
+   bit count. The paired limit applies to `jit_pair_max_ps`,
+   `max(abs(dev[k+2] - dev[k]))` over every `k`: transitions alternate in
+   direction, so crossings `k` and `k+2` are a JK transition and the next JK,
+   or a KJ and the next KJ. The existing request does not compute
+   `jit_pair_max_ps`; the evidence step of Decision 5 adds it. The
+   peak-to-peak `jit_grid_pp_ps` is an upper bound on it (no pair can exceed
+   the spread of all crossings), so a spread within 1.0 ns shows the measured
+   pairs pass, but a larger spread shows nothing either way and is not graded.
+   For example, grid deviations alternating between 0 and 1.5 ns have a
+   1.5 ns spread and a 1.5 ns consecutive error, yet every pair's error is
+   zero.
 3. **What a pass would and would not show.** The existing testbench drives an
    ideal PWL stimulus, so its deviations are the driver's buffer delay and
    rise/fall mismatch only. The spec figure also includes internal clock
@@ -100,17 +100,29 @@ budget belong to other devices in the path.
    reads 16.70 ps for `jit_grid_pp_ps` and 16.43 ps for `jit_cons_max_ps` at
    their largest corners: about 60× inside 1.0 ns and about 120× inside
    2.0 ns. Neither record is graded, since both were minted without the
-   limits; the verdict belongs to the new record of Decision 5.
+   limits, and neither exercises the longest legal transition intervals
+   (Decision 5); the verdict belongs to the new record of Decision 5.
 5. **The spec text, and the evidence step.** PR #592 puts the limits into
    §8.2: the driver-output timing-jitter row names them, and the note under
    the §8.2 table replaces the open item it carried with their source. The
    §11 signoff bullet and the §13 reference note say the same. No other
    ratified text changes. **The evidence step is separate and follows the
-   merge**: put the limits into the `sim/driver-jitter` request per
-   Decision 2, re-mint the envelope (append-only), cite it with
+   merge**: extend the `sim/driver-jitter` stimulus as below, put the limits
+   into its request per Decision 2, re-mint the envelope (append-only), cite it with
    `rows: ["driver-output-timing-jitter"]`, drop the declared gap and
    regenerate the report (issue #249). The existing limit-free envelope is
    not cited.
+
+   **Stimulus the graded record must cover.** Bit stuffing permits seven bit
+   periods between transitions (six ones, then the stuffed zero), and so
+   fourteen across a pair. The existing request's longest interval is six bit
+   periods and its longest paired interval seven, so it cannot detect a
+   crossing delay that changes only after a longer run. The graded record
+   must include seven-bit-period intervals in both line states (J and K) and
+   fourteen-bit-period pairs of both polarities (JK to next JK, KJ to next
+   KJ); three consecutive seven-bit intervals provide all four. The
+   testbench's indices and measurements change with the stimulus, and the
+   full 45-corner set is run again.
 
 ## Alternatives rejected
 
@@ -127,6 +139,12 @@ budget belong to other devices in the path.
   wording. Rejected on re-derivation (Decision 2): a pair's deviation is a
   difference of two grid deviations, which that measurement bounds only by
   twice itself.
+- **Grading paired transitions on `jit_grid_pp_ps`.** It is an upper bound
+  over all crossings, including opposite-polarity pairs the specification
+  does not limit, so it can fail a driver that meets the paired limit
+  (Decision 2).
+- **Grading the existing 18-bit pattern.** It stops at six-bit intervals,
+  short of the seven that bit stuffing permits (Decision 5).
 
 ## Ratification
 
@@ -157,6 +175,7 @@ timestamp, by revert or by reopening this decision
   ratification. The status line becomes ratified-on-merge. §8.2 (the row and
   its note), §11 and §13 are amended in the same PR to carry the limits.
   "Does not change" and Decision 5 are reworded for that state, Decision 2's
-  paired-limit mapping moves from `jit_grid_max_ps` to `jit_grid_pp_ps`, and
-  Decision 4 gains the current record's figures. The limits, the quoted
+  paired-limit mapping moves from `jit_grid_max_ps` to the same-polarity
+  `jit_pair_max_ps`, Decision 5 gains the seven- and fourteen-bit stimulus
+  requirement, and Decision 4 gains the current record's figures. The limits, the quoted
   source text and the branch taken are unchanged.

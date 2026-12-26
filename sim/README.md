@@ -246,7 +246,7 @@ Six spec-row experiments, each running the full 45-corner matrix of
 | Experiment | Substantiates |
 |---|---|
 | `driver-signal-quality/` | §6 rise/fall time, rise/fall matching, crossover voltage; §8.2 full-speed signal quality |
-| `driver-jitter/` | §8.2 driver-output timing jitter — recorded as engineering data with **no** spec limit, per that row's own note |
+| `driver-jitter/` | §8.2 driver-output timing jitter — existing records are engineering data minted before §8.2 had a limit; the graded run is pending (DR-0009 Decision 5, #249) |
 | `dplus-pullup-tolerance/` | §5 D+ pull-up 1.5 kΩ ±5 %, over all 32 trim codes |
 | `diff-receiver-sensitivity/` | §4 differential input sensitivity over the 0.8–2.5 V common-mode range |
 | `se-receiver-dp-thresholds/`, `se-receiver-dm-thresholds/` | §4 single-ended VIH/VIL switching levels |

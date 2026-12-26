@@ -515,7 +515,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:ffeb84652324aaa3f9f5fd7cc315db1fda7077312dab61a90d7a08e3dc46eeec"
+      "sha256": "sha256:59c5e3c304559ed45afb3733ad464b49581b2ece9af71367cc7103d1aa949f32"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
