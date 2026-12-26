@@ -762,8 +762,9 @@ JSON_OUT=$( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json 2>&1 )
 assert_eq "0" "$?" "Case 7j: verify --json exits 0 on intact Loom [stable] links"
 assert_eq "ok" "$(printf '%s' "$JSON_OUT" | jq -r '.status' 2>/dev/null || echo '?')" "Case 7j: verify --json status is ok"
 # Also exercise the pure-awk structural parser fallback (neither jq nor python3 on PATH).
+# git stays on it: the root is resolved through lib/repo-root.sh, which asks git.
 NOJQ_BIN=$(allocate_fixture loom-vlinked-nojq) || exit 1
-for tool in bash sh awk cat date dirname grep head mv printf rm sed sha256sum shasum sort tr wc mkdir find; do
+for tool in bash sh awk cat date dirname git grep head mv printf rm sed sha256sum shasum sort tr wc mkdir find; do
     p=$(command -v "$tool" 2>/dev/null || true)
     [[ -n "$p" ]] && ln -s "$p" "$NOJQ_BIN/$tool"
 done
@@ -958,6 +959,38 @@ assert_eq "1" "$(has_managed_link_ancestor .claude/commands/loom/example.md && e
 # shellcheck disable=SC2034  # read by has_managed_link_ancestor (eval'd above)
 MANAGED_LINK_PATHS=(./.loom/docs/)
 assert_eq "0" "$(has_managed_link_ancestor ./.loom/docs/build-gate.md && echo 0 || echo 1)" "Case 8e: ./ and trailing / are normalised on both sides"
+echo ""
+
+# ---------------------------------------------------------------------------
+# Case 9: a findings array too large for one execve argument still reaches
+# the JSON report (issue #16903). Linux caps a single argv string at 128 KiB
+# (MAX_ARG_STRLEN, 32 x 4 KiB pages), and `verify --json` handed each array to
+# jq as `--argjson`: a report past that cap died with "Argument list too
+# long", exit 126 and nothing on stdout, so a caller lost the paths it needed.
+# 192 missing paths of about 719 characters put the missing array past the cap.
+# ---------------------------------------------------------------------------
+echo "Case 9: large JSON drift report retains every missing path"
+REPO=$(allocate_fixture loom-vlarge-report) || exit 1
+mkdir -p "$REPO/.loom" || exit 1
+( cd "$REPO" && git init -q . ) || exit 1
+jq -n '{
+    version: 2, file_count: 192,
+    files: (reduce range(192) as $i ({};
+        .[".loom/docs/" + ("directory/" * 78) + ($i | tostring) + ".md"] =
+            {sha256: ("a" * 64), size: 3}))
+}' >"$REPO/.loom/manifest.json" || exit 1
+( cd "$REPO" && bash "$VERIFY_SCRIPT" verify --json ) >"$REPO/report.json" 2>"$REPO/stderr.txt"
+assert_eq "1" "$?" "Case 9: large JSON report exits with drift (was 126)"
+assert_not_contains "$(cat "$REPO/stderr.txt")" "Argument list too long" "Case 9: no argument-limit diagnostic on stderr"
+MISSING_BYTES=$(jq '.missing' "$REPO/report.json" 2>/dev/null | wc -c | tr -d '[:space:]') || MISSING_BYTES=0
+[[ "${MISSING_BYTES:-0}" -gt 131072 ]] && MISSING_SIZE="oversize" || MISSING_SIZE="undersize"
+assert_eq "oversize" "$MISSING_SIZE" "Case 9: fixture premise -- the missing array alone exceeds the 128 KiB per-argument cap (${MISSING_BYTES:-0} bytes)"
+jq -se --slurpfile manifest "$REPO/.loom/manifest.json" '
+    length == 1 and (.[0] | .status == "drift" and .total_tracked == 192 and
+    ([.missing[].path] | sort) == ($manifest[0].files | keys))
+' "$REPO/report.json" >/dev/null
+assert_eq "0" "$?" "Case 9: JSON report lists every missing manifest path"
+rm -rf "$REPO"
 echo ""
 
 # ---------------------------------------------------------------------------

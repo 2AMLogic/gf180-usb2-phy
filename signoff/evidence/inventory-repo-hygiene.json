@@ -11,7 +11,7 @@
   "files": [
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "sha256:d72404fd90c726f72b3ac935ce5cda8944ef8a7e14acd3d45a63d106e17e4ec1"
+      "sha256": "sha256:a25a8a221a0d687e783a053747fb80a63b319b6e2f82610dc09b348797f30325"
     },
     {
       "path": "LICENSE",
@@ -19,19 +19,19 @@
     },
     {
       "path": "README.md",
-      "sha256": "sha256:a53c74db13fd0c655e8e381dd6c2a0de50540f3cc60e7be8aaa4cbc56369b7b6"
+      "sha256": "sha256:fa77e8c8b3f739a6badf4be72d67bd5b3798483fa0e72fecf78c385b68c76801"
     },
     {
       "path": "docs/environment-setup.md",
-      "sha256": "sha256:f6cf57bfd239a8bd831fda644f7074279a61b223cfc68b3e666dbc4ad78c2896"
+      "sha256": "sha256:ec273eb9f178a98b754fa630adbdfa120ec49ac84f8cf1663aba0563c8fe343b"
     },
     {
       "path": "package.json",
-      "sha256": "sha256:ffd8c676d29fb7b23c52675300616388730212197768efb490dbba4a9e043268"
+      "sha256": "sha256:d6cffbc1ea2da5221f0a246a443e81e086ff552dc037a5e34782eb9dc43c2f65"
     },
     {
       "path": "spec/usb2-device-phy.md",
-      "sha256": "sha256:c35a12ba9f5a83c3b7c7ca0a648395d64a1b4ae66371f4c050206c61f15e1d08"
+      "sha256": "sha256:2eaa91de9f1664bc51691144cb713e507fc1ec07dc436d8ea2f1e06d905a300c"
     }
   ]
 }

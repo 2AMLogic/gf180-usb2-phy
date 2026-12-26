@@ -73,17 +73,14 @@ LOOM_SECTION_END='<!-- END LOOM ORCHESTRATION -->'
 AGENTS_SECTION_START='<!-- BEGIN LOOM ORCHESTRATION (AGENTS) -->'
 AGENTS_SECTION_END='<!-- END LOOM ORCHESTRATION (AGENTS) -->'
 
-# Find the repository root (works from worktrees and subdirectories)
-find_repo_root() {
-    local dir="$PWD"
-    while [[ "$dir" != "/" ]]; do
-        if [[ -d "$dir/.git" ]] || [[ -f "$dir/.git" ]]; then
-            echo "$dir"
-            return 0
-        fi
-        dir="$(dirname "$dir")"
-    done
-    echo "Error: Not in a git repository" >&2
+# The installation this command generates for or verifies, through the shared
+# resolver: $LOOM_PROJECT_ROOT, else the cwd's git root (a linked worktree
+# resolves to itself). Works from any subdirectory.
+# shellcheck source=lib/repo-root.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/repo-root.sh"
+project_root() {
+    _find_repo_root && return 0
+    echo "Error: no project root: not in a git repository and LOOM_PROJECT_ROOT is not set" >&2
     return 1
 }
 
@@ -99,10 +96,14 @@ detect_sha_cmd() {
     fi
 }
 
-# Compute SHA-256 of a file, output just the hash
+# Compute SHA-256 of a file, output just the hash. The file is read through
+# standard input, never named on the command line: for a name that needs
+# escaping (it contains a newline or a backslash), shasum and sha256sum
+# prefix their output line with a backslash, which would reach the manifest
+# as an invalid JSON escape (#16865).
 compute_sha256() {
     local file="$1"
-    $SHA_CMD "$file" | awk '{print $1}'
+    $SHA_CMD < "$file" | awk '{print $1}'
 }
 
 # Show help
@@ -182,7 +183,8 @@ ${BOLD}EXIT CODES:${NC}
          files, or a broken managed symlink (missing, repointed, dangling)
     2    Invalid arguments
     3    Manifest not found (verify mode)
-    4    Environment error (not a git repo, no SHA command)
+    4    Environment error (not a git repo, no SHA command, or check-links
+         could not extract the link targets)
     5    Manifest schema outdated (verify mode) — run generate
     6    Dangling intra-repo link(s) found (check-links mode)
 
@@ -274,284 +276,12 @@ json_escape_string() {
     printf '%s' "$j"
 }
 
-# Structural JSON parser for .loom/install-metadata.json.
-# Usage:
-#   _parse_metadata_json files <metadata_path>        -> NUL-delimited paths
-#   _parse_metadata_json links <metadata_path>        -> NUL-delimited path\0target\0 pairs
-#   _parse_metadata_json field <metadata_path> <key>  -> top-level string value (no trailing newline)
-#
-# Uses jq when available, python3 as first fallback, and a recursive-descent
-# structural awk JSON parser as last fallback so `generate` works even on a
-# bare host without jq or python3 while never truncating on `[`, `]`, `}`, `,`,
-# or escaped quotes inside path strings (issue #16677).
-_parse_metadata_json() {
-    local mode="$1" metadata_path="$2" field_key="${3:-}"
-    [[ -f "$metadata_path" ]] || return 0
-
-    if command -v jq &>/dev/null; then
-        case "$mode" in
-            files)
-                jq -j '(.installed_files // [])[] | select(type == "string" and length > 0) | (., "\u0000")' \
-                    "$metadata_path" 2>/dev/null || true
-                ;;
-            links)
-                jq -j '(.installed_links // [])[] | select(type == "object" and ((.path // "") | type == "string") and (.path // "") != "") | (.path, "\u0000", (if (.target | type) == "string" then .target else "" end), "\u0000")' \
-                    "$metadata_path" 2>/dev/null || true
-                ;;
-            field)
-                jq -j --arg k "$field_key" 'if (.[$k] | type) == "string" then .[$k] else "" end' \
-                    "$metadata_path" 2>/dev/null || true
-                ;;
-        esac
-        return 0
-    fi
-
-    if command -v python3 &>/dev/null; then
-        python3 - "$mode" "$metadata_path" "$field_key" <<'PY' 2>/dev/null || true
-import json, sys
-
-mode, path, key = sys.argv[1], sys.argv[2], sys.argv[3]
-try:
-    with open(path, "r", encoding="utf-8", errors="surrogateescape") as fh:
-        data = json.load(fh)
-except Exception:
-    sys.exit(0)
-
-if not isinstance(data, dict):
-    sys.exit(0)
-
-out = sys.stdout.buffer
-def write_bytes(s):
-    out.write(s.encode("utf-8", errors="surrogateescape"))
-
-if mode == "files":
-    items = data.get("installed_files")
-    if isinstance(items, list):
-        for item in items:
-            if isinstance(item, str) and item:
-                write_bytes(item)
-                out.write(b"\x00")
-elif mode == "links":
-    items = data.get("installed_links")
-    if isinstance(items, list):
-        for item in items:
-            if isinstance(item, dict):
-                p = item.get("path")
-                t = item.get("target")
-                if isinstance(p, str) and p:
-                    write_bytes(p)
-                    out.write(b"\x00")
-                    write_bytes(t if isinstance(t, str) else "")
-                    out.write(b"\x00")
-elif mode == "field":
-    v = data.get(key)
-    if isinstance(v, str):
-        write_bytes(v)
-PY
-        return 0
-    fi
-
-    # Pure-awk recursive-descent structural JSON fallback (RFC 8259 string/object/array grammar).
-    awk -v mode="$mode" -v field_key="$field_key" '
-        function skip_ws() {
-            while (pos <= slen) {
-                c = substr(src, pos, 1)
-                if (c == " " || c == "\t" || c == "\n" || c == "\r") pos++
-                else break
-            }
-        }
-        function hexval(ch,    i) {
-            i = index("0123456789abcdef", tolower(ch))
-            return (i > 0) ? (i - 1) : -1
-        }
-        function parse_string(    res, ch, esc, h1, h2, h3, h4, cp) {
-            if (substr(src, pos, 1) != "\"") { ok = 0; return "" }
-            pos++
-            res = ""
-            while (pos <= slen) {
-                ch = substr(src, pos, 1)
-                pos++
-                if (ch == "\"") return res
-                if (ch == "\\") {
-                    if (pos > slen) { ok = 0; return "" }
-                    esc = substr(src, pos, 1)
-                    pos++
-                    if (esc == "\"" || esc == "\\" || esc == "/") res = res esc
-                    else if (esc == "b") res = res "\b"
-                    else if (esc == "f") res = res "\f"
-                    else if (esc == "n") res = res "\n"
-                    else if (esc == "r") res = res "\r"
-                    else if (esc == "t") res = res "\t"
-                    else if (esc == "u" && pos + 3 <= slen) {
-                        h1 = hexval(substr(src, pos, 1))
-                        h2 = hexval(substr(src, pos + 1, 1))
-                        h3 = hexval(substr(src, pos + 2, 1))
-                        h4 = hexval(substr(src, pos + 3, 1))
-                        pos += 4
-                        if (h1 >= 0 && h2 >= 0 && h3 >= 0 && h4 >= 0) {
-                            cp = ((h1 * 16 + h2) * 16 + h3) * 16 + h4
-                            if (cp > 0 && cp < 128) res = res sprintf("%c", cp)
-                            else if (cp >= 128 && cp < 2048) {
-                                res = res sprintf("%c%c", 192 + int(cp / 64), 128 + (cp % 64))
-                            } else if (cp >= 2048) {
-                                res = res sprintf("%c%c%c", 224 + int(cp / 4096), 128 + int((cp % 4096) / 64), 128 + (cp % 64))
-                            }
-                        }
-                    } else {
-                        res = res esc
-                    }
-                } else {
-                    res = res ch
-                }
-            }
-            ok = 0
-            return ""
-        }
-        function skip_value(    ch) {
-            skip_ws()
-            if (!ok || pos > slen) { ok = 0; return }
-            ch = substr(src, pos, 1)
-            if (ch == "\"") {
-                parse_string()
-            } else if (ch == "{") {
-                pos++
-                skip_ws()
-                if (substr(src, pos, 1) == "}") { pos++; return }
-                while (ok && pos <= slen) {
-                    skip_ws()
-                    parse_string()
-                    skip_ws()
-                    if (substr(src, pos, 1) != ":") { ok = 0; return }
-                    pos++
-                    skip_value()
-                    skip_ws()
-                    ch = substr(src, pos, 1)
-                    if (ch == ",") { pos++; continue }
-                    if (ch == "}") { pos++; return }
-                    ok = 0; return
-                }
-            } else if (ch == "[") {
-                pos++
-                skip_ws()
-                if (substr(src, pos, 1) == "]") { pos++; return }
-                while (ok && pos <= slen) {
-                    skip_value()
-                    skip_ws()
-                    ch = substr(src, pos, 1)
-                    if (ch == ",") { pos++; continue }
-                    if (ch == "]") { pos++; return }
-                    ok = 0; return
-                }
-            } else {
-                while (pos <= slen) {
-                    ch = substr(src, pos, 1)
-                    if (ch == "," || ch == "}" || ch == "]" || ch == " " || ch == "\t" || ch == "\n" || ch == "\r") break
-                    pos++
-                }
-            }
-        }
-        function emit_files_array(    ch, s) {
-            skip_ws()
-            if (substr(src, pos, 1) != "[") { skip_value(); return }
-            pos++
-            skip_ws()
-            if (substr(src, pos, 1) == "]") { pos++; return }
-            while (ok && pos <= slen) {
-                skip_ws()
-                if (substr(src, pos, 1) == "\"") {
-                    s = parse_string()
-                    if (ok && s != "") printf "%s%c", s, 0
-                } else {
-                    skip_value()
-                }
-                skip_ws()
-                ch = substr(src, pos, 1)
-                if (ch == ",") { pos++; continue }
-                if (ch == "]") { pos++; return }
-                ok = 0; return
-            }
-        }
-        function emit_link_object(    ch, k, p, t) {
-            skip_ws()
-            if (substr(src, pos, 1) != "{") { skip_value(); return }
-            pos++
-            p = ""; t = ""
-            skip_ws()
-            if (substr(src, pos, 1) == "}") { pos++; return }
-            while (ok && pos <= slen) {
-                skip_ws()
-                k = parse_string()
-                skip_ws()
-                if (substr(src, pos, 1) != ":") { ok = 0; return }
-                pos++
-                skip_ws()
-                if (k == "path" && substr(src, pos, 1) == "\"") {
-                    p = parse_string()
-                } else if (k == "target" && substr(src, pos, 1) == "\"") {
-                    t = parse_string()
-                } else {
-                    skip_value()
-                }
-                skip_ws()
-                ch = substr(src, pos, 1)
-                if (ch == ",") { pos++; continue }
-                if (ch == "}") { pos++; break }
-                ok = 0; return
-            }
-            if (ok && p != "") printf "%s%c%s%c", p, 0, t, 0
-        }
-        function emit_links_array(    ch) {
-            skip_ws()
-            if (substr(src, pos, 1) != "[") { skip_value(); return }
-            pos++
-            skip_ws()
-            if (substr(src, pos, 1) == "]") { pos++; return }
-            while (ok && pos <= slen) {
-                emit_link_object()
-                skip_ws()
-                ch = substr(src, pos, 1)
-                if (ch == ",") { pos++; continue }
-                if (ch == "]") { pos++; return }
-                ok = 0; return
-            }
-        }
-        { src = src $0 "\n" }
-        END {
-            slen = length(src)
-            pos = 1
-            ok = 1
-            skip_ws()
-            if (substr(src, pos, 1) != "{") exit
-            pos++
-            skip_ws()
-            if (substr(src, pos, 1) == "}") exit
-            while (ok && pos <= slen) {
-                skip_ws()
-                k = parse_string()
-                skip_ws()
-                if (!ok || substr(src, pos, 1) != ":") exit
-                pos++
-                skip_ws()
-                if (mode == "files" && k == "installed_files") {
-                    emit_files_array()
-                } else if (mode == "links" && k == "installed_links") {
-                    emit_links_array()
-                } else if (mode == "field" && k == field_key && substr(src, pos, 1) == "\"") {
-                    v = parse_string()
-                    if (ok) printf "%s", v
-                    exit
-                } else {
-                    skip_value()
-                }
-                skip_ws()
-                ch = substr(src, pos, 1)
-                if (ch == ",") { pos++; continue }
-                if (ch == "}") break
-                exit
-            }
-        }
-    ' "$metadata_path" 2>/dev/null || true
-}
+# The structural reader for .loom/install-metadata.json -- file list, managed
+# links and top-level fields -- is shared with the installer-side helpers in
+# scripts/install/manifest.sh (#16787), so it lives in a library beside this
+# script rather than inline here.
+# shellcheck source=lib/install-metadata-json.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/install-metadata-json.sh"
 
 # Parse the "installed_files" JSON array from install-metadata.json into
 # NUL-delimited target-relative paths.
@@ -627,6 +357,16 @@ find_under() {
 
 # Emit NUL-delimited sorted unique strings from arguments (portable across
 # Linux and macOS without GNU-only `sort -z`).
+#
+# The shell-only branch (neither jq nor python3) must sort with `sort`, which
+# only knows newline-terminated records; passing the arguments as lines cut a
+# path at each embedded newline (#16865). It first applies an order-preserving
+# escape -- newline becomes 0x0B 0x01, 0x0B becomes 0x0B 0x02 -- so no line
+# contains a newline and a C-locale `sort -u` orders the escaped lines exactly
+# as it orders the original bytes: 0x0B is newline's successor in byte order,
+# so each escape lands where the byte it replaced would sort. Decoding goes
+# through a third marker (0x0B 0x03) so that undoing one escape cannot forge
+# the other.
 emit_sorted_unique_nul() {
     [[ $# -eq 0 ]] && return 0
     if command -v jq &>/dev/null; then
@@ -634,16 +374,34 @@ emit_sorted_unique_nul() {
         return 0
     fi
     if command -v python3 &>/dev/null; then
-        python3 -c '
+        printf '%s\0' "$@" | python3 -c '
 import sys
-for s in sorted(set(sys.argv[1:])):
-    sys.stdout.buffer.write(s.encode("utf-8", errors="surrogateescape") + b"\x00")
-' "$@"
+paths = sys.stdin.buffer.read().split(b"\0")[:-1]
+for path in sorted(set(paths)):
+    sys.stdout.buffer.write(path + b"\0")
+'
         return 0
     fi
-    printf '%s\n' "$@" | LC_ALL=C sort -u | while IFS= read -r item; do
-        printf '%s\0' "$item"
+    local nl=$'\n' esc=$'\x0b' item
+    local mark_nl="$esc"$'\x01' mark_esc="$esc"$'\x02' held="$esc"$'\x03'
+    local encoded=()
+    for item in "$@"; do
+        item=${item//"$esc"/$mark_esc}
+        encoded+=("${item//"$nl"/$mark_nl}")
     done
+    # C locale throughout: byte order for `sort`, and for `read`, which in a
+    # multibyte locale treats a truncated character ending a line as
+    # incomplete and swallows the newline after it.
+    (
+        export LC_ALL=C
+        printf '%s\n' "${encoded[@]}" | sort -u |
+            while IFS= read -r item; do
+                item=${item//"$mark_esc"/$held}
+                item=${item//"$mark_nl"/$nl}
+                item=${item//"$held"/$esc}
+                printf '%s\0' "$item"
+            done
+    )
 }
 
 # Legacy fallback: hard-coded directory walk (pre-#3450 installs, or when
@@ -807,7 +565,7 @@ collect_tracked_links_nul() {
 # Loom-installed markdown files link to other Loom-installed files (role
 # siblings, `.loom/docs/*`, etc.). A packaging gap — a target referenced by a
 # shipped file but never itself shipped (e.g. `defaults/roles/` missing
-# `probe-protocol.md`) — is invisible to the checksum manifest above, which
+# `judge-reference.md`) — is invisible to the checksum manifest above, which
 # only verifies files that WERE installed against themselves. This check
 # resolves every intra-repo link found in every installed `.md` file against
 # the install root and fails if any target is missing, so a packaging gap
@@ -825,57 +583,64 @@ collect_tracked_links_nul() {
 # only the intra-repo filesystem path.
 # ----------------------------------------------------------------------------
 
-# Print `file` with fenced code-block lines (the fence markers and everything
-# between them) removed. Same rule as scripts/check-dangling-links.sh's awk
-# pass — a line matching ^[[:space:]]*(```|~~~) toggles fence state — so the
-# source-tree and installed-tree link checkers agree (one mechanism per
-# behaviour). An unterminated fence at EOF treats the rest as fenced. A link
-# inside a fence is an illustrative example: the installer cannot know what a
-# consumer's fenced template illustrates, so it is not resolved (#14134).
-strip_fenced_lines() {
-    awk '
+# Emit the numeric file ID on its own line, then any unfenced lines that
+# contain the requested delimiter. A candidate always contains punctuation,
+# so it cannot be mistaken for an ID. Filenames never enter this stream.
+emit_link_candidates() {
+    local delimiter="$1" n=0 rel
+    shift
+    # Keep the 1-based ID with its relative path, even through NUL-delimited
+    # batches split by xargs to fit the host's argument limit.
+    for rel in "$@"; do
+        n=$((n + 1))
+        printf '%s/%s\0' "$n" "$rel"
+    done | xargs -0 -n 200 awk -v delimiter="$delimiter" '
+        BEGIN {
+            for (i = 1; i < ARGC; i++) {
+                slash = index(ARGV[i], "/")
+                file = "./" substr(ARGV[i], slash + 1)
+                file_numbers[file] = substr(ARGV[i], 1, slash - 1)
+                ARGV[i] = file
+            }
+        }
+        FNR == 1 { infence = 0; print file_numbers[FILENAME] }
         /^[[:space:]]*(```|~~~)/ { infence = 1 - infence; next }
-        !infence { print }
-    ' "$1" 2>/dev/null
+        !infence && index($0, delimiter) { print }
+    '
 }
 
-# Extract every link target referenced by `file`, one per output line.
-# Jq-free (grep/sed/awk only) — this check runs unconditionally at install
-# time, same dependency policy as cmd_generate. Fenced code blocks are skipped
-# for both extraction forms (see strip_fenced_lines).
-extract_link_targets() {
-    local file="$1"
-    {
-        # Markdown links: [text](target) — keep the ()-body only. A trailing
-        # ` "title"` (rare in this repo, but cheap to strip) is dropped too.
-        # `|| true` guards each block independently: under `set -e -o
-        # pipefail` (active script-wide), a file with zero matches for one
-        # extraction form makes that grep exit 1, and pipefail propagates
-        # that non-zero status to the pipeline — which would abort this
-        # function (and skip the *other* extraction block entirely) for any
-        # file that has, say, backtick-only refs but no markdown-style
-        # links. A file legitimately having zero targets of one form is not
-        # an error (#4147).
-        strip_fenced_lines "$file" \
-            | grep -oE '\]\([^)]+\)' \
-            | sed -E 's/^\]\(//; s/\)$//; s/ "[^"]*"$//' \
-            || true
-        # Backtick-only install-rooted paths, e.g. `.loom/docs/build-gate.md`
-        # or `.claude/roles/foo.md#anchor` — never wrapped in [...]().
-        # The path-segment character class deliberately excludes glob (`*`)
-        # and placeholder (`<name>`) characters, e.g. `.loom/roles/*.md` or
-        # `.loom/roles/<name>.md` in prose about the role-file convention —
-        # neither is a literal link target to resolve. Lines whose prose is
-        # instructing the READER to create the file (`Create \`....md\``) are
-        # tutorial placeholders, not packaging references, and are excluded
-        # (see e.g. `.loom-README.md`'s "Create `.loom/roles/my-role.md`:").
-        strip_fenced_lines "$file" \
-            | grep -viE '\bcreate\b' \
-            | grep -oE '`\.(loom|claude|codex|github)/[A-Za-z0-9_./-]+\.md(#[A-Za-z0-9_-]+)?`' \
-            | sed -E 's/^`//; s/`$//' \
-            || true
-    }
+# A document can have zero links of either form. Keep actual grep errors.
+grep_link_lines() {
+    local status=0
+    grep "$@" || status=$?
+    [[ $status -le 1 ]] || return "$status"
 }
+
+# Emit "<file number><TAB><target>". Keep grep's native range and word
+# semantics in the caller's locale for both forms, including backtick paths
+# such as `.loom/docs/café.md` in locales where é collates within [A-Za-z].
+emit_link_targets() (
+    cd -- "$1" || return 1
+    shift
+    # Keep file IDs through both matchers. A stable sort groups the results by
+    # file, preserving Markdown links before backtick paths and the original
+    # order within each form.
+    {
+        emit_link_candidates '](' "$@" |
+            grep_link_lines -aoE -e '^[0-9]+$' -e '\]\([^)]+\)' || return $?
+        emit_link_candidates '`.' "$@" |
+            grep_link_lines -aviw create |
+            grep_link_lines -aoE -e '^[0-9]+$' -e '`\.(loom|claude|codex|github)/[A-Za-z0-9_./-]+\.md(#[A-Za-z0-9_-]+)?`'
+    } | LC_ALL=C awk '
+        /^[0-9]+$/ { file_id = $0; next }
+        /^`/ { print file_id "\t" substr($0, 2, length($0) - 2); next }
+        {
+            target = substr($0, 3, length($0) - 3)
+            sub(/ "[^"]*"$/, "", target)
+            print file_id "\t" target
+        }
+    ' | LC_ALL=C sort -s -k1,1n
+)
 
 # Resolve a single `target` (as found in `source_rel`, a repo-root-relative
 # path) against `root`. Returns 0 if it resolves, 1 if it's dangling.
@@ -920,25 +685,55 @@ resolve_link_target() {
 }
 
 # Check every intra-repo link in every installed .md file. Prints a summary
-# (unless --quiet) and returns EXIT_OK or EXIT_DANGLING_LINKS.
+# (unless --quiet) and returns EXIT_OK, EXIT_DANGLING_LINKS, or
+# EXIT_ENV_ERROR when the link targets cannot be extracted (no link is
+# reported as dangling or resolved on a failed extraction).
 cmd_check_links() {
     local quiet="${1:-}"
     local root
-    root=$(find_repo_root) || return $EXIT_ENV_ERROR
+    root=$(project_root) || return $EXIT_ENV_ERROR
 
+    # The files to check, in collect order. An array rather than a stream so
+    # that each extracted link record can name its file by position
+    # (emit_link_targets).
     local dangling=()
     local checked=0
-    local rel target
+    local md_files=()
+    local rel
     while IFS= read -r -d '' rel; do
         [[ -z "$rel" ]] && continue
         [[ "$rel" == *.md ]] || continue
         [[ -f "$root/$rel" ]] || continue
         checked=$((checked + 1))
-        while IFS= read -r target; do
-            [[ -z "$target" ]] && continue
-            resolve_link_target "$root" "$rel" "$target" || dangling+=("$rel -> $target")
-        done < <(extract_link_targets "$root/$rel")
+        md_files+=("$rel")
     done < <(collect_tracked_files_nul "$root")
+
+    if [[ ${#md_files[@]} -gt 0 ]]; then
+        local records status=0
+        records=$(mktemp "${TMPDIR:-/tmp}/loom-check-links.XXXXXX") || {
+            echo "Error: cannot create a temporary file under ${TMPDIR:-/tmp} for the link check" >&2
+            return $EXIT_ENV_ERROR
+        }
+        emit_link_targets "$root" "${md_files[@]}" > "$records" || status=$?
+        if [[ "$status" -eq 0 ]]; then
+            # C locale for `read` (as in emit_sorted_unique_nul): in a
+            # multibyte locale a truncated character ending a line reads as
+            # incomplete, and the newline after it is swallowed into the record.
+            local LC_ALL=C
+            local line idx target
+            while IFS= read -r line; do
+                idx="${line%%$'\t'*}"
+                target="${line#*$'\t'}"
+                resolve_link_target "$root" "${md_files[idx-1]}" "$target" \
+                    || dangling+=("${md_files[idx-1]} -> $target")
+            done < "$records"
+        fi
+        rm -f -- "$records"
+        if [[ "$status" -ne 0 ]]; then
+            echo "Error: could not extract the intra-repo link targets (exit $status); no link was checked" >&2
+            return $EXIT_ENV_ERROR
+        fi
+    fi
 
     if [[ ${#dangling[@]} -eq 0 ]]; then
         if [[ "$quiet" != "--quiet" ]]; then
@@ -1060,7 +855,7 @@ cmd_generate() {
     fi
 
     local root
-    root=$(find_repo_root) || exit $EXIT_ENV_ERROR
+    root=$(project_root) || exit $EXIT_ENV_ERROR
 
     local manifest_path="$root/.loom/manifest.json"
     local tmp_path="${manifest_path}.tmp"
@@ -1206,7 +1001,7 @@ cmd_verify() {
     fi
 
     local root
-    root=$(find_repo_root) || exit $EXIT_ENV_ERROR
+    root=$(project_root) || exit $EXIT_ENV_ERROR
 
     local manifest_path="$root/.loom/manifest.json"
 
@@ -1526,29 +1321,30 @@ cmd_verify() {
                 links_json=$(printf '%s\n' "${items[@]}" | jq -s '.')
             fi
 
-            jq -n \
-                --arg status "$status" \
-                --arg manifest_generated_at "$manifest_generated_at" \
-                --arg loom_version "$manifest_loom_version" \
-                --argjson total_tracked "$total_tracked" \
-                --argjson ok "$ok_count" \
-                --argjson modified "$modified_json" \
-                --argjson missing "$missing_json" \
-                --argjson marker_integrity "$marker_json" \
-                --argjson uninstalled "$uninstalled_json" \
-                --argjson links "$links_json" \
-                '{
-                    status: $status,
-                    manifest_generated_at: $manifest_generated_at,
-                    loom_version: $loom_version,
-                    total_tracked: $total_tracked,
-                    ok: $ok,
-                    modified: $modified,
-                    missing: $missing,
-                    marker_integrity: $marker_integrity,
-                    uninstalled: $uninstalled,
-                    links: $links
-                }'
+            # A findings array can outgrow the 128 KiB Linux allows one execve
+            # argument (MAX_ARG_STRLEN), so none of them may ride in as
+            # `--argjson`: a large report died with "Argument list too long"
+            # and nothing on stdout (#16903). Feed them to jq on stdin, in
+            # field order; `printf` is a builtin, so no exec limit applies.
+            printf '%s\n' "$modified_json" "$missing_json" "$marker_json" "$uninstalled_json" "$links_json" \
+                | jq -s \
+                    --arg status "$status" \
+                    --arg manifest_generated_at "$manifest_generated_at" \
+                    --arg loom_version "$manifest_loom_version" \
+                    --argjson total_tracked "$total_tracked" \
+                    --argjson ok "$ok_count" \
+                    '{
+                        status: $status,
+                        manifest_generated_at: $manifest_generated_at,
+                        loom_version: $loom_version,
+                        total_tracked: $total_tracked,
+                        ok: $ok,
+                        modified: .[0],
+                        missing: .[1],
+                        marker_integrity: .[2],
+                        uninstalled: .[3],
+                        links: .[4]
+                    }'
             ;;
 
         human)
@@ -1672,7 +1468,7 @@ main() {
             # Self-heal: an outdated-schema manifest is regenerated rather than
             # verified, giving consumers a hands-free upgrade path (issue #3600).
             local root
-            root=$(find_repo_root) || exit $EXIT_ENV_ERROR
+            root=$(project_root) || exit $EXIT_ENV_ERROR
             if [[ -f "$root/.loom/manifest.json" ]]; then
                 # Lightweight, jq-free schema read so auto mode stays robust.
                 local auto_schema

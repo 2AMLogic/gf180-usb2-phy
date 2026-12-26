@@ -319,7 +319,7 @@ future bump appends the next move here and changes the table there.
    `manifests/t1-signoff-report.json` re-rendered at 0.9.2 with the
    manifest's 4.analog/11.analog citations re-pointed at the fresh records.
 
-12. Release `0.9.2` → release `0.10.0` by issue #538, on the operator's
+12. The first candidate for the move from `0.9.2` in issue #538 was `0.10.0`, on the operator's
     assignment of the pin bump separately from #461 (the T1 item
     7.digital slow-corner replay, which needs the functional-verification
     source digest 0.10.0 carries; #461 owns that replay and its record).
@@ -400,3 +400,16 @@ future bump appends the next move here and changes the table there.
     generator: the replay gate had to be run by hand to find this.
 
 `npm run check:ci` was re-run against each new pin before it was committed.
+
+
+    **2026-12-26, selected release.** The operator selected 0.10.10 after
+    #539 moved all routing into the scripted pass. The published wheel
+    (tag `v0.10.10`, commit `a798840b`) declares KLayout 0.30.14.
+    With gf180mcuD at open_pdks `c6d73a35`, the generator delivered all
+    five blocks fully routed and DRC-clean. A second, unfiltered
+    `--check` reproduced all five GDS hashes. The delivered streams also
+    match the 0.10.10 scratch streams recorded by #539 byte for byte.
+
+    All five parasitic netlists changed. The earlier simulation records
+    describe their archived DUTs. New post-layout PVT measurements on the
+    selected release need their own records.

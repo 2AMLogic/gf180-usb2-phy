@@ -89,7 +89,7 @@ from verification.check_records import (  # noqa: E402
 
 import datetime as _dt  # noqa: E402
 
-from harness import port_lint  # noqa: E402
+from harness import evidence_store, port_lint  # noqa: E402
 
 # Layout constants -- kept in step with sim/harness/report.py, which writes
 # into these directories, and with the layout diagram in sim/README.md.
@@ -145,6 +145,13 @@ MANIFEST_PATH_RE = re.compile(
     r"^manifests/artifacts/(?P<slug>[A-Za-z0-9][A-Za-z0-9._-]*)-"
     r"(?P<rid>\d{8}-\d{6}-[0-9a-f]{7,40})\.manifest\.json$"
 )
+
+#: The evidence root whose manifests this linter reads. The other
+#: :data:`evidence_store.EVIDENCE_ROOTS` member (``verification/records/``) has
+#: its own record tree and writer (``scripts/store_verification_evidence.py``),
+#: so a manifest naming only that root backs no ``sim/`` record (issue #543).
+SIM_EVIDENCE_ROOT = "sim/"
+FOREIGN_EVIDENCE_ROOTS = tuple(r for r in evidence_store.EVIDENCE_ROOTS if r != SIM_EVIDENCE_ROOT)
 
 #: ``sim/<slug>/<evidence-dir>/<rest>``.
 EVIDENCE_PATH_RE = re.compile(
@@ -312,13 +319,29 @@ def list_evidence_paths(root: Path) -> tuple[list, str]:
     return paths, "filesystem walk (not a git checkout)"
 
 
+def _evidence_root(name) -> str | None:
+    """The :data:`evidence_store.EVIDENCE_ROOTS` member ``name`` sits under.
+
+    ``None`` for a name under none of them (which
+    ``scripts/check_artifact_manifests.py`` refuses) or not a string at all.
+    """
+    if not isinstance(name, str):
+        return None
+    return next((root for root in evidence_store.EVIDENCE_ROOTS if name.startswith(root)), None)
+
+
 def load_stored_manifests(root: Path) -> tuple[dict, list]:
     """``({(slug, record-id): [entry names]}, problems)`` for every tracked
-    ``manifests/artifacts/<slug>-<record-id>.manifest.json``.
+    ``manifests/artifacts/<slug>-<record-id>.manifest.json`` that backs a
+    ``sim/`` record.
 
     Only the names are read here; schema validation is
     ``scripts/check_artifact_manifests.py``'s job. An unreadable manifest is
-    reported so a record cannot lean on one.
+    reported so a record cannot lean on one. A manifest whose entries all sit
+    under another evidence root (``verification/records/``) backs a record in
+    that tree, not a ``sim/`` one, and is not loaded (issue #543); one that
+    mixes ``sim/`` names with such entries is reported the same way as an
+    unreadable one.
     """
     completed = _git(root, "ls-files", "-z", "--", MANIFEST_DIR)
     if completed is not None and completed.returncode == 0:
@@ -339,6 +362,18 @@ def load_stored_manifests(root: Path) -> tuple[dict, list]:
             names = [e["name"] for e in data["entries"]]
         except (OSError, ValueError, KeyError, TypeError) as exc:
             problems.append(Problem(path, f"unreadable stored-evidence manifest: {exc}"))
+            continue
+        roots = {_evidence_root(name) for name in names}
+        if names and roots <= set(FOREIGN_EVIDENCE_ROOTS):
+            continue
+        if SIM_EVIDENCE_ROOT in roots and roots & set(FOREIGN_EVIDENCE_ROOTS):
+            problems.append(
+                Problem(
+                    path,
+                    f"mixed evidence roots {sorted(roots - {None})}: a manifest backing a "
+                    f"{SIM_EVIDENCE_ROOT} record names only {SIM_EVIDENCE_ROOT} entries",
+                )
+            )
             continue
         stored[(match.group("slug"), match.group("rid"))] = names
     return stored, problems

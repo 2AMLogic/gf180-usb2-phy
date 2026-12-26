@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
 """Generate analog-block layout from committed klt layout plans (issue #25).
 
-Drives klayout-tools' netlist-driven layout-plan executor (Phase C,
-``klayout_tools.layout_plan_execute``) over every plan under
-``layout/analog/plans/``, then runs ``klt drc`` on whatever GDS each plan
-produced, and prints one honest per-block verdict.
+For each selected plan under ``layout/analog/plans/``, run klayout-tools'
+netlist-driven layout-plan executor (Phase C) to generate and place the
+devices, then route every net with the scripted channel router. A flat conductivity extraction checks each net
+before it counts as routed. Run ``klt drc`` on the final GDS and report the
+results per block.
 
-For every block in ``DELIVERABLE_BLOCKS`` -- all five, since issue #252 added
-``differential_driver`` to the four of issue #251 -- it also finishes the
-routing klt's plan path cannot complete: every net klt leaves unrouted is
-completed by a scripted channel route (see "Scripted routing" below), and the
-result is re-checked by a flat conductivity extraction -- never by the
-router's own bookkeeping -- before a net counts as routed. ``--deliver``
-writes the routed GDS per block to ``layout/analog/<block>.gds`` plus
-``layout/analog/provenance.json`` (merging per block, so ``--blocks <name>``
-leaves the other entries untouched); ``--check`` regenerates into a scratch
-directory and compares every ``gds_sha256`` against that sidecar.
+``--deliver`` copies each fully routed, short-free GDS to
+``layout/analog/<block>.gds`` and records its DRC status in
+``layout/analog/provenance.json``. Delivery with ``--blocks <name>`` preserves
+the other entries. ``--check`` regenerates into a scratch directory and
+compares each selected stream to its recorded ``gds_sha256``.
 
 One process per plan. The byte order of a stream depends on what ran earlier
 in the same interpreter: ``dplus_pullup``'s records changed order the day
@@ -30,7 +26,20 @@ inputs and not of which blocks were selected or in what order. ``--check``
 reproduces all five committed streams. See ``layout/README.md`` and
 ``verification/records/analog-layout/`` for the measurement.
 
+klt does not route (issue #539). The executor's terminal ``compose()`` call
+is handed an empty ``connectivity[]``, and the list it would have carried is
+what the scripted router draws. Both routers drawing into one stream is what
+broke at klt 0.10.x: klt routed more nets than at 0.9.2, over the corridors
+the scripted pass assumes are free, and shorted every block. With one owner
+of the metal, a klt release that routes differently cannot change the wiring.
+A plan's ``routing`` fields other than ``routing.nets[<net>].width_um``
+therefore have no effect on the stream.
+
 Scripted routing: that geometry layer lives in ``gen_analog_routing.py`` (issue #372); see its docstring.
+A plan's ``routing.nets[<net>].width_um`` (klt 0.9.2) widens the metal-3
+track of that net, drawn first so its stubs are the
+shortest (issue #484: the driver's two internal output nets, which carry the
+whole 50 pF load current); the sidecar records the widths it drew. The generator
 asserts that and fails the run, naming the instance, if an origin is off-grid.
 
 Body ties and pin labels (issue #346). klt's layout-plan executor derives
@@ -38,9 +47,9 @@ Body ties and pin labels (issue #346). klt's layout-plan executor derives
 ``_TERMINAL_SUFFIXES`` table has no bulk entry -- so a device **body** is
 never in a plan net and the contacted tap pads ``mos_array`` draws for
 gf180mcu's tap-distance rule stay floating. And the only labels a plan run
-leaves behind are the ones klt's own router writes: one per net it drew a
-leg for, partially-routed nets included, which is neither the schematic's
-port set nor a subset of it. LVS saw both: all five committed streams
+leaves behind are klt's own (at 0.9.2 one per net its router drew a leg
+for, partially-routed nets included), which is neither the schematic's port
+set nor a subset of it. LVS saw both: all five committed streams
 mismatched, with every PMOS body on its own anonymous well, every NMOS body
 on the deck-synthesized ``vsubs``, and internal nodes exported as pins.
 
@@ -105,6 +114,7 @@ from gen_analog_routing import (  # noqa: E402
     _route_scripted,
     _snap,
     _write_gds,
+    scripted_width_hints,
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -113,17 +123,6 @@ DEFAULT_OUT_DIR = os.path.join(REPO_ROOT, "layout", "analog", "out")
 DELIVER_DIR = os.path.join(REPO_ROOT, "layout", "analog")
 PROVENANCE_PATH = os.path.join(DELIVER_DIR, "provenance.json")
 NETLIST_DIR = os.path.join(REPO_ROOT, "design", "netlist")
-
-# Every analog block is delivered: the four of child A (issue #251) plus
-# differential_driver, child B (issue #252), added once the driver re-size
-# (#166/#167) landed and its plan routed 20/20.
-DELIVERABLE_BLOCKS = (
-    "differential_driver",
-    "differential_receiver",
-    "dplus_pullup",
-    "se_receiver_dm",
-    "se_receiver_dp",
-)
 
 # gf180mcu's label purposes (datatype 10 on each metal). A kdb.Text on one of
 # these names the conductor it sits on; `klt extract` reads nothing else, and
@@ -200,10 +199,19 @@ def _stream_bbox_um(gds_path: str) -> dict | None:
     return {"x0": box.left, "y0": box.bottom, "x1": box.right, "y1": box.top}
 
 
-def _execute_plan(
-    plan_path: str, out_dir: str, keep_work: bool, final_dir: str | None
-) -> dict:
+def _compose_module():
+    """The klt module whose ``compose`` name the layout-plan executor calls."""
+    import klayout_tools.layout_plan_execute as lpe
+
+    if hasattr(lpe, "compose"):  # klt 0.9.2
+        return lpe
+    # klt >= 0.10.0 composes through layout_plan_ports (klayout-tools#8617).
     import klayout_tools.layout_plan_ports as lpp
+
+    return lpp
+
+
+def _execute_plan(plan_path: str, out_dir: str, keep_work: bool) -> dict:
     from klayout_tools.layout_plan import LayoutPlanError
     from klayout_tools.layout_plan_execute import (
         LayoutPlanExecuteError,
@@ -215,9 +223,7 @@ def _execute_plan(
     with open(plan_path, encoding="utf-8") as handle:
         request = json.load(handle)
 
-    scripted = final_dir is not None and block in DELIVERABLE_BLOCKS
-    # klt's own result; the scripted-routing pass writes <block>.gds on top.
-    klt_gds = os.path.join(out_dir, f"{block}.klt.gds" if scripted else f"{block}.gds")
+    klt_gds = os.path.join(out_dir, f"{block}.klt.gds")
     # The committed plan's own options.output is a bare filename (it documents
     # intent); the runner decides where artifacts actually land.
     request.setdefault("options", {})["output"] = klt_gds
@@ -227,20 +233,20 @@ def _execute_plan(
 
     # The executor reports per-net pins by port *name* only; the absolute port
     # coordinates the scripted router needs live in the generator reports it
-    # hands to compose(), so observe that one call. Since klt 0.10.0 the
-    # executor hands the request to compose() through
-    # layout_plan_ports.compose_with_ports() (klayout-tools#8617), which
-    # resolves `compose` in its own module and passes the request directory
-    # positionally; layout_plan_execute no longer imports the name.
+    # hands to compose(), so observe that one call -- and take its
+    # connectivity[] away, so klt places the devices and draws no wire (#539).
     captured: dict = {}
-    original_compose = lpp.compose
+    compose_module = _compose_module()
+    original_compose = compose_module.compose
 
     def _capturing_compose(compose_request, *args, **kwargs):
         captured["request"] = compose_request
-        return original_compose(compose_request, *args, **kwargs)
+        placement_only = dict(compose_request, connectivity=[])
+        placement_only.pop("routing", None)
+        return original_compose(placement_only, *args, **kwargs)
 
     result: dict = {"block": block, "plan": os.path.relpath(plan_path, REPO_ROOT)}
-    lpp.compose = _capturing_compose
+    compose_module.compose = _capturing_compose
     try:
         response = execute_layout_plan_document(
             request, request_dir=os.path.dirname(plan_path), work_dir=work_dir
@@ -252,28 +258,34 @@ def _execute_plan(
         result.update(status="ingest-failed", message=str(exc))
         return result
     finally:
-        lpp.compose = original_compose
+        compose_module.compose = original_compose
 
     with open(os.path.join(out_dir, f"{block}-layout-plan.json"), "w") as handle:
         json.dump(response, handle, indent=2)
         handle.write("\n")
 
-    nets = response.get("nets") or []
-    klt_routed = {net["net"] for net in nets if net.get("routed")}
-    gds_path = klt_gds
-    routing: dict | None = None
-    routed_names = set(klt_routed)
-    if scripted:
-        gds_path = os.path.join(final_dir, f"{block}.gds")
-        routing = _complete_routing(
-            klt_gds,
-            gds_path,
-            response,
-            captured.get("request"),
-            klt_routed,
-            _netlist_digest(plan_path, request),
+    if "request" not in captured:
+        _fail(
+            f"{block}: klt's executor never reached the observed compose() call "
+            "-- the generator does not know this klt version"
         )
-        routed_names = {n for n, ok in routing["routed"].items() if ok}
+    # klt was asked to route nothing, so the nets to route are the ones it
+    # derived for the call it was about to make.
+    nets = [
+        {"net": entry["net"], "pins": entry["pins"], "routed": False}
+        for entry in captured["request"].get("connectivity") or []
+    ]
+    response["nets"] = nets
+    gds_path = os.path.join(out_dir, f"{block}.gds")
+    routing = _complete_routing(
+        klt_gds,
+        gds_path,
+        response,
+        captured["request"],
+        _netlist_digest(plan_path, request),
+        scripted_width_hints(request.get("routing")),
+    )
+    routed_names = {name for name, routed in routing["routed"].items() if routed}
 
     result.update(
         status="executed",
@@ -282,7 +294,6 @@ def _execute_plan(
         device_group_count=len(response.get("device_groups") or []),
         net_count=len(nets),
         routed_net_count=len(routed_names),
-        klt_routed_net_count=len(klt_routed),
         unrouted_nets=sorted(net["net"] for net in nets if net["net"] not in routed_names),
         unmapped_netlist_nets=sorted(response.get("unmapped_netlist_nets") or []),
         # The committed stream's own envelope, measured from gds_path after
@@ -293,16 +304,16 @@ def _execute_plan(
         plan_bbox_um=response.get("bbox_um"),
         warning_count=len(response.get("warnings") or []),
         drc=_run_drc(gds_path),
-    )
-    if routing is not None:
-        result["routing"] = {
+        routing={
             "l2n_net_count": routing["l2n_net_count"],
             "shorts": routing["shorts"],
             "problems": routing["problems"],
             "methods": routing["methods"],
-        }
-        result["body_ties"] = routing["body_ties"]
-        result["pin_labels"] = routing["pin_labels"]
+            "track_widths_um": routing.get("track_widths_um", {}),
+        },
+        body_ties=routing["body_ties"],
+        pin_labels=routing["pin_labels"],
+    )
     return result
 
 
@@ -811,7 +822,8 @@ def _augmented_nets(response: dict, ties: dict) -> list[dict]:
             net = {"net": name, "pins": [], "routed": False}
             nets.append(net)
             by_name[name] = net
-        net["pins"].extend(pins)
+        # klt >= 0.10.0 binds one tap pad per group itself (klayout-tools#5546).
+        net["pins"].extend(pin for pin in pins if pin not in net["pins"])
     return nets
 
 
@@ -885,11 +897,17 @@ def _complete_routing(
     out_gds: str,
     response: dict,
     compose_request,
-    klt_routed: set[str],
     digest: dict,
+    hints: tuple[dict[str, float], dict[str, list[str]]] | None = None,
 ) -> dict:
-    """Check origins, tie every body, route the nets klt left open, label the
-    schematic's ports, re-verify every net, write ``out_gds``."""
+    """Check origins, tie every body, route every net, label the
+    schematic's ports, re-verify every net, write ``out_gds``.
+
+    ``hints`` is the plan's ``routing.nets`` as
+    :func:`gen_analog_routing.scripted_width_hints` splits it: the declared
+    ``width_um`` per net, which the scripted route honours on the net's
+    track, and the fields that steer klt's own router only, which are
+    reported for every net the scripted pass ended up drawing."""
     import klayout.db as kdb
 
     layout = kdb.Layout()
@@ -897,6 +915,7 @@ def _complete_routing(
     top = layout.top_cell()
     geo = _Geometry(layout)
     _assert_origins_on_grid(layout, top)
+    widths, unsupported = hints if hints is not None else ({}, {})
 
     ports: dict[tuple[str, str], tuple[float, float]] = {}
     origins = compose_request["placement"]["origins_um"]
@@ -919,8 +938,6 @@ def _complete_routing(
     ties = pin_map["ties"]
     tie_problems = pin_map["problems"]
     nets = _augmented_nets(response, ties)
-    # A net klt already routed still has to be re-drawn once it gains a tap
-    # pad: klt's own route reaches the device terminals only.
     dev_m1 = _device_region(geo, top, M1)
     # Strap each group's tap pads together in metal-1 where the drawn routes
     # leave room: the router then owes an escape stub only for pads the strap
@@ -939,26 +956,41 @@ def _complete_routing(
         )
         for net in nets
     ]
-    routed = _route_scripted(geo, top, route_nets, ports, force=set(ties), dev_m1=dev_m1)
+    routed = _route_scripted(
+        geo, top, route_nets, ports, dev_m1=dev_m1, widths=widths
+    )
     check = _connectivity(geo, top, nets, ports)
     labels = _write_pin_labels(geo, top, dev_m1, digest, pin_map, ports)
     l2n_nets = _l2n_net_count(layout, top)
     os.makedirs(os.path.dirname(out_gds), exist_ok=True)
     _write_gds(layout, out_gds)
 
-    methods = {"klt-plan": 0, "scripted": 0}
-    for net in nets:
-        if net["net"] in klt_routed and net["net"] not in ties:
-            methods["klt-plan"] += 1
-        elif routed["nets"].get(net["net"], {}).get("scripted"):
-            methods["scripted"] += 1
+    hint_problems = [
+        f"{net}: routing.nets {', '.join(keys)} steer klt's own router only; "
+        "the scripted route that drew this net honours width_um alone"
+        for net, keys in sorted(unsupported.items())
+        if routed["nets"].get(net, {}).get("scripted")
+    ]
+    # "klt-plan" is always 0 (#539). The key stays because the sidecar and
+    # signoff/inventories.py account for every net across both methods.
+    methods = {
+        "klt-plan": 0,
+        "scripted": sum(
+            bool(routed["nets"].get(net["net"], {}).get("scripted")) for net in nets
+        ),
+    }
     return {
         "routed": check["routed"],
         "shorts": check["shorts"],
-        "problems": tie_problems + strap_problems + routed["problems"],
+        "problems": tie_problems + strap_problems + routed["problems"] + hint_problems,
         "methods": methods,
         "l2n_net_count": l2n_nets,
         "per_net": routed["nets"],
+        "track_widths_um": {
+            net: routed["nets"][net]["track_width_um"]
+            for net in sorted(routed["nets"])
+            if "track_width_um" in routed["nets"][net]
+        },
         "body_ties": {
             "nets": {
                 net: sorted(pin["block"] for pin in pins)
@@ -1059,20 +1091,9 @@ def _print_text(report: dict) -> None:
     print(
         f"SUMMARY: {summary['executed']}/{summary['total']} blocks executed, "
         f"{summary['fully_routed']} fully routed, "
-        f"{summary['drc_clean']} DRC-clean; "
-        f"of the four child-A blocks {summary['deliverable_routed']}/"
-        f"{summary['deliverable_total']} fully routed, "
-        f"{summary['deliverable_ok']}/{summary['deliverable_total']} also DRC-clean"
+        f"{summary['drc_clean']} DRC-clean"
     )
     print(f"VERDICT: {summary['verdict']}")
-
-
-def _routing_method(methods: dict) -> object:
-    if not methods["scripted"]:
-        return "klt-plan"
-    if not methods["klt-plan"]:
-        return "scripted"
-    return {"klt-plan": methods["klt-plan"], "scripted": methods["scripted"]}
 
 
 def _routed_ok(entry: dict) -> bool:
@@ -1083,10 +1104,6 @@ def _routed_ok(entry: dict) -> bool:
         and entry["routed_net_count"] == entry["net_count"]
         and not entry.get("routing", {}).get("shorts")
     )
-
-
-def _block_ok(entry: dict) -> bool:
-    return _routed_ok(entry) and entry["drc"]["status"] == "clean"
 
 
 def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
@@ -1105,8 +1122,6 @@ def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
     os.makedirs(DELIVER_DIR, exist_ok=True)
     for entry in blocks:
         block = entry["block"]
-        if block not in DELIVERABLE_BLOCKS:
-            continue
         if not _routed_ok(entry):
             refused.append(block)
             continue
@@ -1125,7 +1140,10 @@ def _deliver(blocks: list[dict], klt_version: str, partial: bool) -> list[str]:
                 "PDK_ROOT=$HOME/.volare .venv/bin/python "
                 f"scripts/gen_analog_layout.py --deliver{selector}"
             ),
-            "routing_method": _routing_method(entry["routing"]["methods"]),
+            "routing_method": entry["routing"]["methods"],
+            # The plan-declared track widths the scripted pass drew (issue
+            # #484): empty unless `routing.nets` declares a `width_um`.
+            "scripted_track_widths_um": entry["routing"].get("track_widths_um", {}),
             "net_count": entry["net_count"],
             # Issue #346: what the stream ties and what it names. Both are
             # the difference between this stream and the one that mismatched
@@ -1155,7 +1173,10 @@ def _check_provenance(blocks: list[dict], partial: bool) -> list[str]:
     with open(PROVENANCE_PATH, encoding="utf-8") as handle:
         recorded = {e["block"]: e for e in json.load(handle)["blocks"]}
     fresh = {entry["block"]: entry for entry in blocks}
-    mismatches: list[str] = []
+    mismatches = [
+        f"{block}: missing from provenance"
+        for block in sorted(fresh.keys() - recorded.keys())
+    ]
     for block, record in sorted(recorded.items()):
         entry = fresh.get(block)
         if entry is None:
@@ -1203,7 +1224,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--deliver",
         action="store_true",
-        help="copy each fully routed, short-free child-A block to "
+        help="copy each fully routed, short-free selected block to "
         "layout/analog/<block>.gds and merge it into layout/analog/provenance.json "
         "(DRC status is recorded there, not gated on)",
     )
@@ -1256,6 +1277,7 @@ def main(argv: list[str] | None = None) -> int:
         os.makedirs(out_dir, exist_ok=True)
 
         plans = sorted(glob.glob(os.path.join(PLAN_DIR, "*.json")))
+        plan_count = len(plans)
         if args.blocks:
             wanted = set(args.blocks)
             known = {os.path.splitext(os.path.basename(p))[0] for p in plans}
@@ -1270,7 +1292,7 @@ def main(argv: list[str] | None = None) -> int:
             ]
         else:
             blocks = [
-                _execute_plan(plan, out_dir, args.keep_work, out_dir) for plan in plans
+                _execute_plan(plan, out_dir, args.keep_work) for plan in plans
             ]
         blocks.sort(key=lambda entry: entry["block"])
 
@@ -1283,17 +1305,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         executed = [entry for entry in blocks if entry["status"] == "executed"]
-        fully_routed = [
-            entry
-            for entry in executed
-            if entry["net_count"] and entry["routed_net_count"] == entry["net_count"]
-        ]
+        fully_routed = [entry for entry in executed if _routed_ok(entry)]
         drc_clean = [entry for entry in executed if entry["drc"]["status"] == "clean"]
-        deliverable = [e for e in blocks if e["block"] in DELIVERABLE_BLOCKS]
-        all_plans = len(glob.glob(os.path.join(PLAN_DIR, "*.json")))
         verdict = (
             "analog layout DELIVERED"
-            if len(blocks) == all_plans
+            if len(blocks) == plan_count
             and len(fully_routed) == len(blocks)
             and len(drc_clean) == len(blocks)
             else "analog layout NOT delivered -- see layout/README.md"
@@ -1309,9 +1325,6 @@ def main(argv: list[str] | None = None) -> int:
                 "executed": len(executed),
                 "fully_routed": len(fully_routed),
                 "drc_clean": len(drc_clean),
-                "deliverable_total": len(deliverable),
-                "deliverable_routed": sum(1 for e in deliverable if _routed_ok(e)),
-                "deliverable_ok": sum(1 for e in deliverable if _block_ok(e)),
                 "verdict": verdict,
             },
         }

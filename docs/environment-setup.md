@@ -84,15 +84,20 @@ actually lives.
 ### Running the full harness self-test
 
 ```bash
-bash sim/selftest.sh              # unit tests + a real 45-point PVT smoke run (writes nothing)
-bash sim/selftest.sh --record     # also mint a real evidence record under sim/smoke-inverter/records/
+KLT_SIM_BACKEND=batch bash sim/selftest.sh           # unit tests and full smoke grid
+KLT_SIM_BACKEND=batch bash sim/selftest.sh --record  # also store the evidence
+KLT_SIM_BACKEND=local bash sim/selftest.sh --quick   # probe one nominal point
 ```
 
-`sim/selftest.sh` degrades gracefully: if ngspice or the PDK are missing it
-still runs the harness's own unit tests (no PDK required) and reports `SKIP`
-for the simulation stage rather than failing outright — pass `--require-pdk`
-to make that a hard failure instead (useful in CI once ngspice/the PDK are
-provisioned there).
+The self-test uses `klt sim`. For a full grid, set `KLT_SIM_BACKEND` to
+`batch` or `remote`. For `remote`, also set `KLT_SIM_REMOTE_CONFIG` to your
+[remote connection configuration file](../sim/harness/README.md#remote-connection-configuration).
+Every backend needs the gf180mcu PDK, `klt` on `PATH`, and a runnable ngspice
+on the submitting host. Set `KLT_NGSPICE_BINARY` to select the ngspice
+executable, or leave it unset to use `ngspice` from `PATH`. If a prerequisite
+is missing, the script runs the unit tests and reports `SKIP` before the
+smoke stage. Pass `--require-pdk` to make a missing prerequisite fail the
+self-test.
 
 ## Digital toolchain
 
@@ -160,21 +165,21 @@ reused.
 
 | Component | Pinned to | Resolved via |
 |---|---|---|
-| `klayout-tools` (`klt`) | release [`0.10.0`](https://pypi.org/project/klayout-tools/0.10.0/) (reports as `klt 0.10.0`) | `pip install "klayout-tools==0.10.0"` (what `scripts/setup-env.sh` runs) |
-| `klayout` (the engine wheel `klt` drives) | [`0.30.13`](https://pypi.org/project/klayout/0.30.13/) — the version klt 0.10.0 reports as `klayout_version_expected` | `pip install "klayout==0.30.13"` alongside `klt` (explicit pin in `scripts/setup-env.sh` and CI; see below) |
+| `klayout-tools` (`klt`) | release [`0.10.10`](https://pypi.org/project/klayout-tools/0.10.10/) (reports as `klt 0.10.10`) | `pip install "klayout-tools==0.10.10"` (what `scripts/setup-env.sh` runs) |
+| `klayout` (the engine wheel `klt` drives) | [`0.30.14`](https://pypi.org/project/klayout/0.30.14/) — the version klt 0.10.10 reports as `klayout_version_expected` | `pip install "klayout==0.30.14"` alongside `klt` (explicit pin in `scripts/setup-env.sh` and CI; see below) |
 | `gf180mcu` PDK | `open_pdks` commit `c6d73a35f524070e85faff4a6a9eef49553ebc2b` (variants `gf180mcuA`/`B`/`C`/`D`; the digital harness uses `gf180mcuD`, whose standard-cell libraries are `gf180mcu_fd_sc_mcu7t5v0` / `gf180mcu_fd_sc_mcu9t5v0`) | `volare enable --pdk-root ~/.volare --pdk gf180mcu c6d73a35f524070e85faff4a6a9eef49553ebc2b` |
 | `cocotb` | 2.0.1 (pulled in as a `klayout-tools` dependency) | installed alongside `klt` by `scripts/setup-env.sh` |
 | Python | <= 3.13 (cocotb 2.0.1 refuses to build on 3.14+) | `scripts/setup-env.sh` auto-selects `python3.13` > `3.12` > `3.11` > `3.10` > `python3`, whichever is the newest compatible interpreter found on `$PATH` |
 
 As of 2026-11-06 (issue #263) `klt` is pinned by PyPI release
 everywhere — CI, the signoff grader and the `scripts/setup-env.sh`
-venv; the pin currently reads `klayout-tools==0.10.0` (moved from 0.9.2
-by issue #538, 2026-12-06; from 0.9.0 by issue #483, 2026-11-20). A git build reports a dev version and does not
+venv; the pin currently reads `klayout-tools==0.10.10` (moved from 0.9.2
+by issue #538, 2026-12-26; from 0.9.0 by issue #483, 2026-11-20). A git build reports a dev version and does not
 satisfy a release pin (klayout-tools#2823), so **do not go back to a
 `git+...@<sha>` install**.
 
 As of 2026-11-19 (issue #472) the `klayout` **engine** is pinned too;
-it reads `klayout==0.30.13` since issue #538 (2026-12-06) and read
+it reads `klayout==0.30.14` since issue #538 (2026-12-26) and read
 `klayout==0.30.12` from #472 until then. `klayout-tools` only floors it (`klayout>=0.30`), so an
 unpinned venv floats with PyPI — and the analog-layout replay gate hashes
 whole GDS streams, whose bytes are engine-sensitive (the generator documents
@@ -189,7 +194,7 @@ On re-measurement (record `20261119-054500-f290041a`) both `klayout==0.30.13`
 the pins themselves are engine-robust across adjacent builds — the pin
 exists to keep every worker's engine identical, not to match a fragile one.
 The pin is always the build the pinned `klt` release itself declares tested
-(`0.30.13` for klt 0.10.0), which also keeps
+(`0.30.14` for klt 0.10.10), which also keeps
 `klayout_version_mismatch: false` in fresh envelopes. Bump it together with
 `KLT_VERSION` (each klt release declares the engine it was tested against)
 in `scripts/setup-env.sh` and `.github/workflows/ci.yml` together.

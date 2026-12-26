@@ -156,6 +156,14 @@ list in issue #328).
   file is also replayed against the committed gate-level netlists (see the
   gate-level section below); the shared driver and RX helpers are
   imported, not copied.
+- `test_usb_utmi_rx_during_tx.py` / `request-usb-utmi-rx-during-tx.json` —
+  cocotb *characterization* (issue #580) of what the receive outputs of the
+  same `rtl/usb_utmi_phy.v` do while the device transmits (looped back), at
+  the turnaround to a host packet, and across a UTMI `Reset` abort. The
+  asserted clock counts describe the present 12 MHz pipeline; a change to
+  that behavior is meant to fail here. It also checks that a host packet at
+  gap 0 is received whole after a device or host packet (#582). The table is
+  in `spec/decisions/0003`.
 
 - `test_usb_rx_clock_tolerance.py` / `request-usb-rx-clock-tolerance.json`
   — cocotb *characterization* (issue #108) of `rtl/usb_utmi_phy.v`'s RX
@@ -183,9 +191,20 @@ list in issue #328).
 - `tb_usb_rx_sync_candidate.v` / `test_usb_rx_sync_candidate.py` /
   `request-usb-rx-sync-candidate.json` / `rx_sync_candidate_summary.py` —
   a **verification-only structural synchronization experiment** (issue
-  #123). Not a production change and not a decision: `rtl/` is untouched,
-  and whether the block gets an RX synchronizer, where, and in which form
-  are questions for DR-0003's operator ruling (#126). The wrapper puts a
+  #123). Not a production change and not a decision: `rtl/` is untouched.
+  Whether the block gets an RX synchronizer, where, and in which form were
+  open questions for DR-0003 (#126). That record stays `Proposed` — the
+  operator selected direction A, transition-resynchronized oversampling,
+  with 4x sampling at 48 MHz from an integrator-supplied clock as the
+  reference case, not a selected rate, and all six gates before any RTL
+  still open — and now treats the three as proposals, not decisions: one
+  two-flop synchronizer per line on the fast clock, in a fast domain inside
+  the block, with paired line-state qualification a candidate its gate 3
+  must still show. The header of `tb_usb_rx_sync_candidate.v` and the
+  docstring of `test_usb_rx_sync_candidate.py` still say "for DR-0003's
+  operator ruling"; they are left unedited on purpose, since the live
+  `utmi-framing-functional` records pin their content hashes — read those
+  sentences as pointing at this paragraph. The wrapper puts a
   *candidate* in front of the unchanged `usb_utmi_phy`: two flops per
   input, on `rxdp` and on `rxdm` as independent chains, every stage
   resetting synchronously to J on `rst_n`=0 or UTMI `Reset`=1. `cand_en`=0
@@ -486,8 +505,9 @@ verification/records/
     `sim/driver-disabled-leakage/records/20261117-005846-45b284d` and
     `sim/shared-pad-bus/records/20261117-010802-45b284d`. The receiver rows,
     the pull-up row and rise/fall matching pass post-layout at the unchanged
-    limits; the driver §6 rise, fall and crossover rows fail on the
-    committed routing (issue #484). The pinned `klt` is shown by the two
+    limits; the driver §6 rise, fall and crossover rows failed on the
+    committed routing of the time (issue #51's records) and pass on the re-routed driver stream
+    (issue #484, records `sim/driver-*/records/20261207-010219-330eed6.md`). The pinned `klt` is shown by the two
     `analog-extraction` records below to produce the as-written extracted
     netlists from the committed streams byte for byte; the DUTs they ran are
     those netlists with each `.SUBCKT` header reordered into testbench pin
@@ -561,8 +581,9 @@ verification/records/
     0.9.0, finding the port-order trap on all four; the klt 0.9.2 pin move
     (issue #483) then replaced every stream and both chains were closed by
     no-run pointers. `20261206-082500-f234c33` (those four blocks,
-    superseding `20261120-191509-372cca1d`) and `20261206-082501-f234c33`
-    (`differential_receiver`, superseding `20261120-191510-372cca1d`) make
+    superseding `20261120-191509-372cca1d`) and `20261206-082501-f234c33` (`differential_receiver`, superseding `20261120-191510-372cca1d`; both since
+    superseded by `20261207-005100-0c9c9ef5` and `20261207-005101-0c9c9ef5`, which re-extract the re-routed
+    `differential_driver` of issue #484 and reproduce the other three blocks' committed netlists byte for byte) make
     the extraction on the committed streams at the pin: `klt extract
     --parasitics` reproduces each committed as-written extracted netlist byte
     for byte (the simulated DUTs are the reordered-header twins),

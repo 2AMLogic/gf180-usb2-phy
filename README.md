@@ -85,11 +85,13 @@ whose every row is re-derived from `sim/` and `verification/` with a met/unmet
 verdict at both the 3.3 V and 5.0 V rails, and a bench test plan. No spec row
 is relaxed to make it pass. On the schematic netlist the driver's §6 rows and
 the differential receiver row are met (issues #96, #97). Re-run against
-extracted netlists of the committed layout, the receiver rows, the D+ pull-up
-row and rise/fall matching stay met, but the driver's rise time, fall time and
-crossover are **unmet** — 27.7–33.0 ns edges against 4–20 ns, crossover outside
-1.3–2.0 V at 29 of 45 corners — on the committed routing's output-path series
-resistance (issue #484). The `VPU_REG` rail row is unmet.
+extracted netlists of the committed layout, the receiver rows and the D+
+pull-up row stay met. The driver's rise time, fall time and crossover
+**failed** on its first routed layout — 27.7–33.0 ns edges against 4–20 ns,
+crossover outside 1.3–2.0 V at 29 of 45 corners — and **are met** on the
+re-routed driver stream (issue #484: 10.1–14.7 ns edges, crossover
+1.41–1.85 V at 45/45 corners; `sim/driver-signal-quality/records/20261207-010219-330eed6.md`).
+The `VPU_REG` rail row is unmet.
 
 ## Repo layout
 

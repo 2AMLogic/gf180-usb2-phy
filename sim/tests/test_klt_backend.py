@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Unit tests for the klt sim backend (sim/harness/klt_backend.py) and its CLI dispatch.
 
-No PDK, no ngspice and no klt: the `klt sim` subprocess is stubbed with canned
-JSON reports, so these exercise only the harness side of the protocol.
+These tests use a fixture PDK. Most simulations use canned JSON reports.
+With klt installed, a dry-run checks model-library resolution. With ngspice
+as well, a single-point probe checks the differential receiver's thresholds.
 
     python3 -m unittest discover -s sim/tests -v
 
@@ -14,9 +15,11 @@ is why this file's own directory is put on ``sys.path`` next to ``sim/``.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,9 +32,10 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import cli, corners, klt_backend, mc_requests, runner, testbench  # noqa: E402
-from harness.pdk import Pdk  # noqa: E402
+from harness import cli, corners, klt_backend, mc_requests, report, runner, testbench  # noqa: E402
+from harness.pdk import Pdk, find_pdk  # noqa: E402
 from test_harness import fake_pdk  # noqa: E402
+from test_fixed_trim import load_script as load_fixed_trim  # noqa: E402
 
 
 KLT_MEASURE = {
@@ -78,12 +82,29 @@ class _KltFixture(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ["KLT_SIM_BACKEND"] = "batch"  # the dispatch-worker default
+        os.environ.pop("KLT_SIM_REMOTE_CONFIG", None)
 
     def set_fleet_env(self, value="batch"):
         os.environ["KLT_SIM_BACKEND"] = value
 
     def clear_fleet_env(self):
         os.environ.pop("KLT_SIM_BACKEND", None)
+
+    def configure_remote(self):
+        key = self.root / "fixture.pem"
+        key.write_text("fixture key; never used for SSH\n")
+        settings = {
+            "ssh_key_path": str(key),
+            "key_name": "fixture-key",
+            "region": "us-west-2",
+            "ssh_user": "fixture-user",
+            "launcher_cidr": "192.0.2.4/32",
+            "max_hourly_cost_usd": 1.0,
+        }
+        config = self.root / "remote.json"
+        config.write_text(json.dumps(settings))
+        os.environ["KLT_SIM_REMOTE_CONFIG"] = str(config)
+        return settings
 
     def _write_manifest(self, **overrides):
         manifest = dict(self.manifest, **overrides)
@@ -151,6 +172,12 @@ class KltRequestTests(_KltFixture):
         )
         self.assertEqual(req["corners"]["supply_v"], {"vsup": [2.97, 3.3]})
         self.assertEqual(req["corners"]["temperature_c"], [-40.0, 27.0])
+        self.assertEqual(req["corners"]["params"], {"vdd_val": [2.97, 3.3]})
+        self.assertEqual(req["corners"]["temperature_param"], "temp_c")
+        self.assertEqual(req["exclude"], [
+            {"supply_v": {"vsup": 2.97}, "params": {"vdd_val": 3.3}},
+            {"supply_v": {"vsup": 3.3}, "params": {"vdd_val": 2.97}},
+        ])
         self.assertEqual(req["analysis"], {"kind": "dc", "args": "vsw -0.5 0.5 0.001"})
         self.assertEqual(
             req["measurements"],
@@ -172,6 +199,63 @@ class KltRequestTests(_KltFixture):
         self.assertTrue((self.workdir / self.pdk.design_include.name).is_file())
         self.assertIn(f'.include "{self.tb.netlist}"', body)
         self.assertIn(".param vdd_nom=3.3", body)
+
+    def test_request_body_carries_fixed_pvt_parameters_and_options(self):
+        manifest = self._write_manifest(options=["rshunt=1000", "method=gear"])
+        points = corners.build_grid(corners.resolve_corners(["tt", "ff"]), [125], [2.97])
+        req = self._request(manifest=manifest, points=points, backend="batch")
+        self.assertNotIn("params", req["corners"])
+        self.assertNotIn("temperature_param", req["corners"])
+        self.assertNotIn("exclude", req)
+        body = (self.workdir / "body.spice").read_text()
+        self.assertIn(".param vdd_nom=3.3\n", body)
+        self.assertIn(".param vdd_val=2.97\n", body)
+        self.assertIn(".param temp_c=125.0\n", body)
+        self.assertIn(".options rshunt=1000\n.options method=gear\n", body)
+
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for offline request planning")
+    def test_varying_pvt_axes_bind_parameters_at_each_planned_corner(self):
+        dut = self.root / "receiver.spice"
+        dut.write_text(".subckt se_receiver_dp vdd vss in out\n"
+                       "Blevel out vss V=v(vdd)*(v(in) > (0.5*{vdd_val} + 0.006*({temp_c} - 27)))\n"
+                       ".ends\n")
+        tb = testbench.load(SIM_DIR / "se-receiver-dp-thresholds", dut=str(dut))
+        manifest = json.loads((tb.directory / "tb.json").read_text())
+        points = corners.build_grid(corners.resolve_corners(["tt"]), [27, 125], [3.3, 2.97])
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        path = klt_backend.build_request(tb, self.pdk, points, self.workdir, 123, "local", manifest)
+        env = {**os.environ, "KLT_NGSPICE_BINARY": shutil.which("ngspice")}
+        dry_run = subprocess.run(
+            ["klt", "sim", str(path), "--dry-run", "--format", "json"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(dry_run.returncode, 0, dry_run.stderr or dry_run.stdout)
+        plan = json.loads(dry_run.stdout)
+        self.assertEqual(plan["unit_count"], len(points))
+        self.assertEqual({unit["corner_id"] for unit in plan["units"]}, {
+            f"tt/{point.vdd:.3f}V/{point.temp_c:g}C/params:temp_c={point.temp_c:g},vdd_val={point.vdd:g}"
+            for point in points
+        })
+
+        # Execute only one member of the planned grid on the shared host. It
+        # differs from both body defaults, so a successful alterparam/reset is
+        # required for the threshold to fail the same limit as the deck probe.
+        request = json.loads(path.read_text())
+        request["exclude"] += [{"supply_v": {"vsup": 3.3}}, {"temperature_c": 27}]
+        path.write_text(json.dumps(request))
+        result = subprocess.run(
+            ["klt", "sim", str(path), "--format", "json", "-o", str(self.workdir / "out")],
+            capture_output=True, text=True, env=env,
+        )
+        report = json.loads(result.stdout)
+        self.assertEqual(report["status"], "fail", result.stderr or result.stdout)
+        corner, = report["corners"]
+        self.assertEqual(corner["params"], {"temp_c": 125, "vdd_val": 2.97})
+        by_name = {m["name"]: m["value"] for m in corner["measurements"]}
+        self.assertAlmostEqual(by_name["vth_v"], 2.0735, places=4)
 
     def test_no_backend_and_no_version_check_leave_klt_defaults(self):
         req = self._request()
@@ -195,6 +279,41 @@ class KltRequestTests(_KltFixture):
         req = self._request(backend="local")
         self.assertEqual(req["backend"], "local")
         self.assertNotIn("batch", req)
+
+    def test_only_local_measurement_requests_pin_the_discovered_pdk_root(self):
+        self.configure_remote()
+        for backend in (None, "local", "local-parallel", "batch", "remote"):
+            with self.subTest(backend=backend):
+                models = self._request(backend=backend, points=self.points[:1])["models"]
+                if backend in ("batch", "remote"):
+                    self.assertNotIn("pdk_root", models)
+                else:
+                    self.assertEqual(Path(models["pdk_root"]), self.pdk.path.parent.resolve())
+
+    @unittest.skipUnless(shutil.which("klt"), "requires klt for offline model resolution")
+    def test_klt_resolves_local_models_from_the_recorded_pdk(self):
+        other = fake_pdk(self.root / "other" / self.pdk.variant)
+        os.environ.update(GF180_PDK_PATH=str(self.pdk.path), PDK_ROOT=str(other.path.parent))
+        self.set_fleet_env("local")
+        self.pdk = find_pdk()
+        recorded = report.environment(self.pdk, "fixture", self.root, git={})["pdk"]
+        self.assertEqual(recorded["discovered_via"], "GF180_PDK_PATH")
+        self._request(points=self.points[:1], backend="local")
+
+        # klt resolves the simulator executable even for a dry-run.
+        ngspice = self.root / "ngspice"
+        ngspice.write_text('#!/bin/sh\n[ "$1" = "--version" ] || exit 1\necho ngspice-44\n')
+        ngspice.chmod(0o755)
+        dry_run = subprocess.run(
+            ["klt", "sim", str(self.workdir / "request.json"), "--dry-run", "--format", "json"],
+            env={**os.environ, "KLT_NGSPICE_BINARY": str(ngspice)},
+            capture_output=True, text=True,
+        )
+        self.assertEqual(dry_run.returncode, 0, dry_run.stderr or dry_run.stdout)
+        self.assertEqual(
+            Path(json.loads(dry_run.stdout)["models_lib"]).resolve(),
+            (Path(recorded["path"]) / klt_backend.MODELS_LIB).resolve(),
+        )
 
     def test_supply_source_name_comes_from_the_manifest(self):
         manifest = self._write_manifest(klt_supply_source="vdd_src")
@@ -271,6 +390,17 @@ class MonteCarloRequestSharesHarnessLimitsTests(_KltFixture):
                 for name, entry in KLT_MEASURE.items()
             ],
         )
+
+    def test_diff_receiver_mc_keeps_interpolated_crossings(self):
+        tb = testbench.load(SIM_DIR / "diff-receiver-sensitivity")
+        manifest = json.loads((tb.directory / "tb.json").read_text())
+        request = mc_requests.build_request(tb, self.pdk, manifest, 10, 7)
+        measures = {m["name"]: m for m in request["measurements"]}
+        for i, cm in enumerate(("080", "165", "250"), start=1):
+            name = f"vth_cm{cm}_mv"
+            self.assertEqual(measures[name]["spice"],
+                             f".meas dc {name} WHEN v(rxd{i})=v(mid) CROSS=1")
+            self.assertEqual(measures[name]["limits"], {"min": -0.2, "max": 0.2})
 
     def test_limits_are_divided_by_scale_not_shipped_in_the_check_unit(self):
         by_name = {m["name"]: m for m in self.mc_request()["measurements"]}
@@ -518,113 +648,411 @@ class KltCliTests(_KltFixture):
             code = cli.main(argv)
         return code, out.getvalue(), err.getvalue()
 
-    def test_backend_klt_dispatches_to_klt_backend(self):
-        self.set_fleet_env("batch")
-        with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=self.fake_run_grid_klt), \
-             mock.patch.object(cli.runner, "run_grid") as local:
-            code, out, _ = self.main("--backend", "klt")
-        self.assertEqual(code, cli.EXIT_OK)
-        local.assert_not_called()
-        self.assertEqual(len(self.calls), 1)
-        self.assertIsNone(self.calls[0]["backend"])
-        self.assertIsNone(self.calls[0]["runner_version_check"])
-        self.assertEqual(self.calls[0]["manifest"]["klt_measure"], KLT_MEASURE)
-        self.assertIn("klt sim", out)
+    def test_default_and_explicit_klt_use_the_fleet_backend(self):
+        self.configure_remote()
+        cases = (
+            ((), "batch", "batch"),
+            ((), "remote", "remote"),
+            (("--backend", "klt"), "remote", "remote"),
+            (("--backend", "klt:batch"), "local", "batch"),
+            (("--backend", "klt:remote"), "batch", "remote"),
+        )
+        for args, env, expected in cases:
+            with self.subTest(args=args, env=env):
+                self.set_fleet_env(env)
+                with mock.patch.object(cli.klt_backend, "run_grid_klt",
+                                       side_effect=self.fake_run_grid_klt) as request:
+                    code, out, err = self.main(*args, "--klt-runner-version-check", "warn")
+                self.assertEqual(code, cli.EXIT_OK, err)
+                request.assert_called_once()
+                self.assertEqual(self.calls[-1]["backend"], expected)
+                self.assertEqual(self.calls[-1]["runner_version_check"], "warn")
+                self.assertEqual(self.calls[-1]["manifest"]["klt_measure"], KLT_MEASURE)
+                self.assertIn("klt sim", out)
 
-    def test_backend_name_and_version_check_are_forwarded(self):
+    def test_remote_config_reaches_both_transports(self):
+        settings = self.configure_remote()
+        for env, args in (("remote", ()), ("batch", ("--backend", "klt:remote"))):
+            self.set_fleet_env(env)
+            for transport in ("request", "decks"):
+                with self.subTest(env=env, args=args, transport=transport):
+                    with mock.patch.object(klt_backend, "_invoke_klt",
+                                           side_effect=klt_backend.KltError("offline")) as invoke:
+                        code, _, err = self.main(*args, "--klt-transport", transport)
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                    invoke.assert_called_once()
+                    path, _, backend, *_ = invoke.call_args.args
+                    request = json.loads(path.read_text())
+                    self.assertEqual(backend, "remote")
+                    self.assertEqual(request["backend"], "remote")
+                    self.assertEqual(request["remote"], settings)
+                    self.assertIn("corners" if transport == "request" else "decks", request)
+
+    def test_remote_config_errors_stop_before_klt(self):
+        config = self.root / "remote.json"
+        for contents, diagnostic in (
+            (None, "KLT_SIM_REMOTE_CONFIG"),
+            ("{", "KLT_SIM_REMOTE_CONFIG"),
+            ("[]", "JSON object"),
+            ('{"key_name": "fixture"}', "ssh_key_path"),
+            ('{"ssh_key_path": "fixture.pem"}', "key_name"),
+        ):
+            if contents is None:
+                os.environ.pop("KLT_SIM_REMOTE_CONFIG", None)
+            else:
+                config.write_text(contents)
+                os.environ["KLT_SIM_REMOTE_CONFIG"] = str(config)
+            self.set_fleet_env("remote")
+            for transport in ("request", "decks"):
+                with self.subTest(contents=contents, transport=transport):
+                    with mock.patch.object(klt_backend, "_invoke_klt") as invoke:
+                        code, _, err = self.main("--klt-transport", transport)
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                    self.assertIn(diagnostic, err)
+                    invoke.assert_not_called()
+
+    def test_nonremote_requests_ignore_remote_config(self):
+        os.environ["KLT_SIM_REMOTE_CONFIG"] = str(self.root / "missing.json")
+        for backend in ("batch", "local", "local-parallel"):
+            for transport in ("request", "decks"):
+                with self.subTest(backend=backend, transport=transport):
+                    with mock.patch.object(klt_backend, "_invoke_klt",
+                                           side_effect=klt_backend.KltError("offline")) as invoke:
+                        code, _, err = self.main("--backend", "klt:" + backend,
+                                                 "--klt-transport", transport, "--corners", "tt",
+                                                 "--temps", "27", "--supply-tol", "0")
+                    self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                    invoke.assert_called_once()
+                    self.assertNotIn("remote", json.loads(invoke.call_args.args[0].read_text()))
+
+    @unittest.skipUnless(importlib.util.find_spec("klayout_tools"),
+                         "requires klt in this interpreter for offline remote validation")
+    def test_klt_remote_validation_reaches_launcher(self):
+        from klayout_tools import sim, sim_decks
+
+        settings = self.configure_remote()
+        # The deck transport resolves a simulator binary during planning. No
+        # simulator or cloud process should run in this test.
+        ngspice = self.root / "ngspice"
+        ngspice.write_text('#!/bin/sh\n[ "$1" = "--version" ] || exit 1\necho ngspice-44\n')
+        ngspice.chmod(0o755)
+        os.environ.update(PDK_ROOT=str(self.pdk.path.parent),
+                          KLT_NGSPICE_BINARY=str(ngspice), KLT_SIM_BACKEND="remote")
+        for transport in ("request", "decks"):
+            with self.subTest(transport=transport):
+                with mock.patch.object(klt_backend, "_invoke_klt",
+                                       side_effect=klt_backend.KltError("offline")) as invoke:
+                    code, _, err = self.main("--klt-transport", transport)
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                invoke.assert_called_once()
+                path, outdir, backend, *_ = invoke.call_args.args
+                # Intercept both klt launcher constructors. Reaching this seam
+                # proves the request passed the actual remote validation.
+                stop = RuntimeError("offline launcher boundary")
+                with mock.patch.object(sim, "RemoteLauncher", side_effect=stop) as request_launcher, \
+                     mock.patch.object(sim_decks, "RemoteLauncher", side_effect=stop) as deck_launcher:
+                    with self.assertRaisesRegex(RuntimeError, "offline launcher boundary"):
+                        sim.run_sim(str(path), artifacts_dir=str(outdir), backend=backend)
+                launcher = request_launcher if transport == "request" else deck_launcher
+                launcher.assert_called_once()
+                self.assertEqual(launcher.call_args.kwargs["key_name"], settings["key_name"])
+                self.assertEqual(launcher.call_args.kwargs["region"], settings["region"])
+                self.assertEqual(launcher.call_args.kwargs["launcher_cidr"], settings["launcher_cidr"])
+
+    def test_multi_unit_grid_requires_a_fleet_backend_before_launch(self):
+        for env, args in ((None, ()), ("local", ()), ("unknown", ()),
+                          ("batch", ("--backend", "klt:local")),
+                          ("batch", ("--backend", "klt:unknown"))):
+            with self.subTest(env=env, args=args):
+                if env is None:
+                    self.clear_fleet_env()
+                else:
+                    self.set_fleet_env(env)
+                with mock.patch.object(cli.klt_backend, "run_grid_klt") as request, \
+                     mock.patch.object(cli.klt_backend, "run_decks_klt") as decks, \
+                     mock.patch.object(cli.runner, "run_point") as local:
+                    code, _, err = self.main(*args)
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                self.assertIn("must go to the fleet", err)
+                request.assert_not_called()
+                decks.assert_not_called()
+                local.assert_not_called()
+
+    def test_single_point_may_use_klt_local(self):
         with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=self.fake_run_grid_klt):
-            code, _, _ = self.main("--backend", "klt:batch", "--klt-runner-version-check", "warn")
-        self.assertEqual(code, cli.EXIT_OK)
-        self.assertEqual(self.calls[0]["backend"], "batch")
-        self.assertEqual(self.calls[0]["runner_version_check"], "warn")
+            code, _, err = self.main("--backend", "klt:local", "--corners", "tt",
+                                     "--temps", "27", "--supply-tol", "0")
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(self.calls[0]["backend"], "local")
 
-    def test_default_backend_is_the_local_runner(self):
-        self.clear_fleet_env()  # off a fleet host the in-process runner is still the default
-        def local(tb, pdk, points, workdir, **kwargs):
-            return self.fake_run_grid_klt(tb, pdk, points, workdir, {})[0]
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for an offline receiver probe")
+    def test_diff_receiver_default_preserves_thresholds_without_a_crossing(self):
+        # This ideal receiver is always low at CM 0.8 V, crosses between
+        # sweep samples at CM 1.65 V, and is always high at CM 2.5 V.
+        dut = self.root / "receiver.spice"
+        dut.write_text(".subckt differential_receiver vdd vss dp dm out\n"
+                       "bout out vss v=v(vdd)*(v(dp) > 1.7117)\n.ends\n")
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        self.set_fleet_env("local")
+        os.environ["KLT_NGSPICE_BINARY"] = shutil.which("ngspice")
+        args = ["diff-receiver-sensitivity", "--dut", str(dut), "--corners", "tt",
+                "--temps", "27", "--supply", "2.97", "--supply-tol", "0", "--no-write"]
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(report, "build_record",
+                                                     wraps=report.build_record) as build_record:
+            code = cli.main(args)
+        self.assertEqual(code, cli.EXIT_CHECK_FAILED, out.getvalue())
+        point, = build_record.call_args.kwargs["results"]
+        self.assertEqual(point.measurements, {
+            "vth_cm080_mv": 500, "vth_cm165_mv": 124, "vth_cm250_mv": -500,
+            "hi_cm080": 0, "lo_cm080": 0, "hi_cm165": 1, "lo_cm165": 0,
+            "hi_cm250": 1, "lo_cm250": 1,
+        })
 
-        with mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.runner, "run_grid", side_effect=local) as run_local:
-            code, _, _ = self.main()
-        self.assertEqual(code, cli.EXIT_OK)
-        klt.assert_not_called()
-        run_local.assert_called_once()
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for offline receiver probes")
+    def test_receiver_default_preserves_pvt_parameters_and_simulator_options(self):
+        bench = self.root / "se-receiver-dp-thresholds" / "testbench"
+        shutil.copytree(SIM_DIR / "se-receiver-dp-thresholds" / "testbench", bench)
+        manifest_path = bench / "tb.json"
+        manifest = json.loads(manifest_path.read_text())
+        dut = self.root / "receiver.spice"
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        self.set_fleet_env("local")
+        os.environ["KLT_NGSPICE_BINARY"] = shutil.which("ngspice")
 
-    def test_klt_without_a_fleet_backend_is_refused_for_a_grid(self):
-        self.clear_fleet_env()
-        with mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.klt_backend, "run_decks_klt") as decks:
-            code, _, err = self.main("--backend", "klt")
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("must go to the fleet", err)
-        klt.assert_not_called()
-        decks.assert_not_called()
+        cases = (
+            ("point parameters", "125", "2.97", [],
+             "Blevel out vss V=v(vdd)*(v(in) > (0.5*{vdd_val} + 0.006*({temp_c} - 27)))\n",
+             "vth_v", 2.0735),
+            ("simulator options", "27", "3.3", ["rshunt=1000"],
+             "Blevel level vss V=v(vdd)*(v(in)>1.5)\nrout level out 1k\n",
+             "out_at_vih", 0.5),
+        )
+        for label, temp, supply, options, circuit, measure, expected in cases:
+            with self.subTest(case=label):
+                manifest_path.write_text(json.dumps(dict(manifest, options=options)))
+                dut.write_text(".subckt se_receiver_dp vdd vss in out\n" + circuit + ".ends\n")
+                args = [str(bench), "--dut", str(dut), "--corners", "tt", "--temps", temp,
+                        "--supply", supply, "--supply-tol", "0", "--no-write"]
+                values = []
+                for transport in ("decks", "auto", "request"):
+                    with self.subTest(transport=transport):
+                        out = io.StringIO()
+                        with redirect_stdout(out), mock.patch.object(
+                            report, "build_record", wraps=report.build_record,
+                        ) as build_record:
+                            code = cli.main([*args, "--klt-transport", transport])
+                        self.assertEqual(code, cli.EXIT_CHECK_FAILED, out.getvalue())
+                        point, = build_record.call_args.kwargs["results"]
+                        self.assertEqual(point.status, "ok", out.getvalue())
+                        self.assertAlmostEqual(point.measurements[measure], expected, places=4)
+                        values.append(point.measurements)
+                for actual in values[1:]:
+                    self.assertEqual(actual.keys(), values[0].keys())
+                    for name, value in actual.items():
+                        self.assertAlmostEqual(value, values[0][name], places=4)
 
-    def test_local_grid_is_refused_on_a_fleet_host(self):
-        self.set_fleet_env("batch")
-        with mock.patch.object(cli.runner, "run_grid") as local:
-            code, _, err = self.main()
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("must not run SPICE grids itself", err)
-        local.assert_not_called()
+    @unittest.skipUnless(shutil.which("ngspice") and shutil.which("klt"),
+                         "requires ngspice and klt for an offline pull-up probe")
+    def test_pullup_default_preserves_all_trim_codes_in_corner_log(self):
+        experiment = self.root / "dplus-pullup-tolerance"
+        bench = experiment / "testbench"
+        shutil.copytree(SIM_DIR / experiment.name / "testbench", bench)
+        # A model-independent DUT with a distinct, known resistance at every code.
+        dut = self.root / "pullup.spice"
+        dut.write_text(
+            ".subckt dplus_pullup dp vpu vss en t0 t1 t2 t3 t4\n"
+            "bpu vpu dp i=v(vpu,dp)/(2200-30*"
+            "(v(t0)+2*v(t1)+4*v(t2)+8*v(t3)+16*v(t4))/v(vpu))\n"
+            ".ends\n"
+        )
+        self.pdk.model_lib.write_text("".join(
+            f".lib {section}\n.endl {section}\n" for section in corners.CORNERS["tt"].sections
+        ))
+        self.set_fleet_env("local")
+        os.environ["KLT_NGSPICE_BINARY"] = shutil.which("ngspice")
+        # Exercise the real recording path up to the store boundary, using
+        # scratch files only. No network call or historical evidence write.
+        args = [str(bench), "--dut", str(dut), "--corners", "tt", "--temps", "125",
+                "--supply", "2.97", "--supply-tol", "0", "--subset-reason", "unit test"]
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(cli, "REPO_ROOT", self.root), \
+             mock.patch.object(cli.evidence_store, "preflight"), \
+             mock.patch.object(cli.evidence_store, "refuse_tracked_stage"), \
+             mock.patch.object(cli.evidence_store, "store_files",
+                               return_value=self.root / "fixture.manifest.json"), \
+             mock.patch.object(report, "build_record", wraps=report.build_record) as build_record:
+            code = cli.main(args)
+        # A one-point probe cannot satisfy the manifest's spread check.
+        self.assertEqual(code, cli.EXIT_CHECK_FAILED, out.getvalue())
+        point, = build_record.call_args.kwargs["results"]
+        self.assertEqual(point.status, "ok", out.getvalue())
+        self.assertEqual(set(point.measurements), set(testbench.load(bench, dut=dut).measure))
+        log, = (self.root / ".work" / ".stage" / experiment.name).rglob("*.log")
+        analyzer = load_fixed_trim(experiment)
+        values, problems = analyzer.inspect_code_table(log)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(values), analyzer.CODE_COUNT)
+        for index, value in enumerate(values):
+            self.assertAlmostEqual(value, 2200 - 30 * index, delta=0.5)
+        self.assertAlmostEqual(point.measurements["r_code0_ohm"], values[0], places=1)
+        self.assertAlmostEqual(point.measurements["r_code31_ohm"], values[-1], places=1)
 
-    def test_single_point_probe_still_runs_locally_on_a_fleet_host(self):
-        self.set_fleet_env("batch")
-        def local(tb, pdk, points, workdir, **kwargs):
-            return self.fake_run_grid_klt(tb, pdk, points, workdir, {})[0]
-        with mock.patch.object(cli.runner, "run_grid", side_effect=local) as run_local:
-            code, _, _ = self.main("--corners", "tt", "--temps", "27", "--supply-tol", "0")
-        self.assertEqual(code, cli.EXIT_OK)
-        run_local.assert_called_once()
+    def test_explicit_request_refuses_printed_derived_output(self):
+        self._write_manifest(derive=["let rvec = v(vdd)", "  PRINT rvec"])
+        with mock.patch.object(klt_backend, "_invoke_klt") as invoke:
+            code, _, err = self.main("--klt-transport", "request", "--corners", "tt",
+                                     "--temps", "27", "--supply-tol", "0")
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+        self.assertIn("print", err.lower())
+        self.assertIn("decks", err)
+        invoke.assert_not_called()
 
-    def test_jobs_above_the_shared_host_limit_are_refused(self):
-        self.clear_fleet_env()
-        with mock.patch.object(cli.runner, "run_grid") as local:
-            code, _, err = self.main("-j", "3")
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("shared-host limit", err)
-        local.assert_not_called()
-
-    def test_default_jobs_never_exceed_the_shared_host_limit(self):
-        self.clear_fleet_env()
-        with mock.patch.object(cli.runner, "run_grid", return_value=[]) as run_local, \
-             mock.patch.object(cli.os, "cpu_count", return_value=64), \
-             mock.patch.object(cli.report, "build_record", side_effect=RuntimeError("stop")):
-            with self.assertRaises(RuntimeError):
-                self.main()
-        self.assertLessEqual(run_local.call_args.kwargs["jobs"], cli.MAX_LOCAL_JOBS)
+    def test_job_flags_are_rejected(self):
+        for flag in ("-j", "--jobs"):
+            with self.subTest(flag=flag):
+                with self.assertRaises(SystemExit) as cm:
+                    self.main(flag, "1")
+                self.assertEqual(cm.exception.code, 2)
 
     def test_auto_transport_picks_decks_when_no_klt_measure(self):
         self.set_fleet_env("batch")
         self._write_manifest(klt_measure=None)
-        info = {"backend": "batch", "transport": "decks", "engine_version": "45",
-                "klt_version": "9.9.9", "klt_status": "pass", "remote": None,
-                "klt_exit_code": 0, "wall_seconds": 0.0, "units": 0, "decks_sha256": ""}
-        with mock.patch.object(cli.klt_backend, "run_decks_klt",
-                               side_effect=lambda tb, pdk, pts, wd, **kw:
-                               (self.fake_run_grid_klt(tb, pdk, pts, wd, {})[0], info)) as decks, \
-             mock.patch.object(cli.klt_backend, "run_grid_klt") as req:
-            code, _, _ = self.main("--backend", "klt")
-        self.assertEqual(code, cli.EXIT_OK)
-        decks.assert_called_once()
-        req.assert_not_called()
 
-    def test_klt_error_maps_to_the_environment_exit_code(self):
-        self.set_fleet_env("batch")
+        def fake_decks(tb, pdk, points, workdir, **kwargs):
+            results, info = self.fake_run_grid_klt(tb, pdk, points, workdir, {}, **kwargs)
+            return results, dict(info, transport="decks")
+
+        with mock.patch.object(cli.klt_backend, "run_decks_klt", side_effect=fake_decks) as decks, \
+             mock.patch.object(cli.klt_backend, "run_grid_klt") as req:
+            code, _, err = self.main()
+        self.assertEqual(code, cli.EXIT_OK, err)
+        decks.assert_called_once()
+        self.assertEqual(decks.call_args.kwargs["backend"], "batch")
+        req.assert_not_called()
+        self.assertIsNone(decks.call_args.kwargs["pdk_root"])
+
+    def test_local_deck_probe_can_use_the_pdk_discovered_by_the_harness(self):
+        self.clear_fleet_env()
+        self._write_manifest(klt_measure=None)
+        args = ("--corners", "tt", "--temps", "27", "--supply-tol", "0")
+        discovered_root = str(self.pdk.path.parent.resolve())
+        for flags in ((), ("--backend", "klt:local-parallel")):
+            with self.subTest(flags=flags):
+                with mock.patch.object(cli.klt_backend, "run_decks_klt",
+                                       side_effect=klt_backend.KltError("stub")) as decks:
+                    self.main(*args, *flags)
+                self.assertEqual(decks.call_args.kwargs["pdk_root"], discovered_root)
+
+    def test_local_deck_override_records_the_executor_pdk(self):
+        other = fake_pdk(self.root / "other" / self.pdk.variant)
+        (other.path / "SOURCES").write_text("open_pdks f6eeac7\n")
+        expected_root = other.path.parent.resolve()
+        expected_pdk = expected_root / other.variant
+        os.environ.update(GF180_PDK_PATH=str(self.pdk.path), PDK_ROOT=str(other.path.parent))
+        args = ("--corners", "tt", "--temps", "27", "--supply-tol", "0",
+                "--klt-pdk-root", str(other.path.parent))
+        records = []
+        build_record = report.build_record
+
+        def capture_record(**kwargs):
+            record = build_record(**kwargs)
+            records.append(record)
+            return record
+
+        def fake_invoke(request, outdir, backend, workdir, list_key, hosts):
+            (deck,) = json.loads(request.read_text())["decks"]
+            stdout = outdir / "stdout.bin"
+            outdir.mkdir(parents=True, exist_ok=True)
+            stdout.write_text("m_vth_mv = 1\nm_vhi = 3\nm_vlo = 0\n")
+            result = {"mode": "decks", "status": "pass", "units": [
+                {"id": deck["id"], "exit_code": 0, "stdout": stdout.name}
+            ]}
+            return subprocess.CompletedProcess([], 0), result, 0.0
+
+        for backend in (None, "local", "local-parallel"):
+            if backend is None:
+                self.clear_fleet_env()
+            else:
+                self.set_fleet_env(backend)
+            for transport in ("auto", "decks"):
+                self._write_manifest(klt_measure=None if transport == "auto" else KLT_MEASURE)
+                with self.subTest(backend=backend, transport=transport):
+                    with mock.patch.object(cli, "find_pdk", side_effect=find_pdk), \
+                         mock.patch.object(klt_backend, "_invoke_klt", side_effect=fake_invoke) as invoke, \
+                         mock.patch.object(report, "build_record", side_effect=capture_record):
+                        code, _, err = self.main(*args, "--klt-transport", transport)
+                    self.assertEqual(code, cli.EXIT_OK, err)
+                    self.assertEqual(find_pdk().path, self.pdk.path)
+                    request = invoke.call_args.args[0]
+                    spec = json.loads(request.read_text())
+                    self.assertEqual(Path(spec["models"]["pdk_root"]), expected_root)
+                    deck = (request.parent / spec["decks"][0]["deck"]).read_text()
+                    self.assertIn(f'.include "{expected_pdk / "libs.tech/ngspice/design.ngspice"}"', deck)
+                    self.assertIn(f'.lib "{expected_pdk / klt_backend.MODELS_LIB}"', deck)
+                    recorded = records[-1]["environment"]["pdk"]
+                    self.assertEqual(Path(recorded["path"]), expected_pdk)
+                    self.assertEqual(recorded["open_pdks_version"], "f6eeac7")
+                    rendered = report.render_record(records[-1], self.tb.experiment)
+                    self.assertIn(f"open_pdks `f6eeac7` ({expected_pdk},", rendered)
+
+    def test_request_transport_refuses_klt_pdk_root_before_launch(self):
+        other = fake_pdk(self.root / "other" / self.pdk.variant)
+        single = ("--corners", "tt", "--temps", "27", "--supply-tol", "0")
+        for transport in ("request", "auto"):
+            with self.subTest(transport=transport, override=True):
+                stop = AssertionError("dispatched")
+                with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=stop) as request, \
+                     mock.patch.object(cli.klt_backend, "run_decks_klt", side_effect=stop) as decks:
+                    code, _, err = self.main(*single, "--klt-transport", transport,
+                                             "--klt-pdk-root", str(other.path.parent))
+                self.assertEqual(code, cli.EXIT_ENVIRONMENT, err)
+                self.assertIn("--klt-pdk-root", err)
+                self.assertIn("decks transport", err)
+                self.assertIn("'request'", err)
+                self.assertIn("Remove --klt-pdk-root", err)
+                self.assertIn("--klt-transport decks", err)
+                request.assert_not_called()
+                decks.assert_not_called()
+            with self.subTest(transport=transport, override=False):
+                with mock.patch.object(cli.klt_backend, "run_grid_klt",
+                                       side_effect=self.fake_run_grid_klt) as request:
+                    code, _, err = self.main(*single, "--klt-transport", transport)
+                self.assertEqual(code, cli.EXIT_OK, err)
+                request.assert_called_once()
+
+    def test_invalid_local_deck_override_is_refused_before_launch(self):
+        self.set_fleet_env("local")
+        self._write_manifest(klt_measure=None)
+        with mock.patch.object(klt_backend, "run_decks_klt", side_effect=AssertionError("launched")) as decks:
+            code, _, err = self.main("--corners", "tt", "--temps", "27", "--supply-tol", "0",
+                                     "--klt-pdk-root", str(self.root / "missing"))
+        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
+        self.assertIn("--klt-pdk-root", err)
+        decks.assert_not_called()
+
+    def test_klt_error_stops_without_local_fallback(self):
         boom = klt_backend.KltError("klt sim produced no JSON report")
-        with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=boom):
-            code, _, err = self.main("--backend", "klt")
+        with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=boom) as req, \
+             mock.patch.object(cli.runner, "run_point") as local:
+            code, _, err = self.main()
         self.assertEqual(code, cli.EXIT_ENVIRONMENT)
         self.assertIn("no JSON report", err)
+        req.assert_called_once()
+        local.assert_not_called()
 
     def test_unknown_backend_is_refused_before_running(self):
-        with mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.runner, "run_grid") as local:
+        with mock.patch.object(cli.klt_backend, "run_grid_klt") as req:
             code, _, err = self.main("--backend", "klt-batch")
         self.assertEqual(code, cli.EXIT_ENVIRONMENT)
         self.assertIn("unknown --backend", err)
-        klt.assert_not_called()
-        local.assert_not_called()
+        req.assert_not_called()
 
     # --- stored evidence (issue #237): bytes go to the artifact store, not git
 
@@ -659,13 +1087,11 @@ class KltCliTests(_KltFixture):
         exp = self.root / "kltx-exp"
         with mock.patch.object(cli.evidence_store, "preflight",
                                side_effect=cli.evidence_store.StoreError("no broker")), \
-             mock.patch.object(cli.klt_backend, "run_grid_klt") as klt, \
-             mock.patch.object(cli.runner, "run_grid") as local:
+             mock.patch.object(cli.klt_backend, "run_grid_klt") as klt:
             code, _, err = self.main_write()
         self.assertEqual(code, cli.EXIT_STORE)
         self.assertIn("no broker", err)
         klt.assert_not_called()
-        local.assert_not_called()
         self.assertFalse((exp / "records").exists())
         self.assertFalse((self.root / "manifests").exists())
 
@@ -712,15 +1138,8 @@ class KltCliTests(_KltFixture):
 
     def test_klt_backend_does_not_need_local_ngspice(self):
         with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=self.fake_run_grid_klt):
-            code, _, _ = self.main("--backend", "klt", ngspice=None)
+            code, _, _ = self.main(ngspice=None)
         self.assertEqual(code, cli.EXIT_OK)
-
-    def test_local_backend_still_needs_ngspice(self):
-        with mock.patch.object(cli.runner, "run_grid") as local:
-            code, _, err = self.main(ngspice=None)
-        self.assertEqual(code, cli.EXIT_ENVIRONMENT)
-        self.assertIn("no ngspice", err)
-        local.assert_not_called()
 
 
 # A bench in the shape of the six unmapped manifests: `.control`-only derived
@@ -898,7 +1317,9 @@ class KltDeckTests(_KltFixture):
             with self.subTest(out=out[:20]):
                 results, _ = self.run_decks(
                     lambda: self.report([self.unit(p, out) for p in self.points]))
-                expect = runner.classify_output(self.tb, self.points[0], out + "\n", 0, 0.25)
+                ngspice = subprocess.CompletedProcess([], 0, stdout=out, stderr="")
+                with mock.patch.object(runner.subprocess, "run", return_value=ngspice):
+                    expect = runner.run_point(self.tb, self.pdk, self.points[0], self.root / "probe")
                 got = results[0]
                 self.assertEqual((got.status, got.measurements, got.missing, got.message),
                                  (expect.status, expect.measurements, expect.missing, expect.message))
@@ -961,6 +1382,11 @@ class KltDeckTests(_KltFixture):
         self.assertEqual(klt_backend.select_transport("auto", with_measure), "request")
         self.assertEqual(klt_backend.select_transport("auto", {}), "decks")
         self.assertEqual(klt_backend.select_transport("decks", with_measure), "decks")
+        printed = dict(with_measure, derive=["let vec = v(out)", "  PRINT vec"])
+        self.assertEqual(klt_backend.select_transport("auto", printed), "decks")
+        self.assertEqual(klt_backend.select_transport("decks", printed), "decks")
+        with self.assertRaisesRegex(klt_backend.KltError, "print"):
+            klt_backend.select_transport("request", printed)
         with self.assertRaises(klt_backend.KltError):
             klt_backend.select_transport("bogus", {})
 
@@ -973,17 +1399,17 @@ class RepoManifestContractTests(unittest.TestCase):
     def manifests(self):
         return sorted(self.SIM.glob("*/testbench/tb.json"))
 
-    def test_all_nine_benches_are_audited(self):
-        self.assertEqual(len(self.manifests()), 9)
+    def test_all_ten_benches_are_audited(self):
+        self.assertEqual(len(self.manifests()), 10)
 
     def test_every_bench_has_exactly_one_resolved_transport(self):
-        # Benches that declare klt_measure resolve to the request transport
-        # (their 45-corner envelopes are cited as item 5.analog, issue #188).
+        # Scalar-only mapped benches use requests. The pull-up needs its
+        # printed trim-code table and therefore uses decks despite its mapping.
         expected = {
             "diff-receiver-sensitivity": "request",
             "se-receiver-dp-thresholds": "request",
             "se-receiver-dm-thresholds": "request",
-            "dplus-pullup-tolerance": "request",
+            "dplus-pullup-tolerance": "decks",
         }
         for path in self.manifests():
             manifest = json.loads(path.read_text())

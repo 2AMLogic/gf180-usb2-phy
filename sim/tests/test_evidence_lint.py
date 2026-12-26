@@ -364,6 +364,43 @@ class StoredEvidenceTests(unittest.TestCase):
             write_manifest(root, "demo", self.RID, self.names("tt_27c_3.30v"))
             self.assertTrue(any("orphan" in p for p in problem_paths(check(root))))
 
+    def test_manifest_for_a_verification_record_is_no_sim_orphan(self):
+        # Issue #543: scripts/store_verification_evidence.py writes the same
+        # <slug>-<record-id>.manifest.json filename with names under
+        # verification/records/, a tree with its own record convention.
+        rid = "20261207-000000-0c9c9ef5"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            name = (
+                f"verification/records/analog-lvs/artifacts/{rid}/"
+                "differential_driver-lvs-request.json"
+            )
+            write_manifest(root, "analog-lvs", rid, [name])
+            self.assertEqual([], check(root))
+            self.assertEqual(({}, []), lint.load_stored_manifests(root))
+
+    def test_manifest_mixing_sim_and_verification_roots_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_record(root, "demo", self.RID)
+            write_manifest(root, "demo", self.RID, self.names("tt_27c_3.30v") + [
+                f"verification/records/demo/artifacts/{self.RID}/request.json"
+            ])
+            problems = problem_paths(check(root))
+            self.assertTrue(any("mixed evidence roots" in p for p in problems), problems)
+            # Like an unreadable manifest: reported, and not leaned on.
+            self.assertTrue(any("no frozen netlist" in p for p in problems), problems)
+            self.assertTrue(any("no raw per-corner logs" in p for p in problems), problems)
+
+    def test_empty_manifest_is_not_mistaken_for_another_trees(self):
+        # No entries means no evidence root to dispatch on: an empty manifest
+        # must not read as "every entry under verification/records/" and be
+        # skipped -- it is still this linter's to report.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_manifest(root, "demo", self.RID, [])
+            self.assertTrue(any("orphan" in p for p in problem_paths(check(root))))
+
     def test_unreadable_manifest_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -551,6 +588,23 @@ class EndToEndCliTests(unittest.TestCase):
             self._fixture_repo(root)
             exit_code, output = self._run(root)
             self.assertEqual(0, exit_code, output)
+
+    def test_tracked_manifest_for_a_verification_record_passes(self):
+        # The issue #543 reproduction: a staged manifest whose names sit under
+        # verification/records/ is seen by `git ls-files` and must not fail.
+        rid = "20261207-000000-0c9c9ef5"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._fixture_repo(root)
+            name = (
+                f"verification/records/analog-lvs/artifacts/{rid}/"
+                "differential_driver-lvs-request.json"
+            )
+            write_manifest(root, "analog-lvs", rid, [name])
+            _git(root, "add", "-A")
+            exit_code, output = self._run(root)
+            self.assertEqual(0, exit_code, output)
+            self.assertIn("1 record(s) across 1 experiment(s)", output)
 
     def test_broken_fixture_fails_with_nonzero_exit(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -25,7 +25,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "signoff"))
+sys.path.insert(0, str(ROOT / "scripts"))
 import check as signoff_check  # noqa: E402
+import gen_analog_layout as layout  # noqa: E402
 import inventories  # noqa: E402
 
 BLOCKS = ("alpha", "beta", "gamma")
@@ -92,6 +94,26 @@ class AnalogLayoutInventoryTests(_AnalogFixture):
         self.assertTrue(inventory["sidecar"]["sha256"].startswith("sha256:"))
         self.assertTrue(any("LVS" in claim for claim in inventory["not_claimed"]))
 
+    def test_attestation_binds_the_inventory_and_every_physical_stream(self):
+        item = inventories.ITEMS["2.analog"]
+        inv = self.build()
+        self.write(item.artifact, inventories.dump_json(inv).encode())
+        envelope = inventories.build_envelope(self.root, "2.analog")
+        binding = envelope["provenance"]["input"]
+        members = {
+            m["path"]["path"]: (m["role"], m["content_hash"])
+            for m in binding["paths"]
+        }
+        expected = {item.artifact: ("input", inventories.sha256_file(self.root / item.artifact))}
+        expected.update({b["gds"]["path"]: ("stream", b["gds"]["sha256"]) for b in inv["blocks"]})
+        self.assertEqual(members, expected)
+        self.write(item.envelope, inventories.dump_json(envelope).encode())
+        manifest = {"evidence": {"2.analog": {"file": item.envelope, "content_hash": binding["content_hash"]}}}
+        self.assertEqual(inventories.verify_item(self.root, "2.analog", manifest), [])
+        binding["paths"].pop()
+        self.write(item.envelope, inventories.dump_json(envelope).encode())
+        self.assertTrue(inventories.verify_item(self.root, "2.analog", manifest))
+
     # -- the refusals ------------------------------------------------------
     def test_refuses_a_plan_with_no_delivered_gds(self):
         """The exact partial-set case: a planned block nobody delivered."""
@@ -113,13 +135,47 @@ class AnalogLayoutInventoryTests(_AnalogFixture):
         self.assert_refuses("not 'clean'")
 
     def test_accepts_the_bare_single_method_routing_form(self):
-        # The sidecar collapses a one-method block to that method's bare name
-        # (issue #346): it still accounts for every net.
+        # Historical sidecars recorded just the name for single-method blocks.
         self.entries["gamma"]["routing_method"] = "scripted"
         self.write_sidecar()
         inventory = self.build()
         entry = next(b for b in inventory["blocks"] if b["block"] == "gamma")
         self.assertEqual(entry["routing_method"], {"scripted": entry["net_count"]})
+
+    def deliver_scripted_gamma(self, counted):
+        analog = self.root / "layout/analog"
+        sidecar = analog / "provenance.json"
+        self.write("out/gamma.gds", b"new-gamma")
+        entry = {
+            "block": "gamma",
+            "status": "executed",
+            "gds_path": "out/gamma.gds",
+            "net_count": 4,
+            "routed_net_count": 4,
+            "routing": {"methods": {"klt-plan": 0, "scripted": counted}},
+            "body_ties": {"nets": {}},
+            "pin_labels": {"written": []},
+            "drc": self.entries["gamma"]["drc"],
+        }
+        with mock.patch.multiple(
+            layout, REPO_ROOT=self.root, DELIVER_DIR=analog, PROVENANCE_PATH=sidecar,
+            PLAN_DIR=analog / "plans", NETLIST_DIR=self.root / "design/netlist",
+        ):
+            self.assertEqual(layout._deliver([entry], "0.9.2", partial=True), [])
+        return {b["block"]: b for b in json.loads(sidecar.read_text())["blocks"]}
+
+    def test_refuses_delivery_with_only_three_scripted_nets_accounted_for(self):
+        self.deliver_scripted_gamma(3)
+        self.assert_refuses("accounts for 3 of 4 nets")
+
+    def test_accepts_counted_delivery_alongside_a_legacy_entry(self):
+        self.entries["alpha"]["routing_method"] = "klt-plan"
+        self.write_sidecar()
+        written = self.deliver_scripted_gamma(4)
+        self.assertEqual(written["alpha"], self.entries["alpha"])
+        self.assertEqual(written["gamma"]["routing_method"], {"klt-plan": 0, "scripted": 4})
+        blocks = {b["block"]: b for b in self.build()["blocks"]}
+        self.assertEqual(blocks["gamma"]["routing_method"], written["gamma"]["routing_method"])
 
     def test_refuses_a_block_whose_routing_leaves_nets_unaccounted(self):
         self.entries["gamma"]["routing_method"] = {"klt-plan": 1, "scripted": 1}
@@ -200,6 +256,7 @@ class _PinsFixture(unittest.TestCase):
     """A temp tree holding just the three pin files `_pins` reads, in sync."""
 
     KLT = "0.9.0"
+    KLT_SHA = "0123456789abcdef0123456789abcdef01234567"
     ENGINE = "0.30.12"
     PDK = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 
@@ -211,8 +268,10 @@ class _PinsFixture(unittest.TestCase):
         self.write_setup(self.ENGINE)
         self.write_env_doc(self.ENGINE)
 
-    def write_ci(self, engine: str | None) -> None:
-        installs = [f'"klayout-tools=={self.KLT}"']
+    def write_ci(
+        self, engine: str | None, klt_install: str = f"klayout-tools=={KLT}"
+    ) -> None:
+        installs = [f'"{klt_install}"']
         if engine:
             installs.append(f'"klayout=={engine}"')
         installs.append('"cocotb==2.0.1"')
@@ -223,8 +282,10 @@ class _PinsFixture(unittest.TestCase):
             "            " + " \\\n            ".join(installs) + "\n"
         )
 
-    def write_setup(self, engine: str | None) -> None:
-        lines = [f'KLT_VERSION="{self.KLT}"']
+    def write_setup(
+        self, engine: str | None, klt_assignment: str = f'KLT_VERSION="{KLT}"'
+    ) -> None:
+        lines = [klt_assignment]
         if engine:
             lines.append(f'KLAYOUT_VERSION="{engine}"')
         lines += ['COCOTB_PIN="2.0.1"', f'VOLARE_GF180MCU_VERSION="{self.PDK}"']
@@ -232,8 +293,10 @@ class _PinsFixture(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(lines) + "\n")
 
-    def write_env_doc(self, engine: str | None) -> None:
-        lines = [f'pip install "klayout-tools=={self.KLT}"']
+    def write_env_doc(
+        self, engine: str | None, klt_install: str = f"klayout-tools=={KLT}"
+    ) -> None:
+        lines = [f'pip install "{klt_install}"']
         if engine:
             lines.append(f'pip install "klayout=={engine}"')
         lines.append(f"volare enable {self.PDK}")
@@ -274,6 +337,19 @@ class PinSyncTests(_PinsFixture):
                 "gf180mcu_open_pdks": self.PDK,
             },
         )
+
+    def test_matching_documented_klt_git_pins_fail(self):
+        git_install = (
+            f"klayout-tools @ git+https://example.org/klayout-tools.git@{self.KLT_SHA}"
+        )
+        self.write_ci(self.ENGINE, git_install)
+        self.write_setup(self.ENGINE, f'KLT_REV="{self.KLT_SHA}"')
+        self.write_env_doc(self.ENGINE, git_install)
+        self.assert_refuses("no pinned `klayout-tools==X` install")
+
+    def test_klt_rev_in_setup_fails_with_a_release_pin_in_ci(self):
+        self.write_setup(self.ENGINE, f'KLT_REV="{self.KLT_SHA}"')
+        self.assert_refuses("no KLT_VERSION pin")
 
     def test_a_desynced_setup_env_ci_engine_pair_fails(self):
         self.write_ci("0.30.13")

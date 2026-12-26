@@ -28,6 +28,15 @@ Issue #344: ``OriginOnGridTests`` pins ``_assert_origins_on_grid`` -- klt
 0.9.0 places origins on-grid, so the generator asserts that instead of
 snapping. Needs ``klayout.db``.
 
+Issue #484: ``ScriptedTrackTests`` / ``RoutingHintTests`` pin the scripted
+route's per-net track width -- a plan's ``routing.nets[<net>].width_um``
+widens a scripted net's metal-3 track, drawn first in the gap under the
+device row, two x-disjoint such tracks sharing one row, and every other
+field of a ``routing.nets`` entry reported as un-honoured. A plan that
+declares no width must route exactly as before (``test_without_a_declared_
+width_nothing_moves``), which is what lets the four untouched analog
+streams keep reproducing.
+
 Issue #406: the body strap's two inputs become measurements, not assertions.
 ``StrapBodyPadsTests`` calls ``_strap_body_pads()`` directly on real klayout
 geometry (skipped where ``klayout.db`` is not importable -- it needs the
@@ -620,6 +629,347 @@ class StrapBodyPadsTests(unittest.TestCase):
         self.assertIn("TAP_PAD1", problems[0])
         self.assertEqual(stats["legs_drawn"], 0)
         self.assertEqual(stats["groups_strapped"], 0)
+
+
+def _track_fixture(kdb, names, *, bar=True):
+    """A row of source/drain-strip devices over an optional resistor bar.
+
+    Returns ``(geo, top, nets, ports, dev_m1)`` in the shape
+    ``_route_scripted`` consumes: one device per name, its ``U0_D`` pin the
+    only pin of that net, and -- with ``bar`` -- the lowest net's bar pin.
+    """
+    layout = kdb.Layout()
+    layout.dbu = 0.0005
+    geo = gar._Geometry(layout)
+    top = layout.create_cell("top")
+    m1 = layout.layer(*gar.M1)
+    device = layout.create_cell("device")
+    device.shapes(m1).insert(geo.box(0.0, 0.0, 0.42, 30.0))
+    device.shapes(m1).insert(geo.box(0.86, 0.0, 1.28, 30.0))
+    nets = []
+    ports = {}
+    for index, name in enumerate(names):
+        x = 10.0 + 5.74 * index
+        top.insert(
+            kdb.CellInstArray(device.cell_index(), kdb.Trans(geo.d(x), geo.d(9.23)))
+        )
+        ports[(f"d{index}", "U0_D")] = (x + 1.07, 24.23)
+        nets.append(
+            {
+                "net": name,
+                "routed": False,
+                "pins": [{"block": f"d{index}", "port": "U0_D"}],
+            }
+        )
+    if bar:
+        resistor = layout.create_cell("resistor")
+        resistor.shapes(m1).insert(geo.box(0.0, 0.0, 60.0, 2.0))
+        top.insert(
+            kdb.CellInstArray(resistor.cell_index(), kdb.Trans(geo.d(-48.0), 0))
+        )
+        ports[("r0", "R0_B")] = (11.5, 1.0)
+        nets[-1]["pins"].append({"block": "r0", "port": "R0_B"})
+    return geo, top, nets, ports, gar._device_region(geo, top, gar.M1)
+
+
+@unittest.skipUnless(_klayout_available(), "needs the real klayout.db")
+class ScriptedTrackTests(unittest.TestCase):
+    """``_route_scripted`` honours a plan's per-net ``routing.nets``
+    ``width_um`` on the net's metal-3 track (issue #484).
+
+    The driver's two internal output nets carry the whole 50 pF load
+    current, and the scripted route drew them like every other net: a
+    0.28 um track at the depth their alphabetical name happened to get, so
+    each stub ran the full depth of that channel. A net whose plan declares
+    a width is drawn first,
+    its track widened to that width and placed in the gap between the
+    device row and whatever sits below it, so its stubs are the shortest;
+    two such tracks that clear each other in x share one row. Nothing else
+    moves: a plan that declares no width keeps the legacy pitch, origin
+    and order byte for byte, which is what keeps the four other committed
+    streams reproducing."""
+
+    def test_a_declared_width_net_is_drawn_first_on_a_wide_track(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = _track_fixture(
+            kdb, ["A_FIRST", "M_MIDDLE", "Z_OUTINT"]
+        )
+        # The legacy channel origin, read before anything is drawn.
+        legacy_origin = gar._snap(top.bbox().bottom * geo.dbu - gar.CHANNEL_MARGIN_UM)
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"Z_OUTINT": 3.0}
+        )
+        self.assertEqual(routed["problems"], [])
+        wide = routed["nets"]["Z_OUTINT"]
+        self.assertEqual(wide["track_width_um"], 3.0)
+        # The wide track sits one channel margin under the row most of the
+        # net's pins leave from -- its drain, not the lone bar head further
+        # down -- which is above the top-cell-bbox origin the narrow nets
+        # keep (the bar's bottom).
+        lowest_landing = 9.23 + gar.PIN_VIA_INSET_UM
+        expected = gar._snap(lowest_landing - gar.CHANNEL_MARGIN_UM)
+        self.assertEqual(wide["tracks_um"]["bottom"], expected)
+        self.assertGreater(expected, legacy_origin)
+        # Every later bottom track starts below the wide one, clear by the
+        # legacy pitch's spacing, and the alphabetical order survives among
+        # the narrow nets.
+        first = routed["nets"]["A_FIRST"]
+        middle = routed["nets"]["M_MIDDLE"]
+        self.assertLessEqual(
+            first["tracks_um"]["bottom"] + gar.WIRE_UM / 2,
+            expected - 3.0 / 2 - (gar.TRACK_PITCH_UM - gar.WIRE_UM) + 1e-9,
+        )
+        self.assertLess(
+            middle["tracks_um"]["bottom"],
+            first["tracks_um"]["bottom"],
+        )
+        # Read the delivered geometry back: the wide net's metal-3 track is
+        # 3.0 um tall and spans its bar head to its drain, and its metal-2
+        # stubs stay at the minimum width.
+        m3 = geo.region(top, gar.M3).merged()
+        tall = [p for p in m3.each() if abs(p.bbox().height() * geo.dbu - 3.0) < 1e-9]
+        self.assertEqual(len(tall), 1)
+        track = tall[0].bbox()
+        self.assertAlmostEqual(track.bottom * geo.dbu, expected - 1.5, places=9)
+        self.assertAlmostEqual(track.top * geo.dbu, expected + 1.5, places=9)
+        self.assertLessEqual(track.left * geo.dbu, 11.5)
+        self.assertGreaterEqual(track.right * geo.dbu, 22.55)
+        m2 = geo.region(top, gar.M2).merged()
+        stub_zone = kdb.Region(geo.box(22.55 - 1.0, expected + 1.5, 22.55 + 1.0, 9.53))
+        stubs = list((m2 & stub_zone).each())
+        self.assertEqual(len(stubs), 1)
+        self.assertAlmostEqual(stubs[0].bbox().width() * geo.dbu, gar.WIRE_UM)
+        # And the row is still one conductor per net, nothing shorted.
+        check = gar._connectivity(geo, top, nets, ports)
+        self.assertEqual(check["shorts"], [])
+        self.assertTrue(all(check["routed"].values()), check["routed"])
+
+    def test_the_stub_leaves_from_the_pin_and_lands_on_the_wide_track(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, ["A_FIRST", "Z_OUTINT"])
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"Z_OUTINT": 3.0}
+        )
+        self.assertEqual(routed["problems"], [])
+        track_y = routed["nets"]["Z_OUTINT"]["tracks_um"]["bottom"]
+        centres = [
+            (s.bbox().center().x * geo.dbu, s.bbox().center().y * geo.dbu)
+            for s in geo.region(top, gar.VIA2).merged().each()
+        ]
+        # One via-2 per stub of the wide net lands on the wide track: its
+        # drain, and the bar head, whose stub now runs *up* to a track
+        # above it. The other net's via-2 stays on its own track.
+        on_wide = [(x, y) for x, y in centres if abs(x - 16.81) < 0.01 or abs(x - 11.5) < 0.01]
+        self.assertEqual(len(on_wide), 2)
+        for _x, y in on_wide:
+            self.assertAlmostEqual(y, track_y, places=6)
+        others = [(x, y) for x, y in centres if (x, y) not in on_wide]
+        self.assertEqual(len(others), 1)
+        self.assertLess(others[0][1], track_y - 1.5)
+
+    def test_without_a_declared_width_nothing_moves(self):
+        import klayout.db as kdb
+
+        names = ["C_LAST", "A_FIRST", "B_MIDDLE"]
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, names)
+        # Read the origin before routing: the tracks themselves extend the
+        # top cell downwards once drawn.
+        y_low = top.bbox().bottom * geo.dbu - gar.CHANNEL_MARGIN_UM
+        routed = gar._route_scripted(geo, top, nets, ports, dev_m1=dev_m1)
+        self.assertEqual(routed["problems"], [])
+        # Legacy origin: the top-cell bbox (the bar's bottom), not the device
+        # metal; legacy pitch; legacy alphabetical order; no width recorded.
+        for k, name in enumerate(sorted(names)):
+            entry = routed["nets"][name]
+            self.assertNotIn("track_width_um", entry)
+            self.assertEqual(
+                entry["tracks_um"]["bottom"],
+                gar._snap(y_low - k * gar.TRACK_PITCH_UM),
+            )
+
+    def test_widths_wider_than_wide_route_in_descending_width_order(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = _track_fixture(
+            kdb, ["A_FIRST", "B_SECOND", "C_THIRD"], bar=False
+        )
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"B_SECOND": 3.0, "A_FIRST": 5.0}
+        )
+        self.assertEqual(routed["problems"], [])
+        ys = {name: entry["tracks_um"]["bottom"] for name, entry in routed["nets"].items()}
+        self.assertGreater(ys["A_FIRST"], ys["B_SECOND"])
+        self.assertLess(ys["C_THIRD"], ys["B_SECOND"])
+        # Each track clears the one above it by the legacy spacing.
+        self.assertAlmostEqual(
+            ys["A_FIRST"] - 5.0 / 2 - (gar.TRACK_PITCH_UM - gar.WIRE_UM) - 3.0 / 2,
+            ys["B_SECOND"],
+            places=9,
+        )
+
+    def test_two_declared_width_nets_that_clear_in_x_share_one_track_row(self):
+        import klayout.db as kdb
+
+        # The driver's two output nets sit in x-disjoint clusters: both then
+        # get the row next to the devices, so their stubs -- and the arms
+        # klt's star charges them -- are the same length.
+        geo, top, nets, ports, dev_m1 = _track_fixture(
+            kdb, ["A_OUT", "B_OUT", "C_NARROW"], bar=False
+        )
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"A_OUT": 3.0, "B_OUT": 3.0}
+        )
+        self.assertEqual(routed["problems"], [])
+        a, b, c = (routed["nets"][name] for name in ("A_OUT", "B_OUT", "C_NARROW"))
+        expected = gar._snap(9.23 + gar.PIN_VIA_INSET_UM - gar.CHANNEL_MARGIN_UM)
+        self.assertEqual(a["tracks_um"]["bottom"], expected)
+        self.assertEqual(b["tracks_um"]["bottom"], expected)
+        # The narrow net that follows starts under the shared row.
+        self.assertAlmostEqual(
+            c["tracks_um"]["bottom"],
+            gar._snap(
+                expected
+                - 1.5
+                - (gar.TRACK_PITCH_UM - gar.WIRE_UM)
+                - gar.WIRE_UM / 2
+            ),
+            places=9,
+        )
+        tracks = sorted(
+            (p.bbox().left * geo.dbu, p.bbox().right * geo.dbu)
+            for p in geo.region(top, gar.M3).merged().each()
+            if abs(p.bbox().bottom * geo.dbu - (expected - 1.5)) < 1e-9
+        )
+        self.assertEqual(len(tracks), 2)
+        (a0, a1), (b0, b1) = tracks
+        self.assertAlmostEqual(a0, 11.07 - gar.END_EXT_UM, places=9)
+        self.assertAlmostEqual(b1, 16.81 + gar.END_EXT_UM, places=9)
+        self.assertGreaterEqual(b0 - a1, gar.TRACK_PITCH_UM - gar.WIRE_UM)
+        check = gar._connectivity(geo, top, nets, ports)
+        self.assertEqual(check["shorts"], [])
+        self.assertTrue(all(check["routed"].values()), check["routed"])
+
+    def test_declared_width_nets_that_might_touch_keep_separate_rows(self):
+        import klayout.db as kdb
+
+        # Here the second wide net also owns the bar head 0.57 um from the
+        # first net's drain column, so the two tracks would end 0.15 um
+        # apart: closer than the track spacing, so the rows stay separate.
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, ["A_OUT", "B_OUT"])
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"A_OUT": 3.0, "B_OUT": 3.0}
+        )
+        self.assertEqual(routed["problems"], [])
+        a = routed["nets"]["A_OUT"]["tracks_um"]["bottom"]
+        b = routed["nets"]["B_OUT"]["tracks_um"]["bottom"]
+        self.assertNotEqual(a, b)
+        self.assertAlmostEqual(
+            b, gar._snap(a - 1.5 - (gar.TRACK_PITCH_UM - gar.WIRE_UM) - 1.5), places=9
+        )
+        check = gar._connectivity(geo, top, nets, ports)
+        self.assertEqual(check["shorts"], [])
+        self.assertTrue(all(check["routed"].values()), check["routed"])
+
+    def test_a_declared_width_that_is_not_a_width_is_refused(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, ["A_FIRST", "Z_OUTINT"])
+        for bad in (0.0, -1.0, float("nan"), 0.1):
+            with self.subTest(width=bad):
+                copy = [dict(net, pins=list(net["pins"])) for net in nets]
+                with self.assertRaises(ValueError):
+                    gar._route_scripted(
+                        geo, top, copy, ports, dev_m1=dev_m1, widths={"Z_OUTINT": bad}
+                    )
+
+    def _gate_fixture(self, kdb):
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, ["A_GATE", "B_GATE"], bar=False)
+        for index, net in enumerate(nets):
+            block = net["pins"][0]["block"]
+            ports[(block, "U0_G")] = ports[(block, "U0_D")]
+            net["pins"] = [{"block": block, "port": "U0_G"}]
+        return geo, top, nets, ports, dev_m1
+
+    def test_a_declared_width_top_track_is_drawn_that_wide_with_clearance(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = self._gate_fixture(kdb)
+        y_high = top.bbox().top * geo.dbu + gar.CHANNEL_MARGIN_UM
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"A_GATE": 3.0}
+        )
+        self.assertEqual(routed["problems"], [])
+        wide = routed["nets"]["A_GATE"]
+        narrow = routed["nets"]["B_GATE"]
+        self.assertEqual(wide["track_width_um"], 3.0)
+        # Read the delivered metal-3 back: the declared track is 3.0 um tall.
+        m3 = geo.region(top, gar.M3).merged()
+        heights = sorted(p.bbox().height() * geo.dbu for p in m3.each())
+        self.assertAlmostEqual(heights[-1], 3.0, places=9)
+        centre = wide["tracks_um"]["top"]
+        tall = [p for p in m3.each() if abs(p.bbox().height() * geo.dbu - 3.0) < 1e-9]
+        self.assertEqual(len(tall), 1)
+        self.assertAlmostEqual(tall[0].bbox().center().y * geo.dbu, centre, places=3)
+        # It grows upward from the fixed track's lower edge, and the next
+        # track clears its top edge by the legacy spacing.
+        self.assertAlmostEqual(centre - 1.5, y_high - gar.WIRE_UM / 2, places=3)
+        self.assertGreaterEqual(
+            narrow["tracks_um"]["top"] - gar.WIRE_UM / 2,
+            centre + 1.5 + gar.TRACK_CLEARANCE_UM - 1e-3,
+        )
+        check = gar._connectivity(geo, top, nets, ports)
+        self.assertEqual(check["shorts"], [])
+
+    def test_a_width_hint_on_an_already_routed_net_is_not_validated(self):
+        import klayout.db as kdb
+
+        geo, top, nets, ports, dev_m1 = _track_fixture(kdb, ["A_FIRST", "Z_OUTINT"])
+        nets[0]["routed"] = True
+        # 0.23 um is below the metal-3 minimum, but klt drew this net.
+        routed = gar._route_scripted(
+            geo, top, nets, ports, dev_m1=dev_m1, widths={"A_FIRST": 0.23}
+        )
+        self.assertNotIn("A_FIRST", routed["nets"])
+        with self.assertRaises(ValueError):
+            gar._route_scripted(
+                geo, top, nets, ports, dev_m1=dev_m1,
+                widths={"A_FIRST": 0.23, "Z_OUTINT": 0.23},
+            )
+        with self.assertRaises(ValueError):
+            gar._route_scripted(
+                geo, top, nets, ports, dev_m1=dev_m1,
+                widths={"A_FIRST": 0.23}, force={"A_FIRST"},
+            )
+
+
+class RoutingHintTests(unittest.TestCase):
+    """The plan's ``routing.nets`` entries split into what a scripted route
+    can honour and what it cannot (issue #484)."""
+
+    def test_only_width_is_honoured_and_the_rest_is_reported(self):
+        widths, unsupported = gar.scripted_width_hints(
+            {
+                "layer_role": "metal",
+                "width_um": 0.23,
+                "nets": {
+                    "DP_OUTINT": {"width_um": 3.0},
+                    "VDD": {"layer_role": "metal3", "width_um": 2.0},
+                    "TXOE": {"waypoints_um": [[0.0, 0.0, "metal3"], [5.0, 0.0, "metal3"]]},
+                },
+            }
+        )
+        self.assertEqual(widths, {"DP_OUTINT": 3.0, "VDD": 2.0})
+        self.assertEqual(unsupported, {"VDD": ["layer_role"], "TXOE": ["waypoints_um"]})
+
+    def test_no_nets_block_means_no_widths(self):
+        self.assertEqual(gar.scripted_width_hints(None), ({}, {}))
+        self.assertEqual(gar.scripted_width_hints({}), ({}, {}))
+        self.assertEqual(gar.scripted_width_hints({"nets": {}}), ({}, {}))
+        self.assertEqual(
+            gar.scripted_width_hints({"layer_role": "metal", "width_um": 0.23}), ({}, {})
+        )
 
 
 if __name__ == "__main__":

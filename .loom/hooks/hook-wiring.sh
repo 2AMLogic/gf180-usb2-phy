@@ -155,7 +155,7 @@ ROOT="${LOOM_PROJECT_ROOT:-}"
 if [[ -z "$ROOT" ]]; then
     GIT_COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null)" || GIT_COMMON_DIR=""
     if [[ -n "$GIT_COMMON_DIR" ]]; then
-        ROOT="$(cd "$GIT_COMMON_DIR/.." 2>/dev/null && pwd)" || ROOT=""
+        ROOT="$(CDPATH='' cd -- "$GIT_COMMON_DIR/.." 2>/dev/null && pwd)" || ROOT=""
     fi
 fi
 [[ -n "$ROOT" ]] || ROOT="${CLAUDE_PROJECT_DIR:-}"
@@ -184,10 +184,11 @@ fi
 # The hook-wiring suite checks every shipped script against this case list.
 is_consumer_hook() {
     case "$1" in
-        */*|gh-front-env.sh|guard-background-subagents.sh|guard-codex-bridge.sh|\
-        guard-destructive-generic.sh|guard-destructive.sh|guard-loom-workflow.sh|\
-        guard-mcp-tools.sh|guard-uncommitted-work.sh|guard-worktree-paths.sh|\
-        hook-wiring.sh|methodology-inject.sh|roll-pause.sh|skill-router.sh) return 1 ;;
+        */*|gh-front-env.sh|guard-agy-bridge.sh|guard-background-subagents.sh|\
+        guard-codex-bridge.sh|guard-destructive-generic.sh|guard-destructive.sh|\
+        guard-freehand-bridge.sh|guard-loom-workflow.sh|guard-mcp-tools.sh|\
+        guard-uncommitted-work.sh|guard-worktree-paths.sh|hook-wiring.sh|\
+        methodology-inject.sh|roll-pause.sh|skill-router.sh) return 1 ;;
         *) return 0 ;;
     esac
 }
@@ -285,10 +286,16 @@ fi
 # the missing target so the repair is obvious. The `readlink` result is
 # JSON-escaped by json_escape() on the way into the decision, and the log line
 # goes to $ROOT/.loom/logs, which a linked consumer keeps in the repo (#16394).
+#
+# `readlink -n` prints the target and nothing else (#16817). Without `-n` the
+# tool appends a newline of its own that has to be stripped again, and that
+# strip eats the target's last byte when the target itself ends in a newline on
+# a host whose readlink(1) appends none there: macOS ships `stat` under the
+# name, and it skips the newline for an already-terminated target. `-n` is
+# understood by GNU coreutils, by macOS and by busybox alike.
 if [[ -L "$ROOT/.loom/hooks" && ! -d "$ROOT/.loom/hooks" ]]; then
-    TARGET="$(readlink "$ROOT/.loom/hooks" 2>/dev/null; printf .)" || TARGET=""
+    TARGET="$(readlink -n "$ROOT/.loom/hooks" 2>/dev/null; printf .)" || TARGET=""
     TARGET="${TARGET%.}"
-    TARGET="${TARGET%$'\n'}"
     MSG="$NAME cannot run: $ROOT/.loom/hooks is a dangling symlink${TARGET:+ whose target is missing: $TARGET}. This workspace has a .loom/ directory, so it expects Loom's hooks to be present — a link to a missing install is a broken install, not an opt-out. Repair: restore the install the link points at (or re-run scripts/install-loom.sh), then restart Claude Code."
 
     report "$MSG"

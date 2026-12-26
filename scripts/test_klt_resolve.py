@@ -10,9 +10,8 @@ klt, klayout or the PDK, so they run in CI:
     the PR #430 failure was a harness silently grading with an unpinned
     klt from ``$PATH``;
   * **the pin has one source of truth** -- ``pinned_klt_version()`` parses
-    ``KLT_VERSION=`` from ``scripts/setup-env.sh`` (never a second
-    hard-coded copy), and falls back to asking the resolved klt itself
-    only when the file cannot be parsed;
+    ``KLT_VERSION=`` from ``scripts/setup-env.sh`` and raises an error
+    naming both the setting and the file if it cannot read the pin;
   * **the gate bites** -- a report whose klt version matches the pin
     passes (a PEP 440 local segment like ``+gabc`` does not count as a
     mismatch), a report from any other klt -- a ``.dev`` build included --
@@ -35,7 +34,6 @@ Exit codes: 0 all tests pass, non-zero at least one did not.
 
 from __future__ import annotations
 
-import stat
 import sys
 import tempfile
 import types
@@ -46,19 +44,6 @@ from unittest.mock import patch
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 import klt_resolve as kr  # noqa: E402
-
-
-def _stub_klt(bin_dir: Path, name: str, stdout: str, exit_code: int = 0) -> Path:
-    """An executable stub whose `--version` output is `stdout`."""
-    stub = bin_dir / name
-    stub.write_text(
-        "#!/bin/sh\n"
-        f"cat <<'EOF'\n{stdout}\nEOF\n"
-        f"exit {exit_code}\n",
-        encoding="utf-8",
-    )
-    stub.chmod(stub.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    return stub
 
 
 def _fake_klayout_tools() -> dict[str, types.ModuleType]:
@@ -97,19 +82,15 @@ class TestPinnedKltVersion(unittest.TestCase):
     def test_pin_comes_from_setup_env(self):
         self.assertEqual(kr.pinned_klt_version(self._setup_env("1.2.3")), "1.2.3")
 
-    def test_no_pin_in_file_falls_back_to_the_resolved_klt(self):
-        stub = _stub_klt(self.dir, "klt-stub", "klt 9.9.9+gdeadbee")
-        version = kr.pinned_klt_version(self._setup_env(None), klt=[str(stub)])
-        self.assertEqual(version, "9.9.9+gdeadbee")
-
-    def test_missing_file_falls_back_to_the_resolved_klt(self):
-        stub = _stub_klt(self.dir, "klt-stub", "klt 9.9.9")
-        version = kr.pinned_klt_version(self.dir / "no-such-setup-env.sh", klt=[str(stub)])
-        self.assertEqual(version, "9.9.9")
-
-    def test_both_routes_failed_is_a_loud_error(self):
-        with self.assertRaises(kr.KltVersionError):
-            kr.pinned_klt_version(self.dir / "no-such-setup-env.sh", klt=["no-such-klt"])
+    def test_unavailable_pin_names_setting_and_file(self):
+        invalid_utf8 = self.dir / "invalid-utf8.sh"
+        invalid_utf8.write_bytes(b"\xff")
+        for path in (self._setup_env(None), self.dir / "no-such-setup-env.sh", invalid_utf8):
+            with self.subTest(path=path):
+                with self.assertRaises(kr.KltVersionError) as ctx:
+                    kr.pinned_klt_version(path)
+                self.assertIn("KLT_VERSION", str(ctx.exception))
+                self.assertIn(str(path), str(ctx.exception))
 
     def test_repo_pin_parses_as_a_release_version(self):
         # The real repo pin (the single source of truth this gate defends):

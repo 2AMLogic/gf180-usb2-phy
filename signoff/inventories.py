@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audited inventories behind T1 items 1, 2.analog, 2.digital, 8, 9 and 10.
+"""Audited inventories behind T1 items 1, 2.analog, 8, 9 and 10.
 
 `klt signoff` (>= 0.7.0) accepts a `kind: generic` envelope for these items
 when it is bound to an audited artifact: the envelope declares
@@ -14,8 +14,7 @@ for it this module is only the envelope's writer and the binding's verifier:
 `verify_item` checks the manifest pin, the envelope's declared path and the
 recomputed hash against the live file.
 
-So the artifacts bound here (except the routed GDS of 2.digital, which is
-bound directly) are inventories that carry the sha256 of every member file,
+So the artifacts bound here are inventories that carry the sha256 of every member file,
 and this module is both their only writer and their verifier:
 
 * `build_*` derives an inventory from the tree and **raises** when the audit
@@ -53,10 +52,7 @@ SPEC = "spec/usb2-device-phy.md"
 ENV_DOC = "docs/environment-setup.md"
 SETUP_ENV = "scripts/setup-env.sh"
 HARNESS_README = "sim/harness/README.md"
-GDS_TOP = "layout/digital/usb_utmi_phy.gds"
-ROUTED_NETLIST = "layout/digital/usb_utmi_phy_routed.v"
 SYNTH_REQUEST = "flow/request-usb-utmi-phy-synth.json"
-PAR_REQUEST = "flow/request-usb-utmi-phy-par.json"
 ANALOG_PROVENANCE = "layout/analog/provenance.json"
 ANALOG_PLAN_GLOB = "layout/analog/plans/*.json"
 
@@ -239,24 +235,25 @@ def build_digital_design_inventory(root: Path = REPO_ROOT) -> dict:
         },
         "rtl": _members(root, rtl),
         "rtl_vendored": _members(root, vendored + ["reuse.lock.json"]),
-        "gate_level_netlist": _members(root, [ROUTED_NETLIST]),
     }
 
 
 def _pins(root: Path) -> dict:
     ci = _read(root, CI_WORKFLOW)
-    # a released `klayout-tools==X` or a git revision `klayout-tools @ git+...@<40-hex>`
-    klt = re.search(r'"klayout-tools(?:==([0-9][0-9A-Za-z.+!-]*)| @ git\+[^"@]+@([0-9a-f]{40}))"', ci)
+    klt = re.search(r'"klayout-tools==([0-9][0-9A-Za-z.+!-]*)"', ci)
+    if not klt:
+        raise AuditError(f"{CI_WORKFLOW}: no pinned `klayout-tools==X` install")
+    klt_pin = klt.group(1)
     cocotb = re.search(r'"cocotb==([0-9][0-9A-Za-z.]*)"', ci)
-    if not klt or not cocotb:
-        raise AuditError(f"{CI_WORKFLOW}: no pinned `klayout-tools` (==X or git revision) / `cocotb==X` install")
-    klt_pin = klt.group(1) or klt.group(2)
+    if not cocotb:
+        raise AuditError(f"{CI_WORKFLOW}: no pinned `cocotb==X` install")
     setup = _read(root, SETUP_ENV)
-    # `KLT_VERSION="X"` (a PyPI release) or the older `KLT_REV="<40-hex>"` (a git revision)
-    rev = re.search(r'KLT_(?:VERSION="([0-9][0-9A-Za-z.+!-]*)"|REV="([0-9a-f]{40})")', setup)
-    if not rev:
-        raise AuditError(f"{SETUP_ENV}: no KLT_VERSION (or KLT_REV) pin")
-    setup_klt = rev.group(1) or rev.group(2)
+    version = re.search(
+        r'^\s*KLT_VERSION="([0-9][0-9A-Za-z.+!-]*)"', setup, re.MULTILINE
+    )
+    if not version:
+        raise AuditError(f"{SETUP_ENV}: no KLT_VERSION pin")
+    setup_klt = version.group(1)
     if setup_klt != klt_pin:
         raise AuditError(f"{SETUP_ENV} pins klt {setup_klt}, but {CI_WORKFLOW} pins {klt_pin}")
     # the klayout ENGINE wheel: `"klayout==X"` in CI (the opening quote anchors
@@ -509,11 +506,7 @@ def build_analog_layout_inventory(root: Path = REPO_ROOT) -> dict:
         if not isinstance(net_count, int) or net_count <= 0:
             raise AuditError(f"{block}: {ANALOG_PROVENANCE} records no net_count")
         if isinstance(routing, str):
-            # The sidecar collapses a single-method block to that method's
-            # bare name (gen_analog_layout.py's `_routing_method`); first seen
-            # on a delivered block in issue #346, where tying every body moved
-            # the last klt-plan-routed net of three blocks to the scripted
-            # pass. Expand it so the net accounting below still applies.
+            # Historical single-method entries have only a name and a total.
             routing = {routing: net_count}
         routed = sum(routing.values())
         if routed != net_count:
@@ -575,11 +568,6 @@ ITEMS: dict[str, Item] = {
         title="Layout (analog partition)",
         builder=build_analog_layout_inventory,
     ),
-    "2.digital": Item(
-        artifact=GDS_TOP,
-        envelope="signoff/evidence/t1-item-2-digital-layout.json",
-        title="Layout (digital partition)",
-    ),
     "8": Item(
         artifact="docs/characterization-report.md",
         envelope="manifests/item8-characterization.json",
@@ -598,25 +586,6 @@ ITEMS: dict[str, Item] = {
         builder=build_hygiene_inventory,
     ),
 }
-
-
-def _layout_summary(root: Path) -> str:
-    if not (root / GDS_TOP).is_file():
-        raise AuditError(f"{GDS_TOP} is missing")
-    for rel in (PAR_REQUEST, "layout/digital/usb_utmi_phy.def", ROUTED_NETLIST):
-        if not (root / rel).is_file():
-            raise AuditError(f"{rel} is missing")
-    return (
-        f"Routed layout of the digital partition: {GDS_TOP}, bound by hash (the same GDS "
-        "the item 3.digital DRC and item 11.digital supply-ERC citations were run on). "
-        f"Its committed P&R flow is {PAR_REQUEST} (klt place-and-route; the pinned grader "
-        "binds a single input path, so the flow request is named here and is not itself "
-        "hash-bound; the item 11.digital place-and-route citation records the run). "
-        "This asserts the routed layout artifact exists and is the one the committed DRC "
-        "and ERC reports describe. " + _NOT_RERUN + " It does not assert area or timing, "
-        "and says nothing about the analog partition: the routed analog streams are cited "
-        "separately by item 2.analog."
-    )
 
 
 # Claims an envelope must explicitly disclaim, beyond the generic tail.
@@ -654,14 +623,38 @@ _ITEM8_SUMMARY = (
 )
 
 
+def _bound_input(root: Path, key: str, inventory: dict | None) -> dict:
+    artifact = ITEMS[key].artifact
+    binding = {"path": {"path": artifact, "scope": "repo"}, "content_hash": sha256_file(root / artifact)}
+    if key != "2.analog":
+        return binding
+
+    # klt compares each physical report's layout hash to the stream members.
+    # Keep the audited inventory in the set as a distinct generator input.
+    members = [dict(binding, role="input")]
+    for block in inventory["blocks"]:
+        stream = block["gds"]
+        members.append({
+            "role": "stream",
+            "path": {"path": stream["path"], "scope": "repo"},
+            "content_hash": stream["sha256"],
+        })
+    members.sort(key=lambda member: member["path"]["path"])
+    # klt's set digest hashes sha256sum lines in path order.
+    lines = "".join(
+        f"{member['content_hash'].removeprefix('sha256:')}  {member['path']['path']}\n"
+        for member in members
+    )
+    return {"paths": members, "content_hash": "sha256:" + hashlib.sha256(lines.encode()).hexdigest()}
+
+
 def build_envelope(root: Path, key: str) -> dict:
     """The generic envelope for `key`, derived from the bound artifact on disk."""
     record = ITEMS[key]
     artifact = record.artifact
+    inv = None
     if key == "8":
         summary = _ITEM8_SUMMARY
-    elif key == "2.digital":
-        summary = _layout_summary(root)
     else:
         inv = json.loads(_read(root, artifact))
         if key == "1.analog":
@@ -673,9 +666,9 @@ def build_envelope(root: Path, key: str) -> dict:
         elif key == "1.digital":
             what = (
                 f"{len(inv['rtl'])} RTL sources, {len(inv['rtl_vendored'])} vendored files "
-                "under rtl/common/, the synthesis request and the routed gate-level netlist "
-                "item 4.digital LVS compares against (synthesis needs yosys and the PDK; not "
-                "run in CI)"
+                "under rtl/common/ and the synthesis request (synthesis needs yosys and the PDK; "
+                "not run in CI). The routed netlist is not listed: it predates the current "
+                "RTL (issue #586)"
             )
         elif key == "2.analog":
             what = (
@@ -717,10 +710,7 @@ def build_envelope(root: Path, key: str) -> dict:
             "klayout_version": None,
             "pdk": None,
             "deck": None,
-            "input": {
-                "path": {"path": artifact, "scope": "repo"},
-                "content_hash": sha256_file(root / artifact),
-            },
+            "input": _bound_input(root, key, inv),
         },
     }
 
@@ -730,7 +720,6 @@ def write_all(root: Path = REPO_ROOT) -> dict[str, str]:
     # Build everything before writing anything, so a failed audit leaves the
     # previous (honest) files untouched.
     built = {key: item.builder(root) for key, item in ITEMS.items() if item.builder is not None}
-    _layout_summary(root)
     (root / "signoff" / "evidence").mkdir(parents=True, exist_ok=True)
     for key, inventory in built.items():
         (root / ITEMS[key].artifact).write_text(dump_json(inventory))
@@ -793,28 +782,12 @@ def verify_item(root: Path, key: str, manifest: dict) -> list[str]:
     artifact = record.artifact
     if not (root / artifact).is_file():
         return problems + [f"{artifact}: bound artifact is missing"]
-    actual = sha256_file(root / artifact)
-    if entry["content_hash"] != actual:
-        problems.append(
-            f"manifest item {key}: pins {entry['content_hash']} but {artifact} hashes to {actual}"
-        )
     if committed_env.get("kind") != "generic":
         problems.append(f"{envelope_rel}: kind must be 'generic'")
     number = _item_number(key)
     if committed_env.get("t1_item") != number or isinstance(committed_env.get("t1_item"), bool):
         problems.append(f"{envelope_rel}: t1_item is {committed_env.get('t1_item')!r}, expected {number}")
     prov_input = (committed_env.get("provenance") or {}).get("input") or {}
-    if committed_env.get("source") != artifact or prov_input.get("path") != {
-        "path": artifact,
-        "scope": "repo",
-    }:
-        problems.append(
-            f"{envelope_rel}: `source` and provenance.input.path must both name {artifact} "
-            "(repo scope), so the grader and check.py read the same artifact"
-        )
-    if prov_input.get("content_hash") != actual:
-        problems.append(f"{envelope_rel}: provenance.input.content_hash is stale vs {artifact}")
-
     builder = record.builder
     try:
         if builder is not None:
@@ -824,6 +797,19 @@ def verify_item(root: Path, key: str, manifest: dict) -> list[str]:
         expected_env = build_envelope(root, key)
     except (AuditError, ValueError) as exc:
         return problems + [f"item {key}: audit failed: {exc}"]
+    expected_input = expected_env["provenance"]["input"]
+    actual = expected_input["content_hash"]
+    if entry["content_hash"] != actual:
+        problems.append(
+            f"manifest item {key}: pins {entry['content_hash']} but the bound input hashes to {actual}"
+        )
+    if committed_env.get("source") != artifact:
+        problems.append(f"{envelope_rel}: source must name {artifact}")
+    if prov_input.get("content_hash") != actual:
+        problems.append(f"{envelope_rel}: provenance.input.content_hash is stale vs the bound input")
+    path_field = "paths" if "paths" in expected_input else "path"
+    if prov_input.get(path_field) != expected_input[path_field]:
+        problems.append(f"{envelope_rel}: provenance.input.{path_field} differs from the audited input")
     if not problems and committed_env != expected_env:
         problems.append(
             f"{envelope_rel}: differs from the envelope derived from the tree "

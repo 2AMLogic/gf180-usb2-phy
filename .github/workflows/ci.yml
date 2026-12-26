@@ -5,7 +5,7 @@
 # linters under verification/ and sim/, the no-network `scripts/test_setup_env.sh`
 # regression test for `setup-env.sh`, plus the `klt functional-verification`
 # requests for the real PHY modules). None of that needs the gf180mcu PDK,
-# only Icarus Verilog + cocotb + klt.
+# only Icarus Verilog, cocotb, klt and ngspice (for an ideal receiver fixture).
 #
 # Exactly one gate runs outside `check:ci`: the evidence-record linters are
 # re-run with `--require-append-only --base-ref origin/main`, a strict superset
@@ -71,10 +71,10 @@ jobs:
       - name: Ensure origin/main is available for the append-only base ref
         run: git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main
 
-      - name: Install Icarus Verilog
+      - name: Install Icarus Verilog and ngspice
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends iverilog
+          sudo apt-get install -y --no-install-recommends iverilog ngspice
           iverilog -V | head -1
 
       - name: Install klayout-tools (klt) + cocotb -- pinned, see docs/environment-setup.md
@@ -85,13 +85,13 @@ jobs:
           # leaves CI installing a different klt than the harnesses' version
           # gate expects is a hard failure. Keep both pins in sync.
           python3 -m pip install --disable-pip-version-check \
-            "klayout-tools==0.10.0" \
-            "klayout==0.30.13" \
+            "klayout-tools==0.10.10" \
+            "klayout==0.30.14" \
             "cocotb==2.0.1"
           # The `klayout` ENGINE is pinned explicitly, not floated by
           # klayout-tools' `klayout>=0.30` floor: GDS bytes are engine-
           # sensitive and the analog `--check` gate hashes whole streams
-          # (issue #472). 0.30.13 is what klt 0.10.0 reports as
+          # (issue #472). 0.30.14 is what klt 0.10.10 reports as
           # `klayout_version_expected`. Keep in sync with KLAYOUT_VERSION in
           # scripts/setup-env.sh and docs/environment-setup.md.
           klt --version
