@@ -15,7 +15,7 @@ the target.
 RTL. The manifest cites `2`, `4`, `5`, `7` and `11` `.digital` again and the
 frozen report reads 17 of 22 `met`. `3.digital` is now `unmet`: the layout is
 not DRC-clean at the klt 0.9.2 deck, whose newer on-grid and via-width rules
-`klt place-and-route`'s own output violates (filed as a klayout-tools gap).
+`klt place-and-route`'s own output violates (klayout-tools#11328).
 The counts and digital `met` statements below predate that.
 
 Status as of 2026-12-21, `main` @ `31fa9bef`.

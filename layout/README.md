@@ -17,7 +17,8 @@ because they landed at very different maturity (issue #25, T1 checklist item
 > (2624 markers; the pre-#582 layout fails the same deck the same way). The request now sets
 > `power.tapcell.distance_um: 14`, which clears the tap-distance class. Every "clean" DRC
 > statement below describes the superseded layout at the older deck; item `3.digital` is
-> uncited until the flow and the deck agree (record `digital-drc/20261226-045002-830975cc`).
+> uncited until the flow and the deck agree (record `digital-drc/20261226-045002-830975cc`;
+> klayout-tools#11328).
 
 `usb_utmi_phy.gds` / `usb_utmi_phy.def` / `usb_utmi_phy_routed.v` — the real
 PHY digital logic (`rtl/usb_utmi_phy.v` and every submodule it instantiates:
