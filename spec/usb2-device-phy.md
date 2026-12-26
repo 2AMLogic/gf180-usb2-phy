@@ -1,6 +1,9 @@
 # USB 2.0 device PHY — target specification
 
-**Status: Ratified 2026-08-10** (issue #1). This document is the
+**Status: Ratified 2026-08-10** (issue #1); amended by
+[DR-0009](decisions/0009-driver-output-jitter-limit.md) (issue #249), which
+carries the driver-output timing-jitter limits into §8.2, §11 and §13 and
+changes no other value. This document is the
 authoritative spec for this repo. `README.md` points here instead of
 duplicating values; the DRAFT table that previously lived in `README.md`
 under "Target specification (DRAFT — engineering to ratify, see issue #1)"
@@ -268,7 +271,7 @@ work begins.
 |---|---|---|
 | Rise/fall time | §6 (4–20 ns, into 50 pF) | Transient simulation at each of the 45 corners, driver output into the specified load |
 | Crossover voltage | §6 (1.3–2.0 V) | Transient simulation, same runs as above |
-| Driver-output timing jitter | Derived budget, see note below | Transient simulation, edge-to-edge timing variation across the corner set |
+| Driver-output timing jitter | §8.2 limits below: within ±2.0 ns consecutive, within ±1.0 ns paired (USB 2.0 §7.1.13.1.1, quoted in [DR-0009](decisions/0009-driver-output-jitter-limit.md)) | Transient simulation, edge-to-edge timing variation across the corner set, at the D+/D− crossover points into the §6 50 pF load |
 | Full-speed signal quality | §6 driver characteristics, checked as a set (rise/fall + crossover + monotonic single-zero-crossing transition) into the 50 pF load | Simulated waveform capture at each corner, checked against the numeric limits directly — **not** a formal USB-IF compliance eye-pattern mask overlay |
 | D+ pull-up tolerance | §5 (±5% target) | DC/parametric analysis across the 45 corners |
 | Receiver thresholds | §4 | DC/parametric analysis across the 45 corners |
@@ -294,19 +297,26 @@ way none of those limits catch), that is a trigger to revisit this
 decision with its own record — not a reason to invent an unverified mask
 geometry now.
 
-**Jitter budget, stated honestly as a derived — not literally
-spec-quoted — number, same honesty convention `sky130-usb2-phy` used for
-its own PLL jitter budget:** USB 2.0 full-speed does define paired- and
-consecutive-transition source-jitter limits somewhere in Chapter 7 (commonly
-cited around §7.1.13–§7.1.15, covering "differential data-to-SE0" and
-in-band transition jitter) — **this repo does not have confirmed exact
-numeric values for those limits from the physical text**, and rather than
-inventing plausible-sounding nanosecond figures, this document flags them
-as an open item: the jitter budget verified against this spec must be
-**pulled verbatim from the physical USB 2.0 specification text** (Chapter 7,
-source-jitter tables) before any `sim/` record is allowed to claim a
-pass/fail against a specific number. Until that pull happens, `sim/` may
-record measured jitter as engineering data without a spec citation attached.
+**Jitter budget — amended by [DR-0009](decisions/0009-driver-output-jitter-limit.md)
+(issue #249).** The 2026-08-10 text left this row without a number and made
+that conditional on the limits being "pulled verbatim from the physical USB
+2.0 specification text" (Chapter 7, source-jitter tables) before any `sim/`
+record claimed a pass/fail against one. DR-0009 does that from *Universal
+Serial Bus Specification, Revision 2.0*, §7.1.13.1.1 "Low-/full-speed Data
+Source Jitter", quoted there with the Table 7-4 derivation: for full-speed
+transmissions, the jitter time for any consecutive differential data
+transitions must be within **±2.0 ns**, and within **±1.0 ns** for paired
+transitions (JK to next JK, KJ to next KJ). Measured at the crossover
+points of the data lines into the §6 test load, these are this block's share
+in full — the source driver's own allotment, with source frequency tolerance
+(§7) a separate Table 7-4 row. The measurement mapping is DR-0009 Decision 2.
+What a pass means is bounded (DR-0009 Decision 3): the USB figure also covers
+internal clock source jitter and noise, which `sim/driver-jitter` does not
+model, so a simulated pass is evidence about the driver's buffer delay and
+rise/fall mismatch only, and no claim made against this row may be worded as
+covering the whole source. `sim/` records minted before this amendment carry
+no limit by design and are not re-graded by it; the record graded against
+these limits is a new one (DR-0009 Decision 5).
 
 ## 9. Supply
 
@@ -351,8 +361,9 @@ Signoff for this block requires:
   test load
 - §5's D+ pull-up tolerance verified by simulation across the same matrix
 - §4's receiver thresholds verified by simulation across the same matrix
-- A recorded jitter budget once the §8.2 open item (exact USB 2.0 §7.1.13–15
-  numeric limits) is resolved against the physical specification text
+- The §8.2 driver-output timing-jitter limits (±2.0 ns consecutive, ±1.0 ns
+  paired; USB 2.0 §7.1.13.1.1 via DR-0009) recorded by simulation across the
+  same matrix, into the 50 pF test load
 - Digital UTMI-side logic (§2) verified by a cocotb testbench, bit-exact
   against NRZI/bit-stuffing/SYNC/EOP/line-state behavior — the same
   bit-exact-UTMI-level floor `sky130-usb2-phy` set for its own digital half
@@ -394,7 +405,7 @@ amendment to the relevant section, not a decision record.
 | [DR-0006](decisions/0006-utmi-reset-reaches-vendored-rx-transforms-synchronously.md) | Accepted (wrapper-internal implementation decision; no spec row changes). Issue #132. The same for the two vendored **RX** transforms — `rst_n` only on their asynchronous port, with `Reset` reaching them through forced `bit_strobe`/`bit_is_jk`/`bit_level` plus one new `rx_dec_mask` wrapper flop that hides the reset edge's own strobe — so UTMI `Reset` no longer reaches an asynchronous reset pin anywhere in this block. Amends DR-0002 Decision 5 and DR-0005 Decision 3 for RX; DR-0005 stays current for TX. | `rtl/usb_utmi_phy.v` (RX reset path), `verification/test_usb_utmi_phy.py` |
 | [DR-0007](decisions/0007-retire-bootstrap-harness-counter.md) | **Proposed**, prepared under the operator's 2026-10-19 ruling on issue #207 (option 1: a *conditional* retirement that does not self-ratify). Retire the bootstrap `harness_counter` smoke vehicle — a counter with zero USB semantics added in #7 to prove the cocotb + Icarus + `klt` harness before any PHY logic existed — conditional on replacement coverage and evidence continuity, both established in the same PR (twelve surviving requests re-run 12/12 PASS; superseding smoke records minted; the `FallingEdge` sampling discipline moved into `verification/README.md`). Amends DR-0002 Decision 4's "kept, in-tree" disposition. No spec row, PHY RTL or vendored byte changes. The analog-statistical-rows record that once shared this number is now DR-0011 (DR-0012). | `rtl/harness_counter.v` and its testbench / request / synth-request files (removed), `verification/README.md`, `package.json`, `verification/records/functional-smoke/`, `verification/records/synthesis-smoke/` |
 | [DR-0008](decisions/0008-stored-evidence-manifest-forward.md) | Accepted (evidence-storage policy only; no spec row, bound or tolerance changes). Issue #237. New corner-run evidence bytes are stored out of tree through `klt artifact put`; git keeps a per-run `manifests/artifacts/<experiment>-<record-id>.manifest.json` listing each object's name, size and sha256, plus the Markdown record. **Manifest-forward only** — already-committed evidence is not moved, rewritten or deleted, and manifests are themselves append-only. **Fail closed**: no broker or a failed put exits 10 and commits nothing. | `sim/run_corners.py`, `manifests/artifacts/`, `scripts/check_artifact_manifests.py`, `sim/check_records.py` |
-| [DR-0009](decisions/0009-driver-output-jitter-limit.md) | **PROPOSED, not in force.** Grade the §8.2 driver-output timing-jitter row against the USB 2.0 §7.1.13.1.1 full-speed source-jitter limits (±2.0 ns consecutive, ±1.0 ns paired), quoted from the specification text with the Table 7-4 derivation. Awaiting ratification; §8.2 text is unchanged. Issue #249. | §8.2 driver-output timing-jitter row (`sim/driver-jitter/`), T1 item 5 |
+| [DR-0009](decisions/0009-driver-output-jitter-limit.md) | **Accepted — ratified on merge of PR #592** by its EE and market key reviews (issue #249). Grade the §8.2 driver-output timing-jitter row against the USB 2.0 §7.1.13.1.1 full-speed source-jitter limits (±2.0 ns consecutive, ±1.0 ns paired), quoted from the specification text with the Table 7-4 derivation. No ratified value changes or is relaxed: the row had no number, and the amendment this PR makes to §8.2 (the row and its note), §11 and §13 closes the open item the 2026-08-10 text left. The evidence step (limits into `sim/driver-jitter`, re-minted envelope, citation, dropped gap, regenerated report) follows the merge under issue #249. | §8.2 driver-output timing-jitter row and note, §11, §13; `sim/driver-jitter/`; T1 item 5 |
 | [DR-0010](decisions/0010-dplus-pullup-trim-resistor-grid-snap.md) | Accepted (operator ruling, issue #251). Draw the `dplus_pullup` trim resistors XR0..XR4 at 0.420/0.685/1.370/2.745/5.485 µm (0.005 µm grid; XR0 lengthened to clear SAB/PPLUS width) so the stream is DRC-clean. Layout-only: §5's 1.5 kΩ ±5 % is unchanged and re-verified on the 45-corner matrix. | `layout/analog/plans/dplus_pullup.json`, `sim/dplus-pullup-tolerance/` |
 | [DR-0011](decisions/0011-analog-statistical-rows.md) | Accepted (classification only; no spec row, bound or tolerance changes). Issue #189, T1 item 6. Narrows `manifests/README.md`'s "no statistical row" claim to the **digital** partition and classifies §8.2's analog rows: the differential and single-ended receiver thresholds **are** statistical (input-pair offset is a matching quantity); the §5 ±5 % pull-up tolerance is statistical in principle but **not measurable on this PDK** (gf180mcuD ships `mis_r=0` in every `*_u` resistor subcircuit, so no fabricated mismatch model is injected — klayout-tools#355); edge-timing rows are not classified as statistical. Spec bounds are not widened to make a yield figure pass. | §8.2 row classification, `manifests/README.md`, `sim/diff-receiver-mc/`, `sim/se-receiver-mc/` |
 | [DR-0012](decisions/0012-renumber-analog-statistical-rows-record.md) | Accepted (identifier bookkeeping only; no spec row, bound or tolerance changes). Issue #381. Renumbers the analog-statistical-rows record from DR-0007 to DR-0011 so every DR number names one decision, and removes `scripts/check_decision_records.py`'s duplicate-prefix exemption. The harness-counter record keeps DR-0007 (frozen evidence records cite it by path). | `spec/decisions/`, `scripts/check_decision_records.py`, citations of the analog record |
@@ -424,7 +435,11 @@ names only the harness-counter retirement.
   carried unresolved (the driver rise/fall matching percentage, the pull-up
   tolerance percentage, the source-jitter budget) is stated as an open item
   rather than an invented number, per this repo's own instruction not to
-  transcribe from memory as if it were authority.
+  transcribe from memory as if it were authority. One of those open items
+  has since closed: the §8.2 source-jitter limits were quoted from the
+  specification text (§7.1.13.1.1, Table 7-4) and added by
+  [DR-0009](decisions/0009-driver-output-jitter-limit.md); the other two
+  remain as stated.
 - [`sky130-usb2-phy`](https://github.com/2AMLogic/sky130-usb2-phy)'s
   [`spec/usb2-phy.md`](https://github.com/2AMLogic/sky130-usb2-phy/blob/main/spec/usb2-phy.md) —
   sibling repo's ratified spec, read for harness/reasoning patterns (jitter

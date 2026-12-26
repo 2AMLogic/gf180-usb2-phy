@@ -31,7 +31,7 @@
     },
     {
       "path": "spec/usb2-device-phy.md",
-      "sha256": "sha256:2eaa91de9f1664bc51691144cb713e507fc1ec07dc436d8ea2f1e06d905a300c"
+      "sha256": "sha256:fdce389cc823c389c7207fc70c0de11dda26412aba25f51ad963a74eff76b0ae"
     }
   ]
 }
