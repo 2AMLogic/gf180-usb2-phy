@@ -181,6 +181,19 @@ def main() -> int:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
 
+    for item in fresh["items"]:
+        if item["tier"] != "T1" or item["partition"] != "digital":
+            continue
+        citation = item.get("citation") or {}
+        for part in citation.get("parts", [citation]):
+            if part.get("kind") == "lvs" and part.get("input_verified") is not True:
+                print(
+                    f"FAIL: T1 {item['id']}.digital LVS input could not be rehashed: "
+                    f"{part['file']}",
+                    file=sys.stderr,
+                )
+                return 1
+
     diffs = _first_differences(fresh, committed)
     if diffs:
         build_diffs = [d for d in diffs if d[0].startswith(".build.")]
