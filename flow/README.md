@@ -195,7 +195,7 @@ after step 1 above, from the repo root:
 PDK_ROOT=~/.volare PDK=gf180mcuD klt sta flow/request-usb-utmi-phy-sta-corners.json --format json
 ```
 
-Caveat: record `20261008-200000-8139bb6`'s envelope (`delay_changed: false`, 307 partially unannotated drivers) is wire-parasitic-free timing: its SPEF was extracted without `--def-pins` and did not attach. The current cited envelope is from the #586 reroute, record `20261226-054917-a284deb5`.
+Caveat: record `20261008-200000-8139bb6`'s envelope (`delay_changed: false`, 307 partially unannotated drivers) is wire-parasitic-free timing: its SPEF was extracted without `--def-pins` and did not attach. The current cited envelope is from the #586 reroute, record `20261226-054917-a284deb5` (response hashes pinned by successor `20261226-070502-ed7246ac`).
 
 Scope: these three corners are the whole claim; spec §8.1's 45-corner
 matrix is not covered by the digital liberty library's corner set here.
@@ -214,7 +214,7 @@ and `partially_unannotated_driver_count`. Record
 `20261008-200000-8139bb6` had 342/342 nets matched, `delay_changed:
 false` and 307 partially unannotated drivers, so its timing had no wire
 parasitics. Its successor `20261008-195826-74ccfac` (`--def-pins`) has
-`delay_changed: true`, and so does the #586 reroute, record `20261226-054917-a284deb5`
+`delay_changed: true`, and so does the #586 reroute, record `20261226-070502-ed7246ac`
 (364/364 design nets matched at each corner). The remaining 7 + 3
 drivers (the same ones in both) are identified and
 measured there: CTS dummy-load outputs, and three nets whose DEF PIN name

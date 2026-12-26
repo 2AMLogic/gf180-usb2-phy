@@ -29,9 +29,9 @@ a 14 µm tap pitch. It routes 345 logic instances and 224 taps. The in-flow
   nominal SDF and slow SDF gate replays each pass 116/116. The #582
   gap-zero regression passes 5/5 and fails the two gap-zero cases on the
   pre-fix netlist.
-  [Extracted STA](../verification/records/post-layout-pvt/records/20261226-054917-a284deb5.md) ·
+  [Extracted STA](../verification/records/post-layout-pvt/records/20261226-070502-ed7246ac.md) ·
   [Gate replays](../verification/README.md) ·
-  [Gap-zero comparison](../verification/records/post-layout-functional/records/20261226-055101-af24b54f.md)
+  [Gap-zero comparison](../verification/records/post-layout-functional/records/20261226-070350-ed7246ac.md)
 
 The DRC verdict covers the curated deck. The layout is a core-only block
 with no IO ring, pad frame or metal density fill. LVS treats standard cells

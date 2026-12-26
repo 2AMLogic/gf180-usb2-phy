@@ -231,11 +231,13 @@ partitions:
   are 59.6444/2.44541 ns at tt, 25.1597/5.90717 ns at ss, and
   79.4764/0.4094 ns at ff. Each corner reports `delay_changed: true` and
   364/364 design nets annotated.
-  [STA record](../verification/records/post-layout-pvt/records/20261226-054917-a284deb5.md) ·
+  [STA record](../verification/records/post-layout-pvt/records/20261226-070502-ed7246ac.md) ·
   [RTL functional record](../verification/records/functional-smoke/records/20261226-045008-830975cc.md)
 
   The grader checks the slack signs. The record confirms the parasitic
-  delays attached. A
+  delays attached and pins the STA and P&R response hashes for the record
+  linter. The corrected route’s SPEF archive still awaits the artifact
+  broker. A
   first version of this citation pointed at record
   `20261008-200000-8139bb6`. That envelope also graded `met`, but its SPEF
   had not attached at all (`delay_changed: false`, 307 partially
@@ -263,15 +265,13 @@ partitions:
   45-corner matrix (3 T x 3 V x 5 process including `fs`/`sf`), and the
   grader does not widen it. The digital timing row is a three-corner
   claim; the §8.1 difference is disclosed, not closed. The item's text
-  also names a bit-exact functional suite. The grader's `sta` rule does
-  not require one, and this citation does not claim it:
-  `klt functional-verification` envelopes record no `provenance` and
-  cannot be freshness-pinned, and SDF gate-level verification is tracked
-  separately by #93 (cited as item 7.digital, see item 7 below). **Item 5.analog is cited, and renders `unmet`/`partial_coverage`** (see
-  the 5.analog bullet below). **Item 5.digital rendered `met` at the previous
-  pin and renders `unmet`/`partial_coverage` since issue #188**; since issue
-  #260 the reason is no longer the analog rows but a missing
-  `functional-verification` citation (see the 5.analog bullet's update note).
+  also names a bit-exact functional suite. The current list includes all
+  12 RTL functional responses, covering the named suite. These envelopes
+  record no `provenance` and cannot be freshness-pinned. The SDF gate-level
+  verification is cited separately as item 7.digital (see item 7 below).
+  **Item 5.analog is cited, and renders `unmet`/`partial_coverage`** (see
+  the 5.analog bullet below). **Item 5.digital renders `met`** at the current
+  pin with the regenerated STA and RTL functional citations.
 - **Item 11.digital, power delivery (structural) — cited, `met`** — the
   first T1 item no single artifact proves, so its manifest entry is a
   **list**: the digital partition's `klt erc` supply report
