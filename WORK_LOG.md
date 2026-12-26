@@ -9,8 +9,19 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #591**: Regenerate the digital physical chain from the #582 RTL (#586, #320, #350)
+- **Issue #320** (closed): Fold flow/request-usb-utmi-phy-par-sdf.json into request-usb-utmi-phy-par.json: 71-line unguarded duplicate
+- **Issue #350** (closed): Fold verification/test_usb_utmi_txoe.py into test_usb_utmi_phy.py: its stated reason (routed netlist has no txoe port) ended at #131
+- **Issue #586** (closed): Regenerate the digital physical chain: layout and gate-level evidence predate the #582 SYNC detector change
+
 ### 2026-12-25
 
+- **PR #587**: rtl: receive a packet that starts at gap 0 after a K-ending packet (#582)
+- **PR #589**: fix(layout): route every analog net with the scripted pass
+- **Issue #582** (closed): RX misses a packet that starts with no idle bit after an EOP following a K-ending packet
+- **Issue #539** (closed): Analog layout replay gate fails at klt 0.10.0: the plan stage routes differently
 - **PR #584**: sim(diff-receiver-mc): let the MC build take an extracted-netlist DUT
 - **PR #583**: test(verification): trace RX during the device's own TX and at the turnaround
 - **Issue #580** (closed): Trace what the receiver reports while the device transmits, and at the turnaround

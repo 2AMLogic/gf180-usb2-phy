@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -368,6 +369,25 @@ class ItemRecordTests(unittest.TestCase):
                 artifact="signoff/evidence/inventory-x.json",
                 title="X",
                 builder=lambda root: {},
+            )
+
+
+class HygieneInventoryTests(unittest.TestCase):
+    def test_readme_edit_invalidates_an_otherwise_current_item_10(self):
+        item = inventories.ITEMS["10"]
+        manifest = json.loads((ROOT / signoff_check.MANIFEST).read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in [*inventories.HYGIENE_FILES, item.artifact, item.envelope]:
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / rel, root / rel)
+            self.assertEqual(inventories.verify_item(root, "10", manifest), [])
+
+            with (root / "README.md").open("a") as readme:
+                readme.write("\nUpdated analog status.\n")
+            self.assertEqual(
+                inventories.verify_item(root, "10", manifest),
+                [f"{item.artifact}: README.md: changed since it was inventoried"],
             )
 
 
