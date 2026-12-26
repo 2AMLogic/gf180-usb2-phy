@@ -695,7 +695,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:f2034730c4cd2f1815d4e0128aaa791920b7342a651060dfbb2afc383f694183",
+        "content_hash": "sha256:b4d9da1177f2105d07663b40e36809cf53402912b024e1b39fc74be0d2940f4e",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -704,7 +704,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:f2034730c4cd2f1815d4e0128aaa791920b7342a651060dfbb2afc383f694183",
+          "content_hash": "sha256:b4d9da1177f2105d07663b40e36809cf53402912b024e1b39fc74be0d2940f4e",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 13 cocotb tests mapped to 17 klt functional-verification requests, 10 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -726,7 +726,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:f2034730c4cd2f1815d4e0128aaa791920b7342a651060dfbb2afc383f694183",
+        "content_hash": "sha256:b4d9da1177f2105d07663b40e36809cf53402912b024e1b39fc74be0d2940f4e",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -735,7 +735,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:f2034730c4cd2f1815d4e0128aaa791920b7342a651060dfbb2afc383f694183",
+          "content_hash": "sha256:b4d9da1177f2105d07663b40e36809cf53402912b024e1b39fc74be0d2940f4e",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 13 cocotb tests mapped to 17 klt functional-verification requests, 10 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"

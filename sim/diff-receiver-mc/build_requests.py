@@ -9,10 +9,11 @@ alone cannot validate it. This script expresses the Monte Carlo campaign as
 `KLT_SIM_BACKEND=batch` sends to the Spot fleet. It only WRITES requests; it
 never dispatches and never runs ngspice.
 
-Two variants of the same request, differing only in the deck's mismatch switch:
+Four variants of the same request, differing in the deck's mismatch switch
+and injected input offset:
 
 * ``mismatch`` -- ``sw_stat_mismatch = 1``: the measurement campaign.
-* ``control``  -- ``sw_stat_mismatch = 0``: the deterministic negative control.
+* ``control``  -- ``sw_stat_mismatch = 0``: the deterministic control.
   gf180mcu draws mismatch from ngspice's own RNG, so the control klt documents
   for such decks is the deck's own switch off; every sigma must be exactly 0.
 * ``degraded`` -- ``sw_stat_mismatch = 1`` plus a series DC offset of

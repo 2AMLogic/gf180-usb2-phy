@@ -14,6 +14,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "sim" / "diff-receiver-mc" / "summarize.py"
@@ -27,6 +28,10 @@ NON_VTH = ROWS[3:]
 VTH_SIGMA = {"vth_cm080_mv": 0.006, "vth_cm165_mv": 0.007, "vth_cm250_mv": 0.011}
 DUT = "layout/analog/extracted/differential_receiver_parasitic_reordered.spice"
 POINT0, POINT44 = "tt/2.970V/-40C", "fs/3.630V/125C"
+TARGETS = {
+    "degraded": {r for r in ROWS if r.startswith(("vth_", "lo_"))},
+    "degraded_neg": {r for r in ROWS if r.startswith("hi_")},
+}
 
 
 def points_45():
@@ -96,6 +101,8 @@ def campaign(work: Path, **overrides):
         kw = dict(overrides.get(v, {}))
         deck_kw = {k: kw.pop(k) for k in WRITE_KEYS if k in kw}
         kw.setdefault("sigma", {} if v == "control" else VTH_SIGMA)
+        if v in TARGETS:
+            kw.setdefault("status", "fail")
         write_variant(work, v, report(**kw), **deck_kw)
 
 
@@ -133,6 +140,39 @@ class LoadVariantTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             load(report(), staged="not-the-deck")
 
+    def test_digest_describes_the_parsed_report_even_if_replaced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            write_variant(work, "mismatch", report(n=2))
+            path = work / "mismatch" / "report.json"
+            original = path.read_bytes()
+            parse = json.loads
+
+            def replace_after_parse(data):
+                parsed = parse(data)
+                if "measurements" in parsed:
+                    path.write_text(json.dumps(report(n=2, status="error")))
+                return parsed
+
+            with mock.patch.object(summ.json, "loads", side_effect=replace_after_parse):
+                v = summ.load_variant(work, "mismatch")
+            self.assertEqual("pass", v["status"])
+            self.assertEqual(hashlib.sha256(original).hexdigest(), v["report_sha256"])
+
+
+class YieldSourceTest(unittest.TestCase):
+    def test_replaced_source_rejected_before_grading(self):
+        hashes = {"nominal": "a" * 64, "negative_control": "b" * 64}
+        for replaced in hashes:
+            with self.subTest(replaced=replaced):
+                sources = {role: {"content_hash": f"sha256:{digest}"} for role, digest in hashes.items()}
+                sources[replaced]["content_hash"] = "sha256:" + "c" * 64
+                samples = json.dumps({"derivation": sources}).encode()
+                with mock.patch.object(summ.subprocess, "check_output", return_value=samples) as klt:
+                    with self.assertRaisesRegex(ValueError, "source digest"):
+                        summ.run_yield(Path("nominal"), Path("control"), ROWS, hashes)
+                self.assertEqual(1, klt.call_count)
+
 
 class GateCompleteTest(unittest.TestCase):
     def test_full_campaign_passes(self):
@@ -154,6 +194,17 @@ class GateCompleteTest(unittest.TestCase):
         g = summ.gate_complete(load(report(point_ids=points_45()[:-1])), 100)
         self.assertFalse(g["ok"])
         self.assertEqual(44, g["points_present"])
+        self.assertEqual([POINT44], g["missing_points"])
+
+    def test_limit_failures_are_measured_only_for_injected_controls(self):
+        v = load(report(status="fail"), "degraded")
+        self.assertFalse(summ.gate_complete(v, 100)["ok"])
+        self.assertTrue(summ.gate_complete(v, 100, injected=True)["ok"])
+        for field in ("errored", "inconclusive", "failed"):
+            with self.subTest(field=field):
+                v["units"][field] += 1
+                self.assertFalse(summ.gate_complete(v, 100, injected=True)["ok"])
+                v["units"][field] -= 1
 
     def test_errored_unit_fails_and_names_the_point(self):
         rep = report()
@@ -237,6 +288,27 @@ class GateSigmaTest(unittest.TestCase):
 
 
 class BuildTest(unittest.TestCase):
+    def setUp(self):
+        # The CI environment ships klt without the native yield extension.
+        self.yields = {
+            v: {"measurements": [
+                {"name": row, "n": 4500, "negative_control": {"n": 4500, "verdict": "detected"}}
+                for row in rows
+            ]}
+            for v, rows in TARGETS.items()
+        }
+        patcher = mock.patch.object(summ, "run_yield", side_effect=self.run_yield)
+        self.addCleanup(patcher.stop)
+        patcher.start()
+
+    def run_yield(self, nominal, control, rows, hashes):
+        self.assertEqual("mismatch", nominal.parent.name)
+        variant = control.parent.name
+        self.assertEqual(TARGETS[variant], set(rows))
+        self.assertEqual(hashlib.sha256(nominal.read_bytes()).hexdigest(), hashes["nominal"])
+        self.assertEqual(hashlib.sha256(control.read_bytes()).hexdigest(), hashes["negative_control"])
+        return self.yields[variant]
+
     def schematic(self, tmp: Path) -> Path:
         path = tmp / "yield.json"
         path.write_text(json.dumps({"measurements": [
@@ -249,7 +321,7 @@ class BuildTest(unittest.TestCase):
             campaign(work)
             doc = summ.build(work, self.schematic(work), 100)
             self.assertTrue(doc["all_gates_pass"], json.dumps(doc["gates"])[:1200])
-            for k in summ.PER_VARIANT_GATES:
+            for k in ("complete", "deck_provenance_tied"):
                 for v in summ.VARIANTS:
                     self.assertTrue(doc["gates"][k][v]["ok"], (k, v))
             for k in summ.CAMPAIGN_GATES:
@@ -259,6 +331,10 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(100, doc["gates"]["same_n_all_variants"]["by_variant"]["degraded"])
             for v in summ.VARIANTS:
                 self.assertEqual(45, len(doc["variants"][v]["points"]))
+            for v, rows in TARGETS.items():
+                self.assertEqual(4500, doc["variants"][v]["units"]["failed"])
+                self.assertTrue(doc["gates"]["negative_control"][v]["ok"])
+                self.assertEqual({r: "detected" for r in rows}, doc["gates"]["negative_control"][v]["verdicts"])
             c = doc["pooled_vs_schematic"]["mismatch"]["vth_cm080_mv"]
             self.assertEqual(0.0, c["mean_shift"])
             self.assertEqual(1.2, c["sigma_ratio"])
@@ -275,6 +351,63 @@ class BuildTest(unittest.TestCase):
             self.assertFalse(doc["all_gates_pass"])
             self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
             self.assertFalse(doc["gates"]["control_sigma_zero"]["ok"])
+
+    def test_both_injections_must_be_detected_on_every_target_row(self):
+        for variant in TARGETS:
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                campaign(work)
+                rows = self.yields[variant]["measurements"]
+                row = rows.pop()
+                doc = summ.build(work, None)
+                self.assertFalse(doc["all_gates_pass"])
+                self.assertIsNone(doc["gates"]["negative_control"][variant]["verdicts"][row["name"]])
+                row["negative_control"]["verdict"] = "not_detected"
+                rows.append(row)
+                doc = summ.build(work, None)
+                self.assertFalse(doc["all_gates_pass"])
+                self.assertFalse(doc["gates"]["negative_control"][variant]["ok"])
+
+    def test_detection_on_only_part_of_the_draws_is_insufficient(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            row = self.yields["degraded"]["measurements"][0]
+            row["negative_control"]["n"] = 4499
+            doc = summ.build(work, None)
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertEqual([row["name"]], doc["gates"]["negative_control"]["degraded"]["incomplete_rows"])
+
+    def test_passing_injections_do_not_prove_detection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work, degraded={"status": "pass"}, degraded_neg={"status": "pass"})
+            self.assertFalse(summ.build(work, None)["all_gates_pass"])
+
+    def test_same_size_wrong_grid_rejects_the_campaign(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            wrong = [p.replace("/125C", "/25C") for p in points_45()]
+            campaign(work, control={"point_ids": wrong})
+            doc = summ.build(work, None)
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertFalse(doc["gates"]["control_sigma_zero"]["ok"])
+            gate = doc["gates"]["complete"]["control"]
+            self.assertEqual(sorted(set(points_45()) - set(wrong)), gate["missing_points"])
+            self.assertEqual(sorted(set(wrong) - set(points_45())), gate["unexpected_points"])
+
+    def test_copied_mismatch_bundles_do_not_identify_the_injections(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            for v in TARGETS:
+                for path in (work / "mismatch").iterdir():
+                    (work / v / path.name).write_bytes(path.read_bytes())
+            doc = summ.build(work, None)
+            self.assertFalse(doc["all_gates_pass"])
+            for v in TARGETS:
+                self.assertFalse(doc["gates"]["deck_provenance_tied"][v]["ok"])
+                self.assertFalse(doc["variants"][v]["deck_provenance_tied"])
 
     def test_mixed_dut_fails_even_when_each_variant_is_self_consistently_tied(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -380,7 +513,35 @@ class BuildTest(unittest.TestCase):
             work = Path(tmp)
             campaign(work, **{v: {"n": 4} for v in summ.VARIANTS})
             self.assertFalse(summ.build(work, None)["all_gates_pass"])
-            self.assertTrue(summ.build(work, None, 4)["all_gates_pass"])
+            for report in self.yields.values():
+                for row in report["measurements"]:
+                    row["n"] = row["negative_control"]["n"] = 180
+            out = work / "summary.json"
+            self.assertEqual(1, summ.main([str(work), "--expected-n", "4", "-o", str(out)]))
+            doc = json.loads(out.read_text())
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertTrue(all(g["ok"] for g in doc["gates"]["complete"].values()))
+            self.assertTrue(all(g["ok"] for g in doc["gates"]["negative_control"].values()))
+
+    def test_all_errored_mismatch_still_writes_comparison_and_diagnostics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            rep = report(n=2, status="error")
+            rep.update(failed=0, errored=90)
+            for m in rep["measurements"]:
+                mc = m["monte_carlo"]
+                mc.update(n=0, errored=90, mean=None, stddev=None, min=None, max=None)
+                for point in mc["by_corner"]:
+                    point.update(n=0, errored=2, mean=None, stddev=None, min=None, max=None)
+            write_variant(work, "mismatch", rep)
+            out = work / "summary.json"
+            self.assertEqual(1, summ.main([str(work), "-o", str(out)]))
+            doc = json.loads(out.read_text())
+            self.assertFalse(doc["gates"]["complete"]["mismatch"]["ok"])
+            self.assertFalse(doc["gates"]["mismatch_vth_sigma_positive"]["ok"])
+            comparison = doc["pooled_vs_schematic"]["mismatch"][ROWS[0]]
+            self.assertIsNone(comparison["mean_shift"])
+            self.assertIsNone(comparison["sigma_ratio"])
 
     def test_main_exit_status_follows_the_gates(self):
         with tempfile.TemporaryDirectory() as tmp:

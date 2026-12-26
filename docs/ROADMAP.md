@@ -53,13 +53,14 @@ What has landed since the 2026-11-15 edition of this file:
   `sim/se-receiver-mc/`) are not post-layout: their committed results date
   from 2026-11-05, before the extracted-netlist runs, and their requests
   inline the schematic netlists under `design/netlist/`. The differential
-  campaign's extracted-netlist repeat (#579) has passed its pilot gate on the
-  fleet (`sim/diff-receiver-mc/results/20261226-extracted-pilot/`: mismatch
-  spread above zero at 45/45 points, control spread exactly zero at every
-  point measured, deck digest tied to the provenance record), and its N=100
-  campaign is part-run (`results/20261226-extracted-n100-partial/`: control
-  36/45 points, mismatch 18/45, both clean; `degraded` / `degraded_neg` not
-  submitted) waiting on fleet launch admission.
+  receiver's extracted-netlist repeat (#579) is in progress. The fleet pilot
+  (`sim/diff-receiver-mc/results/20261226-extracted-pilot/`) showed positive
+  mismatch threshold sigma at 45/45 points and zero control sigma on all nine
+  measurements at the 12/45 points measured. The partial N=100 run
+  (`sim/diff-receiver-mc/results/20261226-extracted-n100-partial/`) covered
+  36/45 control points and 18/45 mismatch points. Together the runs cover
+  41/45 control points. The 45-point control gate remains open. The remaining
+  shards and both injected controls await fleet admission.
 - **Resistor dimensions are checked** against the netlists (#370), closing
   the gap the analog LVS match declares (it compares MOS `L`/`W` only).
 - **The `klt` pin moved 0.9.0 to 0.9.2** (#483) and the streams, LVS, ERC and

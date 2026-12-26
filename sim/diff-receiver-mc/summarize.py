@@ -9,24 +9,28 @@ for each variant present. A full ``klt sim`` report is tens of MB, so the
 reports are not committed; this writes the compact document that is. For every
 variant it records the DUT provenance and the report's sha256, then for each
 of the 45 PVT points and each measurement the n, mean, sample sigma, min and
-max that the report already carries in ``measurements[].monte_carlo.by_corner``
--- nothing is recomputed from raw samples. The pooled figures are the same
-report's ``monte_carlo`` roll-up over all points, and ``--schematic-yield``
-sets them beside a committed ``klt yield`` report's ``distribution`` block.
+max that the report already carries in ``measurements[].monte_carlo.by_corner``.
+The pooled figures are the same report's ``monte_carlo`` roll-up over all
+points. ``--schematic-yield`` sets them beside a committed ``klt yield``
+report's ``distribution`` block.
 
 The ``gates`` block is the issue #579 acceptance criteria, evaluated on
 whatever the reports hold. The nine ratified measurements are pinned from
 ``sim/diff-receiver-sensitivity/testbench/tb.json``, never read off a report,
 so a report carrying fewer rows cannot pass by its own account:
 
-* ``complete`` (per variant): all 45 points present, N at each equal to
-  ``--expected-n`` (default 100), all nine measurements at every point, no
-  errored, inconclusive or failed unit, and every limit equal to the
-  ratified one;
+* ``complete`` (per variant): the exact request grid, N at each point equal
+  to ``--expected-n`` (default 100), all nine ratified measurements and
+  limits, no errored or inconclusive units. Only the injected controls
+  may have measured limit failures;
 * ``deck_provenance_tied`` (per variant): the report's
   ``environment.netlist_sha256`` (the deck the fleet staged) equals
   ``deck-provenance.json``'s ``body_spice_sha256``, and the DUT is classed
-  ``extracted``;
+  ``extracted`` and the sidecar names the variant being graded;
+* ``negative_control``: compare each injected control with mismatch using
+  ``klt yield-samples`` and ``klt yield`` (requires klayout-tools[yield]).
+  Require detection on all threshold and low rows for ``degraded`` and
+  all high rows for ``degraded_neg``;
 * ``control_sigma_zero``: ``control`` sigma exactly 0 for every one of the
   nine measurements at every point;
 * ``mismatch_vth_sigma_positive``: ``mismatch`` sigma > 0 for the three
@@ -37,31 +41,31 @@ so a report carrying fewer rows cannot pass by its own account:
   "control 0, mismatch above 0" is only evidence about one deck if the
   variants ran the same deck, draws and seed.
 
-Exit status is 0 when every variant is present and every gate passes, 1
-otherwise; a gate whose variant is absent is not evaluated, so a pilot's own
-gates can be read off the document while its exit status stays 1.
-Negative-control detection (``degraded``, ``degraded_neg``) is `klt yield`'s
-verdict, not this script's, and stays in its committed report.
+Exit status is 0 only for all four variants at N=100 with every gate passing.
+Smaller pilots can be evaluated at their own N and always exit 1.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
+sys.path.insert(0, str(SIM))
+
+from harness import corners  # noqa: E402
 
 VARIANTS = ("mismatch", "control", "degraded", "degraded_neg")
-PER_VARIANT_GATES = ("complete", "deck_provenance_tied")
+PER_VARIANT_GATES = ("complete", "deck_provenance_tied", "negative_control")
 # What the four variants must share for "control sigma 0, mismatch sigma > 0"
 # to be evidence about one deck: the same netlist, the same N and the same seed.
 CAMPAIGN_GATES = ("same_dut_all_variants", "same_n_all_variants", "same_seed_all_variants")
-EXPECTED_POINTS = 45
-DEFAULT_N = 100
-VTH_ROWS = ("vth_cm080_mv", "vth_cm165_mv", "vth_cm250_mv")
+CAMPAIGN_N = 100
 STAT_KEYS = ("n", "errored", "inconclusive", "mean", "stddev", "min", "max")
 
 
@@ -69,6 +73,22 @@ STAT_KEYS = ("n", "errored", "inconclusive", "mean", "stddev", "min", "max")
 # carrying fewer measurements must not be "complete" by its own account.
 _TB = json.loads((SIM / "diff-receiver-sensitivity" / "testbench" / "tb.json").read_text())
 EXPECTED_ROWS = tuple(_TB["checks"])
+VTH_ROWS = tuple(r for r in EXPECTED_ROWS if r.startswith("vth_"))
+INJECTED_ROWS = {
+    "degraded": tuple(r for r in EXPECTED_ROWS if r.startswith(("vth_", "lo_"))),
+    "degraded_neg": tuple(r for r in EXPECTED_ROWS if r.startswith("hi_")),
+}
+
+# Use the request builder's process and supply expansion and klt's
+# unsampled corner ID format (the harness log filenames use a different format).
+EXPECTED_POINTS = {
+    f"{p.corner.name}/{p.vdd:.3f}V/{p.temp_c:g}C"
+    for p in corners.build_grid(
+        corners.resolve_corners(_TB["corners"]),
+        _TB["temperatures_c"],
+        corners.supply_points(_TB["nominal_supply_v"], _TB["supply_tolerance"]),
+    )
+}
 
 
 def ratified_limits(name: str) -> dict:
@@ -78,16 +98,13 @@ def ratified_limits(name: str) -> dict:
     return {"min": check["min"] / scale, "max": check["max"] / scale}
 
 
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def load_variant(workdir: Path, variant: str) -> dict:
     d = workdir / variant
     report_path, prov_path = d / "report.json", d / "deck-provenance.json"
-    if not report_path.is_file() or not report_path.read_text().strip():
+    raw = report_path.read_bytes() if report_path.is_file() else b""
+    if not raw.strip():
         return {}  # absent, or a `klt sim` client still running with stdout redirected here
-    report = json.loads(report_path.read_text())
+    report = json.loads(raw)
     provenance = json.loads(prov_path.read_text()) if prov_path.is_file() else None
     # The report names the deck it staged by digest; that is what ties the
     # provenance record to what the fleet actually simulated.
@@ -95,8 +112,10 @@ def load_variant(workdir: Path, variant: str) -> dict:
     if provenance and staged and staged != provenance.get("body_spice_sha256"):
         raise SystemExit(f"{report_path}: staged netlist sha256 {staged} differs from deck-provenance.json")
     deck = d / "body.spice"
-    if provenance and deck.is_file() and sha256_file(deck) != provenance.get("body_spice_sha256"):
-        raise SystemExit(f"{deck}: sha256 differs from deck-provenance.json")
+    if provenance and deck.is_file():
+        deck_digest = hashlib.sha256(deck.read_bytes()).hexdigest()
+        if deck_digest != provenance.get("body_spice_sha256"):
+            raise SystemExit(f"{deck}: sha256 differs from deck-provenance.json")
     # Points keep the report's own order (its process-corner order, then
     # supply, then temperature), the order the request declared them in.
     points: dict[str, dict] = {}
@@ -113,8 +132,10 @@ def load_variant(workdir: Path, variant: str) -> dict:
     return {
         "deck_provenance": provenance,
         "staged_deck_sha256": staged,
-        "deck_provenance_tied": bool(provenance and staged and staged == provenance.get("body_spice_sha256")),
-        "report_sha256": sha256_file(report_path),
+        "deck_provenance_tied": bool(
+            provenance and provenance.get("variant") == variant and staged and staged == provenance.get("body_spice_sha256")
+        ),
+        "report_sha256": hashlib.sha256(raw).hexdigest(),
         "status": report["status"],
         "units": {k: report[k] for k in ("corner_count", "passed", "failed", "errored", "inconclusive")},
         "monte_carlo": {k: mc_env.get(k) for k in ("n", "seed", "vary")},
@@ -130,8 +151,10 @@ def load_variant(workdir: Path, variant: str) -> dict:
     }
 
 
-def gate_complete(variant: dict, expected_n: int) -> dict:
+def gate_complete(variant: dict, expected_n: int, *, injected: bool = False) -> dict:
     points, names, units = variant["points"], list(variant["pooled"]), variant["units"]
+    missing = sorted(EXPECTED_POINTS - points.keys())
+    unexpected = sorted(points.keys() - EXPECTED_POINTS)
     ns = {c["n"] for stats in points.values() for c in stats.values()}
     required_rows = set(EXPECTED_ROWS)
     rows_ok = set(names) == required_rows
@@ -140,16 +163,20 @@ def gate_complete(variant: dict, expected_n: int) -> dict:
         if stats.keys() != required_rows or any(c["errored"] or c["inconclusive"] for c in stats.values())
     )
     limits_ok = variant["limits"] == {name: ratified_limits(name) for name in EXPECTED_ROWS}
+    measured = units["passed"] + units["failed"]
+    status_ok = variant["status"] == ("fail" if units["failed"] else "pass")
     ok = (
-        len(points) == EXPECTED_POINTS and rows_ok and not bad_points
+        not missing and not unexpected and rows_ok and not bad_points
         and ns == {expected_n} and (variant.get("monte_carlo") or {}).get("n") == expected_n
         and units["errored"] == 0 and units["inconclusive"] == 0
-        and units["failed"] == 0 and units["passed"] == units["corner_count"]
-        and limits_ok and variant["status"] == "pass"
+        and measured == units["corner_count"] == len(EXPECTED_POINTS) * expected_n
+        and (injected or units["failed"] == 0) and status_ok and limits_ok
     )
     return {
         "ok": ok,
         "points_present": len(points),
+        "missing_points": missing,
+        "unexpected_points": unexpected,
         "n_per_point": sorted(ns),
         "expected_n": expected_n,
         "measurements_present": names,
@@ -168,8 +195,57 @@ def gate_sigma(variant: dict, rows: tuple[str, ...], exactly_zero: bool) -> dict
     per_point = {p: violations(stats) for p, stats in variant["points"].items()}
     bad = {p: v for p, v in per_point.items() if v}
     sigmas = {r: [s[r]["stddev"] for s in variant["points"].values() if r in s and s[r]["stddev"] is not None] for r in rows}
-    return {"ok": not bad and len(variant["points"]) == EXPECTED_POINTS, "rows": list(rows), "violations": bad,
+    return {"ok": not bad and variant["points"].keys() == EXPECTED_POINTS, "rows": list(rows), "violations": bad,
             "max_sigma_over_points": {r: max(v) if v else None for r, v in sigmas.items()}}
+
+
+def run_yield(nominal: Path, control: Path, rows: tuple[str, ...], hashes: dict) -> dict:
+    """Grade the paired reports and reject a replacement during sample derivation."""
+    samples = subprocess.check_output([
+        "klt", "yield-samples", "--format", "json", str(nominal),
+        "--negative-control", str(control), "--measurement", ",".join(rows),
+    ], stderr=subprocess.PIPE)
+    sources = json.loads(samples)["derivation"]
+    if any(sources[role]["content_hash"] != f"sha256:{digest}" for role, digest in hashes.items()):
+        raise ValueError("yield-samples source digest differs from the summarized report")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "samples.json"
+        path.write_bytes(samples)
+        return json.loads(subprocess.check_output(
+            ["klt", "yield", "--format", "json", str(path)], stderr=subprocess.PIPE,
+        ))
+
+
+def gate_negative_control(workdir: Path, variants: dict, gates: dict, name: str) -> dict:
+    rows = INJECTED_ROWS[name]
+    for v in ("mismatch", name):
+        if v not in variants or not gates["complete"][v]["ok"] or not gates["deck_provenance_tied"][v]["ok"]:
+            return {"ok": False, "rows": list(rows), "error": f"{v} missing, incomplete or unverified"}
+    control = variants[name]
+    hashes = {"nominal": variants["mismatch"]["report_sha256"], "negative_control": control["report_sha256"]}
+    try:
+        report = run_yield(workdir / "mismatch" / "report.json", workdir / name / "report.json", rows, hashes)
+        measurements = {m["name"]: m for m in report["measurements"]}
+    except subprocess.CalledProcessError as exc:
+        return {"ok": False, "rows": list(rows), "error": exc.stderr.decode(errors="replace").strip()}
+    except (OSError, ValueError, KeyError) as exc:
+        return {"ok": False, "rows": list(rows), "error": str(exc)}
+
+    # klt yield reads the individual samples, while completeness uses the
+    # rollups. Require the detector to have graded the entire pair.
+    draws = control["units"]["corner_count"]
+    verdicts, incomplete = {}, []
+    for row in rows:
+        nominal = measurements.get(row, {})
+        injected = nominal.get("negative_control") or {}
+        verdicts[row] = injected.get("verdict")
+        if nominal.get("n") != draws or injected.get("n") != draws:
+            incomplete.append(row)
+    return {
+        "ok": not incomplete and control["units"]["failed"] > 0 and all(v == "detected" for v in verdicts.values()),
+        "incomplete_rows": incomplete,
+        "verdicts": verdicts,
+    }
 
 
 def gate_same(variants: dict, field: str, label: str) -> dict:
@@ -189,13 +265,13 @@ def compare_schematic(variant: dict, schematic: dict) -> dict:
         out[m["name"]] = {
             "extracted_mean": p["mean"], "extracted_sigma": p["stddev"], "extracted_n": p["n"],
             "schematic_mean": s["mean"], "schematic_sigma": s["stddev"], "schematic_n": m["n"],
-            "mean_shift": p["mean"] - s["mean"],
-            "sigma_ratio": p["stddev"] / s["stddev"] if s["stddev"] else None,
+            "mean_shift": p["mean"] - s["mean"] if p["mean"] is not None and s["mean"] is not None else None,
+            "sigma_ratio": p["stddev"] / s["stddev"] if p["stddev"] is not None and s["stddev"] else None,
         }
     return out
 
 
-def build(workdir: Path, schematic_yield: Path | None, expected_n: int = DEFAULT_N) -> dict:
+def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIGN_N) -> dict:
     variants = {v: d for v in VARIANTS if (d := load_variant(workdir, v))}
     duts = {}
     for v, d in variants.items():
@@ -204,13 +280,16 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = DEFAULT
         if all(isinstance(value, str) and value.strip() for value in identity.values()):
             duts[v] = identity
     gates = {
-        "complete": {v: gate_complete(d, expected_n) for v, d in variants.items()},
+        "complete": {v: gate_complete(d, expected_n, injected=v in INJECTED_ROWS) for v, d in variants.items()},
         "deck_provenance_tied": {
             v: {"ok": v in duts and d["deck_provenance_tied"] and duts[v]["dut_provenance_class"] == "extracted",
                 "dut": (d["deck_provenance"] or {}).get("dut"), "dut_sha256": (d["deck_provenance"] or {}).get("dut_sha256"),
                 "staged_deck_sha256": d["staged_deck_sha256"]}
             for v, d in variants.items()
         },
+    }
+    gates["negative_control"] = {
+        v: gate_negative_control(workdir, variants, gates, v) for v in INJECTED_ROWS if v in variants
     }
     if "control" in variants:
         gates["control_sigma_zero"] = gate_sigma(variants["control"], EXPECTED_ROWS, True)
@@ -231,17 +310,18 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = DEFAULT
         "gates": gates,
     }
     if schematic_yield and "mismatch" in variants:
+        raw = schematic_yield.read_bytes()
         out["pooled_vs_schematic"] = {
             "schematic_report": schematic_yield.name,
-            "schematic_report_sha256": sha256_file(schematic_yield),
-            "mismatch": compare_schematic(variants["mismatch"], json.loads(schematic_yield.read_text())),
+            "schematic_report_sha256": hashlib.sha256(raw).hexdigest(),
+            "mismatch": compare_schematic(variants["mismatch"], json.loads(raw)),
         }
     evaluated = [g for k in PER_VARIANT_GATES for g in gates[k].values()] + [
         g for k, g in gates.items() if k not in PER_VARIANT_GATES
     ]
-    # A pilot (some variants absent) can show every gate it has passing; it is
-    # still not a campaign, so the overall verdict needs all four variants.
-    out["all_gates_pass"] = set(variants) == set(VARIANTS) and all(g["ok"] for g in evaluated)
+    out["all_gates_pass"] = expected_n == CAMPAIGN_N and set(variants) == set(VARIANTS) and all(
+        g["ok"] for g in evaluated
+    )
     return out
 
 
@@ -250,8 +330,8 @@ def main(argv=None) -> int:
     ap.add_argument("workdir", type=Path)
     ap.add_argument("--schematic-yield", type=Path, default=HERE / "results" / "20261105-n100" / "yield.json",
                     help="committed `klt yield` report to compare pooled figures with")
-    ap.add_argument("--expected-n", type=int, default=DEFAULT_N,
-                    help="samples per point every variant must show (default: the campaign's 100)")
+    ap.add_argument("--expected-n", type=int, default=CAMPAIGN_N,
+                    help="samples per point for individual gates (only N=100 can pass the campaign)")
     ap.add_argument("-o", "--output", type=Path, help="write here instead of stdout")
     args = ap.parse_args(argv)
     doc = build(args.workdir, args.schematic_yield, args.expected_n)
