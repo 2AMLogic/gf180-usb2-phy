@@ -11,9 +11,12 @@ import hashlib
 import importlib.util
 import io
 import json
+import math
+import statistics
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
@@ -22,6 +25,8 @@ SCRIPT = REPO / "sim" / "diff-receiver-mc" / "summarize.py"
 _spec = importlib.util.spec_from_file_location("diff_receiver_mc_summarize", SCRIPT)
 summ = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(summ)
+
+from harness import mc_requests, testbench
 
 ROWS = ("vth_cm080_mv", "vth_cm165_mv", "vth_cm250_mv", "hi_cm080", "lo_cm080", "hi_cm165", "lo_cm165", "hi_cm250", "lo_cm250")
 NON_VTH = ROWS[3:]
@@ -32,6 +37,12 @@ TARGETS = {
     "degraded": {r for r in ROWS if r.startswith(("vth_", "lo_"))},
     "degraded_neg": {r for r in ROWS if r.startswith("hi_")},
 }
+MODEL_SHA256 = hashlib.sha256(b"expected gf180 model library").hexdigest()
+BENCH = REPO / "sim" / "diff-receiver-sensitivity"
+REQUEST = mc_requests.build_request(
+    testbench.load(BENCH), SimpleNamespace(variant="gf180mcuD"),
+    json.loads((BENCH / "testbench" / "tb.json").read_bytes()), 100, 20261017,
+)
 
 
 def points_45():
@@ -44,7 +55,7 @@ def draw(pid, i, k, status):
     return {
         "corner_id": f"{pid}/mc{k}", "process": process, "supply_v": {"vsup": float(volts[:-1])},
         "temperature_c": float(temp[:-1]), "status": status, "runtime_s": 0.2,
-        "measurements": {"vth_cm080_mv": {"value": -0.02}},
+        "measurements": [],
         "monte_carlo": {
             "sample_index": k, "seed": 1000 * i + k + 1, "process_seed": i + 1, "mismatch_seed": k + 1,
         },
@@ -56,7 +67,7 @@ def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=R
     """A `klt sim --format json` MC report with ``sigma[name]`` (sample sigma) at every point."""
     sigma = sigma or {}
     point_ids = point_ids if point_ids is not None else points_45()
-    limits = limits if limits is not None else {r: summ.ratified_limits(r) for r in rows}
+    limits = limits if limits is not None else {r: summ.EXPECTED_LIMITS[r] for r in rows}
     measurements = [{"name": r, "unit": None, "limits": limits[r], "status": "pass", "monte_carlo": {
         "n": n * len(point_ids), "errored": 0, "inconclusive": 0, "mean": -0.02, "stddev": sigma.get(r, 0.0),
         "min": -0.03, "max": -0.01,
@@ -64,6 +75,15 @@ def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=R
                        "stddev": sigma.get(r, 0.0), "min": -0.03, "max": -0.01} for pid in point_ids]}}
         for r in rows]
     corners = [draw(pid, i, k, status) for i, pid in enumerate(point_ids) for k in range(n)]
+    for corner in corners:
+        index = corner["monte_carlo"]["sample_index"]
+        for row in rows:
+            center = -0.02 if row.startswith("vth_") else 0.975 if row.startswith("hi_") else 0.025
+            spread = sigma.get(row, 0.0) * math.sqrt((n - 1) / n)
+            value = center + (-spread if index % 2 == 0 else spread)
+            corner["measurements"].append({
+                "name": row, "value": value if status != "error" else None, "status": status,
+            })
     return {
         "netlist": {"path": None, "scope": "external"},
         "status": status,
@@ -92,12 +112,11 @@ def write_worker_evidence(d: Path, job: dict, draws: list[dict], digest: str, *,
             "sample_index": draw["monte_carlo"]["sample_index"],
         } for draw in draws]}
     else:
-        req = {"corners": {"process": [
-            {"name": name, "sections": sections} for name, sections in summ.EXPECTED_SECTIONS.items()
-        ]}}
+        req = {"corners": REQUEST["corners"]}
+    req.update(measurements=REQUEST["measurements"], models=REQUEST["models"])
     (path / "request.json").write_text(json.dumps(req))
     (path / "report.json").write_text(json.dumps({
-        "environment": {"netlist_sha256": digest},
+        "environment": {"netlist_sha256": digest, "models_lib_sha256": MODEL_SHA256},
         "corners": draws,
     }))
     return path
@@ -116,7 +135,7 @@ def write_variant(work: Path, variant: str, rep: dict, staged="match", dut=DUT) 
         digest = hashlib.sha256((d / "body.spice").read_bytes()).hexdigest()
         (d / "deck-provenance.json").write_text(json.dumps({
             "variant": variant, "dut": dut, "dut_sha256": f"sha-of-{dut}", "dut_provenance_class": "extracted",
-            "body_spice_sha256": digest,
+            "body_spice_sha256": digest, "models_lib_sha256": MODEL_SHA256,
         }))
         rep["environment"]["netlist_sha256"] = digest if staged == "match" else staged
         remote = rep["environment"].get("remote") or {}
@@ -149,17 +168,18 @@ def campaign(work: Path, **overrides):
 
 
 class LoadVariantTest(unittest.TestCase):
-    def test_per_point_stats_come_from_by_corner_and_pooled_from_rollup(self):
+    def test_per_point_and_pooled_stats_come_from_draws(self):
         rep = report(n=4, sigma=VTH_SIGMA)
         rep["environment"]["remote"]["fleet"].append(None)
         v = load(rep, staged=None)
         self.assertEqual(points_45(), list(v["points"]))
         self.assertEqual(ROWS, tuple(v["pooled"]))
-        self.assertEqual(0.006, v["points"][POINT0]["vth_cm080_mv"]["stddev"])
+        self.assertAlmostEqual(0.006, v["points"][POINT0]["vth_cm080_mv"]["stddev"])
         self.assertEqual(0.0, v["points"][POINT0]["hi_cm080"]["stddev"])
         self.assertEqual(4, v["points"][POINT0]["vth_cm080_mv"]["n"])
         self.assertEqual(180, v["pooled"]["vth_cm080_mv"]["n"])
-        self.assertEqual(0.006, v["pooled"]["vth_cm080_mv"]["stddev"])
+        values = [c["measurements"][0]["value"] for c in rep["corners"]]
+        self.assertEqual(statistics.stdev(values), v["pooled"]["vth_cm080_mv"]["stddev"])
         self.assertEqual({"min": 0.2, "max": 0.2}, v["unit_runtime_s"])
         self.assertEqual([("klt-sim-0", "done", 12)], [(j["job_id"], j["state"], j["elapsed_seconds"]) for j in v["jobs"]])
         self.assertEqual(2, v["reported_shards"])
@@ -261,14 +281,15 @@ class GateCompleteTest(unittest.TestCase):
 
     def test_errored_unit_fails_and_names_the_point(self):
         rep = report()
-        rep["errored"] = 3
-        rep["measurements"][0]["monte_carlo"]["by_corner"][44]["errored"] = 1
+        rep["corners"][-1]["status"] = "error"
+        rep["corners"][-1]["measurements"][0].update(status="error", value=None)
         g = summ.gate_complete(load(rep), 100)
         self.assertFalse(g["ok"])
+        self.assertEqual(1, g["units"]["errored"])
         self.assertEqual([POINT44], g["points_incomplete_or_errored"])
 
     def test_widened_limit_fails(self):
-        limits = {r: summ.ratified_limits(r) for r in ROWS}
+        limits = summ.EXPECTED_LIMITS.copy()
         limits["vth_cm080_mv"] = {"min": -0.25, "max": 0.25}
         g = summ.gate_complete(load(report(limits=limits)), 100)
         self.assertFalse(g["ok"])
@@ -296,9 +317,9 @@ class GateCompleteTest(unittest.TestCase):
         self.assertFalse(summ.gate_complete(load(rep), 4)["ok"])
 
     def test_ratified_limits_are_tb_checks_divided_by_scale(self):
-        self.assertEqual({"min": -0.2, "max": 0.2}, summ.ratified_limits("vth_cm080_mv"))
-        self.assertEqual({"min": 0.9, "max": 1.05}, summ.ratified_limits("hi_cm080"))
-        self.assertEqual({"min": -0.05, "max": 0.1}, summ.ratified_limits("lo_cm250"))
+        self.assertEqual({"min": -0.2, "max": 0.2}, summ.EXPECTED_LIMITS["vth_cm080_mv"])
+        self.assertEqual({"min": 0.9, "max": 1.05}, summ.EXPECTED_LIMITS["hi_cm080"])
+        self.assertEqual({"min": -0.05, "max": 0.1}, summ.EXPECTED_LIMITS["lo_cm250"])
 
 
 class GateSigmaTest(unittest.TestCase):
@@ -319,7 +340,7 @@ class GateSigmaTest(unittest.TestCase):
         self.assertFalse(g["ok"])
         self.assertEqual(points_45(), list(g["violations"]))
         self.assertEqual(["lo_cm250"], g["violations"][POINT0])
-        self.assertEqual(1e-13, g["max_sigma_over_points"]["lo_cm250"])
+        self.assertGreater(g["max_sigma_over_points"]["lo_cm250"], 0.0)
 
     def test_mismatch_requires_positive_sigma_on_vth_rows_only(self):
         v = load(report(sigma=VTH_SIGMA))
@@ -390,11 +411,24 @@ class BuildTest(unittest.TestCase):
                 self.assertTrue(doc["gates"]["negative_control"][v]["ok"])
                 self.assertEqual({r: "detected" for r in rows}, doc["gates"]["negative_control"][v]["verdicts"])
             c = doc["pooled_vs_schematic"]["mismatch"]["vth_cm080_mv"]
-            self.assertEqual(0.0, c["mean_shift"])
-            self.assertEqual(1.2, c["sigma_ratio"])
+            self.assertAlmostEqual(0.0, c["mean_shift"])
+            self.assertAlmostEqual(1.2 * math.sqrt(45 * 99 / 4499), c["sigma_ratio"])
             self.assertEqual((4500, 4500), (c["schematic_n"], c["extracted_n"]))
             self.assertEqual(hashlib.sha256((work / "yield.json").read_bytes()).hexdigest(),
                              doc["pooled_vs_schematic"]["schematic_report_sha256"])
+
+    def test_partial_schematic_comparison_lists_missing_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            write_variant(work, "mismatch", report(n=2, sigma=VTH_SIGMA))
+            schematic = self.schematic(work)
+            baseline = json.loads(schematic.read_bytes())
+            baseline["measurements"] = baseline["measurements"][:1]
+            schematic.write_text(json.dumps(baseline))
+
+            comparison = summ.build(work, schematic)["pooled_vs_schematic"]
+            self.assertEqual({ROWS[0]}, comparison["mismatch"].keys())
+            self.assertEqual(sorted(ROWS[1:]), comparison["missing_rows"])
 
     def test_one_bad_variant_fails_the_whole(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -747,6 +781,114 @@ class BuildTest(unittest.TestCase):
                 self.assertFalse(doc["gates"]["process_sections"]["control"]["ok"])
                 self.assertEqual(100, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
 
+    def test_worker_measurement_cards_must_probe_the_expected_receiver(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            for row, correct, wrong in (
+                ("vth_cm165_mv", "v(rxd2)", "v(rxd1)"),
+                ("hi_cm250", "v(n3)", "v(n1)"),
+                ("lo_cm165", "v(n2)", "v(n1)"),
+            ):
+                with self.subTest(row=row):
+                    req_path = work / "control/fleet/klt-sim-0/request.json"
+                    original = req_path.read_bytes()
+                    req = json.loads(original)
+                    measurement = next(m for m in req["measurements"] if m["name"] == row)
+                    self.assertIn(correct, measurement["spice"])
+                    measurement["spice"] = measurement["spice"].replace(correct, wrong)
+                    req_path.write_text(json.dumps(req))
+
+                    doc = summ.build(work, None)
+                    self.assertFalse(doc["all_gates_pass"])
+                    self.assertFalse(doc["gates"]["measurement_definitions"]["control"]["ok"])
+                    self.assertTrue(doc["gates"]["process_sections"]["control"]["ok"])
+                    self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
+                    req_path.write_bytes(original)
+
+    def test_one_shard_with_a_different_model_library_fails_the_campaign(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            variant_dir = work / "control"
+            report_path = variant_dir / "report.json"
+            rep = json.loads(report_path.read_bytes())
+            fleet = rep["environment"]["remote"]["fleet"]
+            fleet.append({**fleet[0], "job_id": "klt-sim-1"})
+            rep["environment"]["models_lib_sha256"] = MODEL_SHA256
+            report_path.write_text(json.dumps(rep))
+            digest = rep["environment"]["netlist_sha256"]
+            first = write_worker_evidence(variant_dir, fleet[0], rep["corners"][:-900], digest, explicit=True)
+            second = write_worker_evidence(variant_dir, fleet[1], rep["corners"][-900:], digest, explicit=True)
+            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+
+            worker_path = second / "report.json"
+            worker = json.loads(worker_path.read_bytes())
+            wrong_model = hashlib.sha256(b"altered FF model card").hexdigest()
+            worker["environment"]["models_lib_sha256"] = wrong_model
+            worker_path.write_text(json.dumps(worker))
+
+            doc = summ.build(work, None)
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertTrue(doc["gates"]["fleet_provenance"]["control"]["ok"])
+            self.assertTrue(doc["gates"]["process_sections"]["control"]["ok"])
+            gate = doc["gates"]["model_library"]["control"]
+            self.assertFalse(gate["ok"])
+            self.assertEqual(MODEL_SHA256, gate["expected_models_lib_sha256"])
+            self.assertEqual({"klt-sim-0": MODEL_SHA256, "klt-sim-1": wrong_model},
+                             gate["worker_models_lib_sha256_by_job"])
+
+            # Agreement within a variant cannot substitute for a common model
+            # across the four variants.
+            worker_path = first / "report.json"
+            worker = json.loads(worker_path.read_bytes())
+            worker["environment"]["models_lib_sha256"] = wrong_model
+            worker_path.write_text(json.dumps(worker))
+            path = variant_dir / "deck-provenance.json"
+            provenance = json.loads(path.read_bytes())
+            provenance["models_lib_sha256"] = wrong_model
+            path.write_text(json.dumps(provenance))
+            doc = summ.build(work, None)
+            self.assertTrue(doc["gates"]["model_library"]["control"]["ok"])
+            self.assertFalse(doc["gates"]["same_models_lib_all_variants"]["ok"])
+            self.assertFalse(doc["all_gates_pass"])
+
+    def test_missing_expected_library_keeps_partial_statistics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            write_variant(work, "control", report(n=2, point_ids=[POINT0]))
+            path = work / "control" / "deck-provenance.json"
+            provenance = json.loads(path.read_bytes())
+            del provenance["models_lib_sha256"]
+            path.write_text(json.dumps(provenance))
+
+            doc = summ.build(work, None, 2)
+            self.assertFalse(doc["gates"]["model_library"]["control"]["ok"])
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertEqual(2, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
+
+    def test_zeroed_rollup_cannot_hide_spread_in_verified_control_draws(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            row = "hi_cm080"
+            campaign(work, control={"sigma": {row: 0.004}})
+            path = work / "control" / "report.json"
+            control = json.loads(path.read_bytes())
+            rollup = next(m["monte_carlo"] for m in control["measurements"] if m["name"] == row)
+            rollup.update(mean=0.99, stddev=0.0)
+            for point in rollup["by_corner"]:
+                point.update(mean=0.99, stddev=0.0)
+            path.write_text(json.dumps(control))
+
+            out = work / "summary.json"
+            self.assertEqual(1, summ.main([str(work), "-o", str(out)]))
+            doc = json.loads(out.read_bytes())
+            self.assertTrue(doc["gates"]["fleet_provenance"]["control"]["worker_draws_cover_report"])
+            self.assertEqual([row], doc["gates"]["control_sigma_zero"]["violations"][POINT0])
+            stats = doc["variants"]["control"]
+            self.assertAlmostEqual(0.004, stats["points"][POINT0][row]["stddev"])
+            self.assertAlmostEqual(0.975, stats["pooled"][row]["mean"])
+
     def test_all_shards_must_account_for_the_collected_draws(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -826,12 +968,6 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             rep = report(n=2, status="error")
-            rep.update(failed=0, errored=90)
-            for m in rep["measurements"]:
-                mc = m["monte_carlo"]
-                mc.update(n=0, errored=90, mean=None, stddev=None, min=None, max=None)
-                for point in mc["by_corner"]:
-                    point.update(n=0, errored=2, mean=None, stddev=None, min=None, max=None)
             write_variant(work, "mismatch", rep)
             out = work / "summary.json"
             self.assertEqual(1, summ.main([str(work), "-o", str(out)]))
@@ -854,9 +990,7 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(["hi_cm080"], written["gates"]["control_sigma_zero"]["violations"][POINT0])
             self.assertEqual(64, len(written["variants"]["control"]["report_sha256"]))
             self.assertEqual(100, written["expected_n"])
-            clean = report()
-            clean["environment"]["netlist_sha256"] = written["variants"]["control"]["client_deck_sha256"]
-            (work / "control" / "report.json").write_text(json.dumps(clean))
+            write_variant(work, "control", report())
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(0, summ.main([str(work)]))
 

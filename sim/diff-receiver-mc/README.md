@@ -33,25 +33,29 @@ python3 sim/diff-receiver-mc/build_requests.py "$WORK" --n 100 \
   --dut layout/analog/extracted/differential_receiver_parasitic_reordered.spice
 ```
 
-Each variant directory gets `deck-provenance.json` (DUT path and sha256, and the
-sha256 of the generated `body.spice`). With klt 0.9.2 the client report's
+Each variant directory gets `deck-provenance.json` (DUT path and sha256,
+generated `body.spice` sha256, and the expected PDK model library sha256).
+With klt 0.9.2 the client report's
 `environment.netlist_sha256` describes the client's deck. In an attach it
 hashes the file present at collection time. To prove what ran, the summary
 checks the deck digest from each job's own worker report against the sidecar.
 
 `summarize.py WORKDIR --expected-n 100 -o summary.json` derives the committed
 per-point document from the four `report.json` files: for each variant, the
-provenance and report sha256, then n / mean / sample sigma / min / max per PVT
-point and measurement as the report's `monte_carlo.by_corner` already has them
-(the raw reports are tens of MB and are not committed), the pooled roll-up
-beside the schematic `results/20261105-n100/yield.json`, and the issue #579
-gates. Each variant must cover the exact 45-point request grid at the expected
-N with all nine measurements and limits from `tb.json`. The summarizer checks
-the inputs and outputs collected for each named batch job. Its uploaded
-request must select the builder's model sections for every process corner,
-including the expanded points sent to shards. The worker reports must account
-for every collected draw exactly once, including its seeds and measurements.
-The summary records the job request and report digests for audit.
+provenance and report sha256, then n / mean / sample sigma / min / max from the
+draws for each PVT point and measurement. It also shows pooled statistics
+beside the schematic `results/20261105-n100/yield.json` and records the issue
+#579 gates. A partial `--schematic-yield` comparison lists the missing rows.
+
+Each variant must cover the exact 45-point request grid at the expected N
+with all nine measurements and limits from `tb.json`. Each uploaded request
+must use the builder's SPICE measurement definitions and process sections,
+including the expanded points sent to shards. Each worker's resolved model
+library digest must match the expected digest recorded before the run.
+The same expected digest applies across variants. The worker reports must
+account for every collected draw exactly once, including its seeds, status
+and measurements. The summary records each job's request, report and model
+library digests for audit.
 
 In klt 0.9.2 the job IDs cover the draws dispatched in that invocation.
 On a resume, `environment.resume.resumed_corners` counts draws
@@ -80,8 +84,9 @@ records `klt yield`'s detection verdicts. It requires `detected` on all six
 `degraded_neg`. Only a complete N=100 campaign with every gate passing exits
 0. A smaller `--expected-n` evaluates pilot coverage and still exits 1.
 
-The December pilot and partial N=100 summaries in the attempts table predate
-the mismatch-strength, draw-seed, worker-deck and process-section checks.
+The December pilot and partial N=100 summaries in the attempts table use the
+checks available at the time. Reports from a build without the expected
+model digest still yield per-point diagnostics and leave the model gate open.
 
 ## Run (fleet only)
 

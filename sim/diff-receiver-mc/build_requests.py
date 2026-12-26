@@ -38,6 +38,7 @@ editing the testbench; without it the bench's own schematic netlist is used.
 Each variant directory also gets ``deck-provenance.json``, which ties the DUT's
 path and sha256 to the sha256 of the generated ``body.spice``: the DUT is
 inlined, so a `klt` report alone does not say which netlist was simulated.
+It also records the expected PDK model library digest.
 """
 from __future__ import annotations
 
@@ -111,6 +112,7 @@ def main(argv=None) -> int:
 
     tb = tb_mod.load(SOURCE_TB, dut=args.dut)
     pdk = find_pdk()
+    models_lib_sha256 = hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest()
     manifest = json.loads((SOURCE_TB / "testbench" / "tb.json").read_text())
     for variant, (switch, offset_v) in VARIANTS.items():
         if args.variant and variant not in args.variant:
@@ -125,6 +127,7 @@ def main(argv=None) -> int:
             "dut_sha256": tb.dut_sha256,
             "dut_provenance_class": tb.dut_provenance_class,
             "body_spice_sha256": hashlib.sha256(deck.encode()).hexdigest(),
+            "models_lib_sha256": models_lib_sha256,
         }
         (d / "deck-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         (d / "request.json").write_text(

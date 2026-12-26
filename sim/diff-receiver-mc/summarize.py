@@ -10,9 +10,8 @@ go in ``<variant>/fleet/<job_id>/{request,report}.json``. A full report is tens 
 reports are not committed; this writes the compact document that is. For every
 variant it records the DUT provenance and the report's sha256, then for each
 of the 45 PVT points and each measurement the n, mean, sample sigma, min and
-max that the report already carries in ``measurements[].monte_carlo.by_corner``.
-The pooled figures are the same report's ``monte_carlo`` roll-up over all
-points. ``--schematic-yield`` sets them beside a committed ``klt yield``
+max calculated from the individual draws. ``--schematic-yield`` sets the
+pooled figures beside a committed ``klt yield``
 report's ``distribution`` block.
 
 The ``gates`` block is the issue #579 acceptance criteria, evaluated on
@@ -31,6 +30,11 @@ so a report carrying fewer rows cannot pass by its own account:
   every draw exactly once, and no draws come from a client checkpoint.
 * ``process_sections`` (per variant): the executed requests select the
   builder's model-section bundle for each process corner.
+* ``measurement_definitions`` (per variant): the executed requests use all
+  nine measurement cards and their limits from the request builder.
+* ``model_library`` (per variant): every worker resolved the model library
+  with the digest recorded by the builder. The expected digest also agrees
+  across variants (``same_models_lib_all_variants``).
 * ``negative_control``: compare each injected control with mismatch using
   ``klt yield-samples`` and ``klt yield`` (requires klayout-tools[yield]).
   Require detection on all threshold and low rows for ``degraded`` and
@@ -54,7 +58,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -68,18 +74,21 @@ sys.path.insert(0, str(SIM))
 from harness import corners, mc_requests  # noqa: E402
 
 VARIANTS = ("mismatch", "control", "degraded", "degraded_neg")
-INPUT_GATES = ("complete", "deck_provenance_tied", "fleet_provenance", "process_sections")
+INPUT_GATES = ("complete", "deck_provenance_tied", "fleet_provenance", "process_sections",
+               "measurement_definitions", "model_library")
 PER_VARIANT_GATES = (*INPUT_GATES, "negative_control")
-CAMPAIGN_GATES = ("same_dut_all_variants", "same_n_all_variants", "same_seed_all_variants",
+CAMPAIGN_GATES = ("same_dut_all_variants", "same_models_lib_all_variants",
+                  "same_n_all_variants", "same_seed_all_variants",
                   "same_draw_seeds_all_variants")
 CAMPAIGN_N = 100
-STAT_KEYS = ("n", "errored", "inconclusive", "mean", "stddev", "min", "max")
 
 
 # The nine ratified rows, pinned here rather than read off a report: a report
 # carrying fewer measurements must not be "complete" by its own account.
 _TB = json.loads((SIM / "diff-receiver-sensitivity" / "testbench" / "tb.json").read_text())
 EXPECTED_ROWS = tuple(_TB["checks"])
+EXPECTED_MEASUREMENTS = mc_requests.measurement_definitions(_TB)
+EXPECTED_LIMITS = {m["name"]: m["limits"] for m in EXPECTED_MEASUREMENTS}
 VTH_ROWS = tuple(r for r in EXPECTED_ROWS if r.startswith("vth_"))
 INJECTED_ROWS = {
     "degraded": tuple(r for r in EXPECTED_ROWS if r.startswith(("vth_", "lo_"))),
@@ -102,16 +111,10 @@ EXPECTED_GRID = {
 EXPECTED_POINTS = EXPECTED_GRID.keys()
 
 JOB_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 # These fields survive klt's assembly of the collected draws. Artifact paths
 # and diagnostics can be rewritten during collection.
 DRAW_FIELDS = ("process", "supply_v", "temperature_c", "monte_carlo", "status", "measurements")
-
-
-def ratified_limits(name: str) -> dict:
-    """The tb.json check for ``name`` with ``scale`` divided out, as klt reports it."""
-    scale = _TB["klt_measure"][name].get("scale", 1.0)
-    check = _TB["checks"][name]
-    return {"min": check["min"] / scale, "max": check["max"] / scale}
 
 
 def summarize_monte_carlo(variant: str, settings: dict, draws: list[dict]) -> dict:
@@ -248,9 +251,17 @@ def summarize_fleet(variant_dir: Path, fleet: list, draws: list[dict]) -> tuple[
         request, request_sha = read_job_evidence(path / "request.json")
         worker, report_sha = read_job_evidence(path / "report.json")
         environment = worker.get("environment")
+        if not isinstance(environment, dict):
+            environment = {}
         worker_draws = worker.get("corners")
+        measurements = request.get("measurements")
         record.update(request_sha256=request_sha, report_sha256=report_sha,
-                      netlist_sha256=environment.get("netlist_sha256") if isinstance(environment, dict) else None,
+                      netlist_sha256=environment.get("netlist_sha256"),
+                      models_lib_sha256=environment.get("models_lib_sha256"),
+                      measurement_definitions_match=(
+                          isinstance(measurements, list) and len(measurements) == len(EXPECTED_MEASUREMENTS)
+                          and all(m in measurements for m in EXPECTED_MEASUREMENTS)
+                      ),
                       worker_draws=0, matching_draws=0, process_sections_match=False)
         if not isinstance(worker_draws, list) or any(not isinstance(draw, dict) for draw in worker_draws):
             continue
@@ -268,6 +279,42 @@ def summarize_fleet(variant_dir: Path, fleet: list, draws: list[dict]) -> tuple[
     return jobs, all_covered
 
 
+def sample_statistics(samples: list, row: str) -> dict:
+    values = []
+    inconclusive = 0
+    for corner_status, measurements in samples:
+        result = measurements.get(row, {})
+        measurement_status = result.get("status")
+        value = result.get("value")
+        if corner_status == "inconclusive" or measurement_status == "inconclusive":
+            inconclusive += 1
+        elif measurement_status in ("pass", "fail") and type(value) in (int, float) and math.isfinite(value):
+            values.append(value)
+    n = len(values)
+    return {
+        "n": n, "errored": len(samples) - n - inconclusive, "inconclusive": inconclusive,
+        "mean": statistics.fmean(values) if n else None,
+        "stddev": statistics.stdev(values) if n >= 2 else None,
+        "min": min(values, default=None), "max": max(values, default=None),
+    }
+
+
+def summarize_statistics(draws: list[dict], rows: dict) -> tuple[dict, dict]:
+    """Summarize the same draws that the fleet gate matches to worker reports."""
+    groups = {}
+    for draw in draws:
+        corner_id = draw.get("corner_id")
+        if not isinstance(corner_id, str):
+            continue
+        point = corner_id.rpartition("/mc")[0] or corner_id
+        measurements = {m["name"]: m for m in draw.get("measurements", [])}
+        groups.setdefault(point, []).append((draw.get("status"), measurements))
+    samples = [sample for group in groups.values() for sample in group]
+    points = {point: {row: sample_statistics(group, row) for row in rows} for point, group in groups.items()}
+    pooled = {row: sample_statistics(samples, row) for row in rows}
+    return points, pooled
+
+
 def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> dict:
     d = workdir / variant
     report_path, prov_path = d / "report.json", d / "deck-provenance.json"
@@ -280,17 +327,10 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
     # report shows which deck the corresponding job actually read.
     environment = report.get("environment") or {}
     deck = d / "body.spice"
-    # Points keep the report's own order (its process-corner order, then
-    # supply, then temperature), the order the request declared them in.
-    points: dict[str, dict] = {}
-    pooled, limits = {}, {}
-    for m in report["measurements"]:
-        mc = m["monte_carlo"]
-        pooled[m["name"]] = {k: mc[k] for k in STAT_KEYS}
-        limits[m["name"]] = m["limits"]
-        for c in mc["by_corner"]:
-            points.setdefault(c["corner_id"], {})[m["name"]] = {k: c[k] for k in STAT_KEYS}
     draws = report["corners"]
+    limits = {m["name"]: m["limits"] for m in report["measurements"]}
+    points, pooled = summarize_statistics(draws, limits)
+    counts = Counter(draw.get("status") for draw in draws)
     runtimes = [c["runtime_s"] for c in draws if c.get("runtime_s") is not None]
     # klt reports a single job in remote or a list in remote.fleet.
     remote = environment.get("remote")
@@ -309,7 +349,8 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
         "local_deck_sha256": hashlib.sha256(deck.read_bytes()).hexdigest() if deck.is_file() else None,
         "report_sha256": hashlib.sha256(raw).hexdigest(),
         "status": report["status"],
-        "units": {k: report[k] for k in ("corner_count", "passed", "failed", "errored", "inconclusive")},
+        "units": {"corner_count": len(draws), "passed": counts["pass"], "failed": counts["fail"],
+                  "errored": counts["error"], "inconclusive": counts["inconclusive"]},
         "monte_carlo": summarize_monte_carlo(variant, environment.get("monte_carlo") or {}, draws),
         "draw_seeds": summarize_draw_seeds(draws, expected_n),
         "klt_version": (report.get("provenance") or {}).get("klt_version"),
@@ -338,7 +379,7 @@ def gate_complete(variant: dict, expected_n: int, *, injected: bool = False) -> 
         p for p, stats in points.items()
         if stats.keys() != required_rows or any(c["errored"] or c["inconclusive"] for c in stats.values())
     )
-    limits_ok = variant["limits"] == {name: ratified_limits(name) for name in EXPECTED_ROWS}
+    limits_ok = variant["limits"] == EXPECTED_LIMITS
     measured = units["passed"] + units["failed"]
     status_ok = variant["status"] == ("fail" if units["failed"] else "pass")
     monte_carlo = variant["monte_carlo"]
@@ -405,7 +446,7 @@ def gate_deck_provenance(name: str, variant: dict) -> dict:
         "ok": (
             provenance.get("variant") == name and provenance.get("dut_provenance_class") == "extracted"
             and all(isinstance(provenance.get(k), str) and provenance[k].strip() for k in ("dut", "dut_sha256"))
-            and isinstance(expected, str) and re.fullmatch(r"[0-9a-f]{64}", expected) is not None
+            and isinstance(expected, str) and SHA256.fullmatch(expected) is not None
             and client == expected and local in (None, expected)
             and variant["worker_draws_cover_report"] and all(digest == expected for digest in jobs.values())
         ),
@@ -416,13 +457,23 @@ def gate_deck_provenance(name: str, variant: dict) -> dict:
     }
 
 
-def gate_process_sections(variant: dict) -> dict:
-    jobs = variant["jobs"]
-    unverified = [job["job_id"] for job in jobs if not job.get("process_sections_match")]
+def gate_worker_request(variant: dict, match_field: str) -> dict:
+    unverified = [job["job_id"] for job in variant["jobs"] if not job.get(match_field)]
     return {
         "ok": variant["worker_draws_cover_report"] and not unverified,
-        "expected_sections": EXPECTED_SECTIONS,
         "unverified_job_ids": unverified,
+    }
+
+
+def gate_model_library(variant: dict) -> dict:
+    expected = (variant["deck_provenance"] or {}).get("models_lib_sha256")
+    jobs = {job["job_id"]: job.get("models_lib_sha256") for job in variant["jobs"]
+            if isinstance(job["job_id"], str)}
+    return {
+        "ok": (variant["worker_draws_cover_report"] and isinstance(expected, str)
+               and SHA256.fullmatch(expected) is not None and all(digest == expected for digest in jobs.values())),
+        "expected_models_lib_sha256": expected,
+        "worker_models_lib_sha256_by_job": jobs,
     }
 
 
@@ -469,8 +520,7 @@ def gate_negative_control(workdir: Path, variants: dict, gates: dict, name: str)
     except (OSError, ValueError, KeyError) as exc:
         return {"ok": False, "rows": list(rows), "error": str(exc)}
 
-    # klt yield reads the individual samples, while completeness uses the
-    # rollups. Require the detector to have graded the entire pair.
+    # Require the detector to have graded the entire pair.
     draws = control["units"]["corner_count"]
     verdicts, incomplete = {}, []
     for row in rows:
@@ -521,7 +571,14 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         "complete": {v: gate_complete(d, expected_n, injected=v in INJECTED_ROWS) for v, d in variants.items()},
         "fleet_provenance": {v: gate_fleet_provenance(d) for v, d in variants.items()},
         "deck_provenance_tied": {v: gate_deck_provenance(v, d) for v, d in variants.items()},
-        "process_sections": {v: gate_process_sections(d) for v, d in variants.items()},
+        "process_sections": {
+            v: {**gate_worker_request(d, "process_sections_match"), "expected_sections": EXPECTED_SECTIONS}
+            for v, d in variants.items()
+        },
+        "measurement_definitions": {
+            v: gate_worker_request(d, "measurement_definitions_match") for v, d in variants.items()
+        },
+        "model_library": {v: gate_model_library(d) for v, d in variants.items()},
     }
     gates["negative_control"] = {
         v: gate_negative_control(workdir, variants, gates, v) for v in INJECTED_ROWS if v in variants
@@ -534,6 +591,12 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
     gates["same_dut_all_variants"] = {
         "ok": len(duts) == len(variants) and len(distinct_duts) == 1, "what": "DUT path, sha256 and provenance class",
         "distinct_duts": sorted(distinct_duts),
+    }
+    models_by_variant = {v: g["expected_models_lib_sha256"] for v, g in gates["model_library"].items()}
+    gates["same_models_lib_all_variants"] = {
+        "ok": (all(isinstance(digest, str) and SHA256.fullmatch(digest) for digest in models_by_variant.values())
+               and len(set(models_by_variant.values())) == 1),
+        "sha256_by_variant": models_by_variant,
     }
     gates["same_n_all_variants"] = gate_same(variants, "n", "samples per point (environment.monte_carlo.n)")
     gates["same_seed_all_variants"] = gate_same(variants, "seed", "Monte Carlo seed (environment.monte_carlo.seed)")
@@ -552,10 +615,12 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
     }
     if schematic_yield and "mismatch" in variants:
         raw = schematic_yield.read_bytes()
+        comparison = compare_schematic(variants["mismatch"], json.loads(raw))
         out["pooled_vs_schematic"] = {
             "schematic_report": schematic_yield.name,
             "schematic_report_sha256": hashlib.sha256(raw).hexdigest(),
-            "mismatch": compare_schematic(variants["mismatch"], json.loads(raw)),
+            "mismatch": comparison,
+            "missing_rows": sorted(set(EXPECTED_ROWS) - comparison.keys()),
         }
     evaluated = [g for k in PER_VARIANT_GATES for g in gates[k].values()] + [
         g for k, g in gates.items() if k not in PER_VARIANT_GATES
