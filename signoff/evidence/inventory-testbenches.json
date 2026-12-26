@@ -510,7 +510,7 @@
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_summarize.py",
-      "sha256": "sha256:4c03649a6e26212ec755c6b48f8a94f6c72815555e7e673d03ca09b98f851dc5"
+      "sha256": "sha256:6f45f61ea816b614f60418253d00ca84b0a593ed797bb07e8e9f48683b56fef3"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",

@@ -39,6 +39,18 @@ def points_45():
             for v in ("2.970", "3.300", "3.630") for t in (-40, 27, 125)]
 
 
+def draw(pid, i, k, status):
+    process, volts, temp = pid.split("/")
+    return {
+        "corner_id": f"{pid}/mc{k}", "process": process, "supply_v": {"vsup": float(volts[:-1])},
+        "temperature_c": float(temp[:-1]), "status": status, "runtime_s": 0.2,
+        "measurements": {"vth_cm080_mv": {"value": -0.02}},
+        "monte_carlo": {
+            "sample_index": k, "seed": 1000 * i + k + 1, "process_seed": i + 1, "mismatch_seed": k + 1,
+        },
+    }
+
+
 def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=ROWS, seed=20261017,
            vary="mismatch"):
     """A `klt sim --format json` MC report with ``sigma[name]`` (sample sigma) at every point."""
@@ -51,12 +63,7 @@ def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=R
         "by_corner": [{"corner_id": pid, "n": n, "errored": 0, "inconclusive": 0, "mean": -0.02,
                        "stddev": sigma.get(r, 0.0), "min": -0.03, "max": -0.01} for pid in point_ids]}}
         for r in rows]
-    corners = [
-        {"corner_id": f"{pid}/mc{k}", "status": status, "runtime_s": 0.2, "monte_carlo": {
-            "sample_index": k, "seed": 1000 * i + k + 1, "process_seed": i + 1, "mismatch_seed": k + 1,
-        }}
-        for i, pid in enumerate(point_ids) for k in range(n)
-    ]
+    corners = [draw(pid, i, k, status) for i, pid in enumerate(point_ids) for k in range(n)]
     return {
         "netlist": {"path": None, "scope": "external"},
         "status": status,
@@ -74,11 +81,33 @@ def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=R
     }
 
 
+def write_worker_evidence(d: Path, job: dict, draws: list[dict], digest: str, *, explicit=False):
+    path = d / "fleet" / job["job_id"]
+    path.mkdir(parents=True, exist_ok=True)
+    if explicit:
+        req = {"_explicit_points": [{
+            **{key: draw[key] for key in ("process", "supply_v", "temperature_c")},
+            "process_sections": summ.EXPECTED_SECTIONS[draw["process"]],
+            "process_section_libs": None,
+            "sample_index": draw["monte_carlo"]["sample_index"],
+        } for draw in draws]}
+    else:
+        req = {"corners": {"process": [
+            {"name": name, "sections": sections} for name, sections in summ.EXPECTED_SECTIONS.items()
+        ]}}
+    (path / "request.json").write_text(json.dumps(req))
+    (path / "report.json").write_text(json.dumps({
+        "environment": {"netlist_sha256": digest},
+        "corners": draws,
+    }))
+    return path
+
+
 def write_variant(work: Path, variant: str, rep: dict, staged="match", dut=DUT) -> None:
     """Write ``<variant>/report.json``; with ``staged`` not None also a deck and its provenance.
 
-    ``staged`` is the deck digest the report says the fleet staged: the deck's
-    own (``"match"``) or something else.
+    ``staged`` is the client digest: the deck's own (``"match"``) or a different
+    value. Each identified job gets matching worker evidence by default.
     """
     d = work / variant
     d.mkdir(parents=True, exist_ok=True)
@@ -90,6 +119,11 @@ def write_variant(work: Path, variant: str, rep: dict, staged="match", dut=DUT) 
             "body_spice_sha256": digest,
         }))
         rep["environment"]["netlist_sha256"] = digest if staged == "match" else staged
+        remote = rep["environment"].get("remote") or {}
+        fleet = remote.get("fleet", [remote])
+        for job in fleet:
+            if job and job.get("job_id"):
+                write_worker_evidence(d, job, rep["corners"], digest)
     (d / "report.json").write_text(json.dumps(rep))
 
 
@@ -130,7 +164,7 @@ class LoadVariantTest(unittest.TestCase):
         self.assertEqual([("klt-sim-0", "done", 12)], [(j["job_id"], j["state"], j["elapsed_seconds"]) for j in v["jobs"]])
         self.assertEqual(2, v["reported_shards"])
         self.assertEqual(180, v["units"]["passed"])
-        self.assertFalse(v["deck_provenance_tied"])
+        self.assertFalse(summ.gate_deck_provenance("mismatch", v)["ok"])
         mc = v["monte_carlo"]
         self.assertEqual((4, 20261017, "mismatch"), (mc["n"], mc["seed"], mc["vary"]))
         self.assertNotIn("mismatch_scale", mc)
@@ -144,15 +178,20 @@ class LoadVariantTest(unittest.TestCase):
             (Path(tmp) / "control" / "report.json").write_text("")
             self.assertEqual({}, summ.load_variant(Path(tmp), "control"))
 
-    def test_provenance_tied_when_fleet_staged_the_recorded_deck(self):
+    def test_provenance_tied_when_worker_report_names_the_recorded_deck(self):
         v = load(report())
-        self.assertTrue(v["deck_provenance_tied"])
-        self.assertEqual(hashlib.sha256(b"deck mismatch\n").hexdigest(), v["staged_deck_sha256"])
+        gate = summ.gate_deck_provenance("mismatch", v)
+        self.assertTrue(gate["ok"])
+        self.assertEqual({"klt-sim-0": hashlib.sha256(b"deck mismatch\n").hexdigest()},
+                         gate["worker_deck_sha256_by_job"])
         self.assertEqual(DUT, v["deck_provenance"]["dut"])
 
-    def test_staged_deck_digest_must_match_provenance(self):
-        with self.assertRaises(SystemExit):
-            load(report(), staged="not-the-deck")
+    def test_client_deck_digest_must_match_provenance(self):
+        variant = load(report(), staged="different-client-digest")
+        gate = summ.gate_deck_provenance("mismatch", variant)
+        self.assertFalse(gate["ok"])
+        self.assertEqual("different-client-digest", gate["client_deck_sha256"])
+        self.assertEqual(45, len(variant["points"]))
 
     def test_digest_describes_the_parsed_report_even_if_replaced(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -164,7 +203,7 @@ class LoadVariantTest(unittest.TestCase):
 
             def replace_after_parse(data):
                 parsed = parse(data)
-                if "measurements" in parsed:
+                if isinstance(parsed, dict) and "measurements" in parsed:
                     path.write_text(json.dumps(report(n=2, status="error")))
                 return parsed
 
@@ -335,7 +374,7 @@ class BuildTest(unittest.TestCase):
             campaign(work)
             doc = summ.build(work, self.schematic(work), 100)
             self.assertTrue(doc["all_gates_pass"], json.dumps(doc["gates"])[:1200])
-            for k in ("complete", "deck_provenance_tied", "fleet_provenance"):
+            for k in summ.INPUT_GATES:
                 for v in summ.VARIANTS:
                     self.assertTrue(doc["gates"][k][v]["ok"], (k, v))
             for k in summ.CAMPAIGN_GATES:
@@ -416,13 +455,12 @@ class BuildTest(unittest.TestCase):
             work = Path(tmp)
             campaign(work)
             for v in TARGETS:
-                for path in (work / "mismatch").iterdir():
-                    (work / v / path.name).write_bytes(path.read_bytes())
+                for name in ("body.spice", "deck-provenance.json", "report.json"):
+                    (work / v / name).write_bytes((work / "mismatch" / name).read_bytes())
             doc = summ.build(work, None)
             self.assertFalse(doc["all_gates_pass"])
             for v in TARGETS:
                 self.assertFalse(doc["gates"]["deck_provenance_tied"][v]["ok"])
-                self.assertFalse(doc["variants"][v]["deck_provenance_tied"])
 
     def test_mixed_dut_fails_even_when_each_variant_is_self_consistently_tied(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -651,6 +689,97 @@ class BuildTest(unittest.TestCase):
             write_variant(work, "control", control)
             self.assertTrue(summ.build(work, None)["all_gates_pass"])
 
+    def test_matching_client_digest_cannot_certify_a_schematic_worker_deck(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            path = work / "control/fleet/klt-sim-0/report.json"
+            worker = json.loads(path.read_bytes())
+            schematic_digest = hashlib.sha256(b"schematic control deck").hexdigest()
+            worker["environment"]["netlist_sha256"] = schematic_digest
+            path.write_text(json.dumps(worker))
+
+            out = work / "summary.json"
+            self.assertEqual(1, summ.main([str(work), "-o", str(out)]))
+            doc = json.loads(out.read_bytes())
+            self.assertTrue(doc["gates"]["fleet_provenance"]["control"]["ok"])
+            self.assertTrue(doc["gates"]["process_sections"]["control"]["ok"])
+            gate = doc["gates"]["deck_provenance_tied"]["control"]
+            self.assertEqual(gate["expected_deck_sha256"], gate["client_deck_sha256"])
+            self.assertEqual({"klt-sim-0": schematic_digest}, gate["worker_deck_sha256_by_job"])
+            self.assertFalse(gate["ok"])
+            self.assertEqual(100, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
+
+    def test_worker_requests_must_use_the_expected_process_sections(self):
+        for explicit in (False, True):
+            with self.subTest(explicit=explicit), tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                campaign(work)
+                variant_dir = work / "control"
+                rep = json.loads((variant_dir / "report.json").read_bytes())
+                job = rep["environment"]["remote"]["fleet"][0]
+                digest = rep["environment"]["netlist_sha256"]
+                path = write_worker_evidence(variant_dir, job, rep["corners"], digest, explicit=explicit)
+                self.assertTrue(summ.build(work, None)["all_gates_pass"])
+
+                req_path = path / "request.json"
+                req = json.loads(req_path.read_bytes())
+                if explicit:
+                    for point in req["_explicit_points"]:
+                        point["process_sections"] = summ.EXPECTED_SECTIONS["tt"]
+                else:
+                    for process in req["corners"]["process"]:
+                        process["sections"] = summ.EXPECTED_SECTIONS["tt"]
+                req_path.write_text(json.dumps(req))
+
+                doc = summ.build(work, None)
+                self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
+                self.assertTrue(doc["gates"]["deck_provenance_tied"]["control"]["ok"])
+                self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
+                self.assertFalse(doc["all_gates_pass"])
+                gate = doc["gates"]["process_sections"]["control"]
+                self.assertEqual(["klt-sim-0"], gate["unverified_job_ids"])
+                self.assertFalse(gate["ok"])
+
+                req_path.unlink()
+                doc = summ.build(work, None)
+                self.assertFalse(doc["all_gates_pass"])
+                self.assertFalse(doc["gates"]["process_sections"]["control"]["ok"])
+                self.assertEqual(100, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
+
+    def test_all_shards_must_account_for_the_collected_draws(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            variant_dir = work / "control"
+            report_path = variant_dir / "report.json"
+            rep = json.loads(report_path.read_bytes())
+            fleet = rep["environment"]["remote"]["fleet"]
+            fleet.append({**fleet[0], "job_id": "klt-sim-1"})
+            report_path.write_text(json.dumps(rep))
+            digest = rep["environment"]["netlist_sha256"]
+            write_worker_evidence(variant_dir, fleet[0], rep["corners"][:2000], digest, explicit=True)
+            second_draws = rep["corners"][2000:]
+            second = write_worker_evidence(variant_dir, fleet[1], second_draws, digest, explicit=True)
+            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+            wrong_draw = {**second_draws[0], "measurements": {"vth_cm080_mv": {"value": -0.03}}}
+            for defect, worker_draws in (
+                ("invalid report", None),
+                ("empty shard", []),
+                ("duplicate and omitted draw", second_draws[1:] + rep["corners"][:1]),
+                ("replaced measurement", [wrong_draw] + second_draws[1:]),
+            ):
+                with self.subTest(defect=defect):
+                    raw = b"{bad JSON" if worker_draws is None else json.dumps({
+                        "environment": {"netlist_sha256": digest}, "corners": worker_draws,
+                    }).encode()
+                    (second / "report.json").write_bytes(raw)
+                    doc = summ.build(work, None)
+                    self.assertFalse(doc["all_gates_pass"])
+                    self.assertFalse(doc["gates"]["fleet_provenance"]["control"]["ok"])
+                    self.assertFalse(doc["gates"]["deck_provenance_tied"]["control"]["ok"])
+                    self.assertEqual(100, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
+
     def test_schematic_dut_is_not_tied_as_extracted(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -726,7 +855,7 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(64, len(written["variants"]["control"]["report_sha256"]))
             self.assertEqual(100, written["expected_n"])
             clean = report()
-            clean["environment"]["netlist_sha256"] = written["variants"]["control"]["staged_deck_sha256"]
+            clean["environment"]["netlist_sha256"] = written["variants"]["control"]["client_deck_sha256"]
             (work / "control" / "report.json").write_text(json.dumps(clean))
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(0, summ.main([str(work)]))

@@ -5,7 +5,8 @@
 
 WORKDIR is what ``build_requests.py`` wrote and ``klt sim --format json``
 reported into: ``<variant>/report.json`` beside ``<variant>/deck-provenance.json``
-for each variant present. A full ``klt sim`` report is tens of MB, so the
+for each variant present. The staged request and worker report for each job
+go in ``<variant>/fleet/<job_id>/{request,report}.json``. A full report is tens of MB, so the
 reports are not committed; this writes the compact document that is. For every
 variant it records the DUT provenance and the report's sha256, then for each
 of the 45 PVT points and each measurement the n, mean, sample sigma, min and
@@ -24,13 +25,12 @@ so a report carrying fewer rows cannot pass by its own account:
   limits, the builder's mismatch variation mode and strength, and no errored or
   inconclusive units. Only the injected controls may have measured limit
   failures.
-* ``deck_provenance_tied`` (per variant): the report's
-  ``environment.netlist_sha256`` (the deck the fleet staged) equals
-  ``deck-provenance.json``'s ``body_spice_sha256``, and the DUT is classed
-  ``extracted`` and the sidecar names the variant being graded;
-* The per-variant ``fleet_provenance`` gate requires batch worker execution
-  and a fleet job for each shard. In klt 0.9.2 these jobs cover only newly
-  dispatched draws, so the count of draws reused from a checkpoint must be zero.
+* ``deck_provenance_tied`` (per variant): the deck digest in every worker
+  report matches the variant's sidecar, which must identify an extracted DUT.
+* ``fleet_provenance`` (per variant): the reported fleet jobs account for
+  every draw exactly once, and no draws come from a client checkpoint.
+* ``process_sections`` (per variant): the executed requests select the
+  builder's model-section bundle for each process corner.
 * ``negative_control``: compare each injected control with mismatch using
   ``klt yield-samples`` and ``klt yield`` (requires klayout-tools[yield]).
   Require detection on all threshold and low rows for ``degraded`` and
@@ -54,9 +54,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -66,7 +68,8 @@ sys.path.insert(0, str(SIM))
 from harness import corners, mc_requests  # noqa: E402
 
 VARIANTS = ("mismatch", "control", "degraded", "degraded_neg")
-PER_VARIANT_GATES = ("complete", "deck_provenance_tied", "fleet_provenance", "negative_control")
+INPUT_GATES = ("complete", "deck_provenance_tied", "fleet_provenance", "process_sections")
+PER_VARIANT_GATES = (*INPUT_GATES, "negative_control")
 CAMPAIGN_GATES = ("same_dut_all_variants", "same_n_all_variants", "same_seed_all_variants",
                   "same_draw_seeds_all_variants")
 CAMPAIGN_N = 100
@@ -85,14 +88,23 @@ INJECTED_ROWS = {
 
 # Use the request builder's process and supply expansion and klt's
 # unsampled corner ID format (the harness log filenames use a different format).
-EXPECTED_POINTS = {
-    f"{p.corner.name}/{p.vdd:.3f}V/{p.temp_c:g}C"
+PROCESS_CORNERS = corners.resolve_corners(_TB["corners"])
+EXPECTED_SECTIONS = {c.name: list(c.sections) for c in PROCESS_CORNERS}
+SUPPLY_SOURCE = _TB.get("klt_supply_source", "vsup")
+EXPECTED_GRID = {
+    f"{p.corner.name}/{p.vdd:.3f}V/{p.temp_c:g}C": (p.corner.name, p.vdd, p.temp_c)
     for p in corners.build_grid(
-        corners.resolve_corners(_TB["corners"]),
+        PROCESS_CORNERS,
         _TB["temperatures_c"],
         corners.supply_points(_TB["nominal_supply_v"], _TB["supply_tolerance"]),
     )
 }
+EXPECTED_POINTS = EXPECTED_GRID.keys()
+
+JOB_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
+# These fields survive klt's assembly of the collected draws. Artifact paths
+# and diagnostics can be rewritten during collection.
+DRAW_FIELDS = ("process", "supply_v", "temperature_c", "monte_carlo", "status", "measurements")
 
 
 def ratified_limits(name: str) -> dict:
@@ -130,6 +142,16 @@ def summarize_monte_carlo(variant: str, settings: dict, draws: list[dict]) -> di
     }
 
 
+def physical_point(record: dict) -> tuple | None:
+    supplies = record.get("supply_v")
+    process, temp = record.get("process"), record.get("temperature_c")
+    if (not isinstance(supplies, dict) or supplies.keys() != {SUPPLY_SOURCE}
+            or type(supplies[SUPPLY_SOURCE]) not in (int, float)
+            or not isinstance(process, str) or type(temp) not in (int, float)):
+        return None
+    return process, supplies[SUPPLY_SOURCE], temp
+
+
 def summarize_draw_seeds(draws: list[dict], expected_n: int) -> dict:
     """Digest the klt seed records in PVT point and sample index order."""
     seeds_by_draw = {}
@@ -143,7 +165,8 @@ def summarize_draw_seeds(draws: list[dict], expected_n: int) -> dict:
         point, separator, suffix = corner_id.rpartition("/mc")
         index = record.get("sample_index")
         seeds = tuple(record.get(field) for field in ("seed", "process_seed", "mismatch_seed"))
-        if (not separator or point not in EXPECTED_POINTS or type(index) is not int
+        if (not separator or point not in EXPECTED_POINTS or physical_point(draw) != EXPECTED_GRID[point]
+                or type(index) is not int
                 or not 0 <= index < expected_n or suffix != str(index)
                 or any(type(seed) is not int for seed in seeds) or (point, index) in seeds_by_draw):
             invalid += 1
@@ -161,6 +184,90 @@ def summarize_draw_seeds(draws: list[dict], expected_n: int) -> dict:
     }
 
 
+def read_job_evidence(path: Path) -> tuple[dict, str | None]:
+    """Read a collected input or output and hash the bytes we actually checked."""
+    try:
+        raw = path.read_bytes()
+        doc = json.loads(raw)
+    except (OSError, ValueError):
+        return {}, None
+    if not isinstance(doc, dict):
+        return {}, None
+    return doc, hashlib.sha256(raw).hexdigest()
+
+
+def process_sections_match(request: dict, worker_draws: list[dict]) -> bool:
+    """Check the request that ran, including klt's expanded shard format."""
+    if "_explicit_points" not in request:
+        axes = request.get("corners")
+        process = axes.get("process") if isinstance(axes, dict) else None
+        if not isinstance(process, list) or len(process) != len(EXPECTED_SECTIONS):
+            return False
+        return all({"name": name, "sections": sections} in process
+                   for name, sections in EXPECTED_SECTIONS.items())
+
+    # On a shard, klt sends resolved points in place of the process axes.
+    # Match their coordinates and sample indices to the worker's results.
+    points = request["_explicit_points"]
+    if not isinstance(points, list) or not points:
+        return False
+    requested = Counter()
+    for point in points:
+        if not isinstance(point, dict):
+            return False
+        coords = physical_point(point)
+        index = point.get("sample_index")
+        if (coords is None or type(index) is not int or coords[0] not in EXPECTED_SECTIONS
+                or point.get("process_sections") != EXPECTED_SECTIONS[coords[0]]
+                or point.get("process_section_libs") is not None):
+            return False
+        requested[coords, index] += 1
+    reported = Counter()
+    for draw in worker_draws:
+        mc = draw.get("monte_carlo")
+        if not isinstance(mc, dict) or type(mc.get("sample_index")) is not int:
+            return False
+        reported[physical_point(draw), mc["sample_index"]] += 1
+    return requested == reported
+
+
+def summarize_fleet(variant_dir: Path, fleet: list, draws: list[dict]) -> tuple[list[dict], bool]:
+    """Account for the collected draws using the artifacts from each fleet job."""
+    collected = {cid: draw for draw in draws if isinstance(cid := draw.get("corner_id"), str)}
+    covered = Counter()
+    jobs = []
+    for job in fleet:
+        if not isinstance(job, dict) or not job:
+            continue
+        record = {k: job.get(k) for k in ("provider", "job_id", "state", "instance_type", "elapsed_seconds")}
+        jobs.append(record)
+        job_id = record["job_id"]
+        if record["provider"] != "aws-batch-fleet" or not isinstance(job_id, str) or not JOB_ID.fullmatch(job_id):
+            continue
+        path = variant_dir / "fleet" / job_id
+        request, request_sha = read_job_evidence(path / "request.json")
+        worker, report_sha = read_job_evidence(path / "report.json")
+        environment = worker.get("environment")
+        worker_draws = worker.get("corners")
+        record.update(request_sha256=request_sha, report_sha256=report_sha,
+                      netlist_sha256=environment.get("netlist_sha256") if isinstance(environment, dict) else None,
+                      worker_draws=0, matching_draws=0, process_sections_match=False)
+        if not isinstance(worker_draws, list) or any(not isinstance(draw, dict) for draw in worker_draws):
+            continue
+        record["worker_draws"] = len(worker_draws)
+        record["process_sections_match"] = process_sections_match(request, worker_draws)
+        for draw in worker_draws:
+            corner_id = draw.get("corner_id")
+            merged = collected.get(corner_id) if isinstance(corner_id, str) else None
+            if merged is not None and all(draw.get(field) == merged.get(field) for field in DRAW_FIELDS):
+                record["matching_draws"] += 1
+                covered[corner_id] += 1
+
+    all_covered = (bool(draws) and len(collected) == len(draws) and covered == Counter(collected.keys())
+                   and all(job.get("worker_draws", 0) == job.get("matching_draws", 0) > 0 for job in jobs))
+    return jobs, all_covered
+
+
 def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> dict:
     d = workdir / variant
     report_path, prov_path = d / "report.json", d / "deck-provenance.json"
@@ -169,17 +276,10 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
         return {}  # absent, or a `klt sim` client still running with stdout redirected here
     report = json.loads(raw)
     provenance = json.loads(prov_path.read_text()) if prov_path.is_file() else None
-    # The report names the deck it staged by digest; that is what ties the
-    # provenance record to what the fleet actually simulated.
+    # During --attach klt hashes the client's present deck. Only the worker
+    # report shows which deck the corresponding job actually read.
     environment = report.get("environment") or {}
-    staged = environment.get("netlist_sha256")
-    if provenance and staged and staged != provenance.get("body_spice_sha256"):
-        raise SystemExit(f"{report_path}: staged netlist sha256 {staged} differs from deck-provenance.json")
     deck = d / "body.spice"
-    if provenance and deck.is_file():
-        deck_digest = hashlib.sha256(deck.read_bytes()).hexdigest()
-        if deck_digest != provenance.get("body_spice_sha256"):
-            raise SystemExit(f"{deck}: sha256 differs from deck-provenance.json")
     # Points keep the report's own order (its process-corner order, then
     # supply, then temperature), the order the request declared them in.
     points: dict[str, dict] = {}
@@ -199,15 +299,14 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
     fleet = remote.get("fleet", [remote] if remote.get("job_id") else [])
     if not isinstance(fleet, list):
         fleet = []
+    jobs, worker_draws_cover_report = summarize_fleet(d, fleet, draws)
     # klt omits the resume block on a fresh run. A present block must
     # report its reused count, even for a resume that dispatched every draw.
     resume = environment.get("resume", {"resumed_corners": 0})
     return {
         "deck_provenance": provenance,
-        "staged_deck_sha256": staged,
-        "deck_provenance_tied": bool(
-            provenance and provenance.get("variant") == variant and staged and staged == provenance.get("body_spice_sha256")
-        ),
+        "client_deck_sha256": environment.get("netlist_sha256"),
+        "local_deck_sha256": hashlib.sha256(deck.read_bytes()).hexdigest() if deck.is_file() else None,
         "report_sha256": hashlib.sha256(raw).hexdigest(),
         "status": report["status"],
         "units": {k: report[k] for k in ("corner_count", "passed", "failed", "errored", "inconclusive")},
@@ -219,11 +318,8 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
         "backend": (environment.get("backend") or {}).get("resolved"),
         "reported_shards": len(fleet),
         "resumed_corners": resume.get("resumed_corners") if isinstance(resume, dict) else None,
-        # one entry per shard that ran; a shard lost before launch is a null in the fleet array
-        "jobs": [
-            {k: job.get(k) for k in ("provider", "job_id", "state", "instance_type", "elapsed_seconds")}
-            for job in fleet if isinstance(job, dict) and job
-        ],
+        "jobs": jobs,
+        "worker_draws_cover_report": worker_draws_cover_report,
         "unit_runtime_s": {"min": min(runtimes), "max": max(runtimes)} if runtimes else None,
         "limits": limits,
         "pooled": pooled,
@@ -280,20 +376,53 @@ def gate_fleet_provenance(variant: dict) -> dict:
     batch_job_ids = [
         job["job_id"] for job in variant["jobs"]
         if job["provider"] == "aws-batch-fleet"
-        and isinstance(job["job_id"], str) and job["job_id"].strip()
+        and isinstance(job["job_id"], str) and JOB_ID.fullmatch(job["job_id"])
     ]
     host, backend, reported = variant["engine_host"], variant["backend"], variant["reported_shards"]
     resumed = variant["resumed_corners"]
     return {
         "ok": (
             host == "worker" and backend == "batch" and len(set(batch_job_ids)) == reported > 0
-            and type(resumed) is int and resumed == 0
+            and type(resumed) is int and resumed == 0 and variant["worker_draws_cover_report"]
         ),
         "engine_host": host,
         "backend": backend,
         "reported_shards": reported,
         "resumed_corners": resumed,
         "batch_job_ids": batch_job_ids,
+        "worker_draws_cover_report": variant["worker_draws_cover_report"],
+    }
+
+
+def gate_deck_provenance(name: str, variant: dict) -> dict:
+    provenance = variant["deck_provenance"] or {}
+    expected = provenance.get("body_spice_sha256")
+    client = variant["client_deck_sha256"]
+    local = variant["local_deck_sha256"]
+    jobs = {job["job_id"]: job.get("netlist_sha256") for job in variant["jobs"]
+            if isinstance(job["job_id"], str)}
+    return {
+        "ok": (
+            provenance.get("variant") == name and provenance.get("dut_provenance_class") == "extracted"
+            and all(isinstance(provenance.get(k), str) and provenance[k].strip() for k in ("dut", "dut_sha256"))
+            and isinstance(expected, str) and re.fullmatch(r"[0-9a-f]{64}", expected) is not None
+            and client == expected and local in (None, expected)
+            and variant["worker_draws_cover_report"] and all(digest == expected for digest in jobs.values())
+        ),
+        "expected_deck_sha256": expected,
+        "client_deck_sha256": client,
+        "local_deck_sha256": local,
+        "worker_deck_sha256_by_job": jobs,
+    }
+
+
+def gate_process_sections(variant: dict) -> dict:
+    jobs = variant["jobs"]
+    unverified = [job["job_id"] for job in jobs if not job.get("process_sections_match")]
+    return {
+        "ok": variant["worker_draws_cover_report"] and not unverified,
+        "expected_sections": EXPECTED_SECTIONS,
+        "unverified_job_ids": unverified,
     }
 
 
@@ -328,7 +457,7 @@ def run_yield(nominal: Path, control: Path, rows: tuple[str, ...], hashes: dict)
 def gate_negative_control(workdir: Path, variants: dict, gates: dict, name: str) -> dict:
     rows = INJECTED_ROWS[name]
     for v in ("mismatch", name):
-        if v not in variants or not gates["complete"][v]["ok"] or not gates["deck_provenance_tied"][v]["ok"]:
+        if v not in variants or any(not gates[key][v]["ok"] for key in INPUT_GATES):
             return {"ok": False, "rows": list(rows), "error": f"{v} missing, incomplete or unverified"}
     control = variants[name]
     hashes = {"nominal": variants["mismatch"]["report_sha256"], "negative_control": control["report_sha256"]}
@@ -391,12 +520,8 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
     gates = {
         "complete": {v: gate_complete(d, expected_n, injected=v in INJECTED_ROWS) for v, d in variants.items()},
         "fleet_provenance": {v: gate_fleet_provenance(d) for v, d in variants.items()},
-        "deck_provenance_tied": {
-            v: {"ok": v in duts and d["deck_provenance_tied"] and duts[v]["dut_provenance_class"] == "extracted",
-                "dut": (d["deck_provenance"] or {}).get("dut"), "dut_sha256": (d["deck_provenance"] or {}).get("dut_sha256"),
-                "staged_deck_sha256": d["staged_deck_sha256"]}
-            for v, d in variants.items()
-        },
+        "deck_provenance_tied": {v: gate_deck_provenance(v, d) for v, d in variants.items()},
+        "process_sections": {v: gate_process_sections(d) for v, d in variants.items()},
     }
     gates["negative_control"] = {
         v: gate_negative_control(workdir, variants, gates, v) for v in INJECTED_ROWS if v in variants
@@ -419,7 +544,7 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         "sha256_by_variant": draw_seed_digests,
     }
     out = {
-        "schema_version": 1,
+        "schema_version": 2,
         "dut_by_variant": duts,
         "expected_n": expected_n,
         "variants": variants,

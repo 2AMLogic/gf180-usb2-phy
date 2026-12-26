@@ -34,11 +34,10 @@ python3 sim/diff-receiver-mc/build_requests.py "$WORK" --n 100 \
 ```
 
 Each variant directory gets `deck-provenance.json` (DUT path and sha256, and the
-sha256 of the generated `body.spice`). The `klt sim` report also carries the
-digest of the deck the fleet staged (`environment.netlist_sha256`), and
-`summarize.py` refuses a report whose staged digest differs from the
-`deck-provenance.json` beside it, so a committed summary ties every PVT point's
-figures to the exact deck and netlist the fleet ran.
+sha256 of the generated `body.spice`). With klt 0.9.2 the client report's
+`environment.netlist_sha256` describes the client's deck. In an attach it
+hashes the file present at collection time. To prove what ran, the summary
+checks the deck digest from each job's own worker report against the sidecar.
 
 `summarize.py WORKDIR --expected-n 100 -o summary.json` derives the committed
 per-point document from the four `report.json` files: for each variant, the
@@ -47,15 +46,19 @@ point and measurement as the report's `monte_carlo.by_corner` already has them
 (the raw reports are tens of MB and are not committed), the pooled roll-up
 beside the schematic `results/20261105-n100/yield.json`, and the issue #579
 gates. Each variant must cover the exact 45-point request grid at the expected
-N with all nine measurements and limits from `tb.json`. The provenance record
-must identify the variant and match the staged deck digest. Each report must
-record worker execution with the batch backend and identify a batch fleet job
-for every shard. In klt 0.9.2 those job IDs cover the draws dispatched in that
-invocation. On a resume, `environment.resume.resumed_corners` counts draws
+N with all nine measurements and limits from `tb.json`. The summarizer checks
+the inputs and outputs collected for each named batch job. Its uploaded
+request must select the builder's model sections for every process corner,
+including the expanded points sent to shards. The worker reports must account
+for every collected draw exactly once, including its seeds and measurements.
+The summary records the job request and report digests for audit.
+
+In klt 0.9.2 the job IDs cover the draws dispatched in that invocation.
+On a resume, `environment.resume.resumed_corners` counts draws
 copied from a checkpoint whose report entries carry no originating job ID.
 A positive count fails the fleet gate. A resume that reports zero reused
-draws can pass, including when klt re-attaches to identified fleet jobs.
-Per-point statistics are available in either case.
+draws can pass with complete job evidence, including on attach. Per-point
+statistics are available even when some job artifacts are missing.
 
 All four variants must use the request builder's `mismatch` variation mode and
 share the extracted DUT, N and base seed. The summarizer also compares the
@@ -78,7 +81,7 @@ records `klt yield`'s detection verdicts. It requires `detected` on all six
 0. A smaller `--expected-n` evaluates pilot coverage and still exits 1.
 
 The December pilot and partial N=100 summaries in the attempts table predate
-the mismatch-strength, per-draw seed and fleet provenance checks.
+the mismatch-strength, draw-seed, worker-deck and process-section checks.
 
 ## Run (fleet only)
 
@@ -97,13 +100,39 @@ for variant in mismatch control degraded degraded_neg; do
       if [[ $rc != 3 || $variant != degraded* ]]; then exit "$rc"; fi
     }
 done
+```
+
+Set `FLEET_JOBS_URI` to the S3 URI of the jobs prefix used by this run
+(the batch job URI with the final job ID removed). Use the same AWS profile and region as
+the batch invocation. Collect both files from each job listed in the client
+report and keep them in the work directory with the raw reports.
+
+```bash
+for variant in mismatch control degraded degraded_neg; do
+  dir="$WORK/$variant"
+  [[ -s "$dir/report.json" ]] || continue
+  jq -r '
+    .environment.remote // {} | .fleet // [.] | .[] |
+    select(.provider == "aws-batch-fleet") | .job_id | strings |
+    select(test("^[A-Za-z0-9_-][A-Za-z0-9._-]*$"))
+  ' "$dir/report.json" | while IFS= read -r job; do
+    dest="$dir/fleet/$job"
+    mkdir -p "$dest"
+    for artifact in inputs/request.json outputs/report.json; do
+      name="${artifact##*/}"
+      if aws s3 cp "${FLEET_JOBS_URI%/}/$job/$artifact" "$dest/$name.tmp" --only-show-errors; then
+        mv "$dest/$name.tmp" "$dest/$name"
+      fi
+    done
+  done
+done
 uv run --no-project --with "klayout-tools[yield]==0.9.2" \
   python sim/diff-receiver-mc/summarize.py "$WORK" --expected-n 100 -o "$WORK/summary.json"
 ```
 
 The final command supplies the native yield extension in a throwaway
-environment. If a fleet run stops early, run that command on the reports
-available to write the partial summary and see which gates remain open.
+environment. After a fleet run stops early, the same block collects the
+available artifacts and writes a summary of the measured points and open gates.
 
 ## Status: `6.analog` met for the differential receiver (issue #189; 2026-11-05 regrade, 4500 units per variant)
 
