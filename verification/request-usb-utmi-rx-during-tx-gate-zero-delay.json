@@ -8,7 +8,7 @@
   ],
   "hdl_toplevel": "usb_utmi_phy",
   "testbench": {
-    "module": "test_usb_utmi_txoe",
+    "module": "test_usb_utmi_rx_during_tx",
     "testcase": null
   },
   "options": {

@@ -59,5 +59,11 @@
       "path": "rtl/common/usb_nrzi_encoder.v",
       "sha256": "sha256:9ab1f95a877aab538d13784fa02e7c260d173cac851b4c9e9fa78d25ea01bf39"
     }
+  ],
+  "gate_level_netlist": [
+    {
+      "path": "layout/digital/usb_utmi_phy_routed.v",
+      "sha256": "sha256:cd56a2166cb4e529f9a7dfeb3580b22c398c4a2d12fbdeeaedc92b42fd796fae"
+    }
   ]
 }
