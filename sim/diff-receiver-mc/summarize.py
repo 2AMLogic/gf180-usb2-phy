@@ -15,18 +15,27 @@ report's ``monte_carlo`` roll-up over all points, and ``--schematic-yield``
 sets them beside a committed ``klt yield`` report's ``distribution`` block.
 
 The ``gates`` block is the issue #579 acceptance criteria, evaluated on
-whatever the reports hold:
+whatever the reports hold. The nine ratified measurements are pinned from
+``sim/diff-receiver-sensitivity/testbench/tb.json``, never read off a report,
+so a report carrying fewer rows cannot pass by its own account:
 
-* ``complete``: all 45 points present, the same n at each (``--expected-n``
-  when given), no errored, inconclusive or failed unit, and every limit equal
-  to the ratified one in ``sim/diff-receiver-sensitivity/testbench/tb.json``;
-* ``deck_provenance_tied``: the report's ``environment.netlist_sha256`` (the
-  deck the fleet staged) equals ``deck-provenance.json``'s
-  ``body_spice_sha256``, and the DUT is classed ``extracted``;
-* ``control_sigma_zero``: ``control`` sigma exactly 0 for every measurement at
-  every point;
+* ``complete`` (per variant): all 45 points present, N at each equal to
+  ``--expected-n`` (default 100), all nine measurements at every point, no
+  errored, inconclusive or failed unit, and every limit equal to the
+  ratified one;
+* ``deck_provenance_tied`` (per variant): the report's
+  ``environment.netlist_sha256`` (the deck the fleet staged) equals
+  ``deck-provenance.json``'s ``body_spice_sha256``, and the DUT is classed
+  ``extracted``;
+* ``control_sigma_zero``: ``control`` sigma exactly 0 for every one of the
+  nine measurements at every point;
 * ``mismatch_vth_sigma_positive``: ``mismatch`` sigma > 0 for the three
-  ``vth_*`` rows at every point (``hi_*``/``lo_*`` are reported, not required).
+  ``vth_*`` rows at every point (``hi_*``/``lo_*`` are reported, not required);
+* ``same_dut_all_variants``, ``same_n_all_variants``,
+  ``same_seed_all_variants``: every present variant's DUT record, N and seed
+  (from the report's own ``environment.monte_carlo``) are identical, because
+  "control 0, mismatch above 0" is only evidence about one deck if the
+  variants ran the same deck, draws and seed.
 
 Exit status is 0 when every variant is present and every gate passes, 1
 otherwise; a gate whose variant is absent is not evaluated, so a pilot's own
@@ -46,13 +55,23 @@ HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
 
 VARIANTS = ("mismatch", "control", "degraded", "degraded_neg")
-PER_VARIANT = ("complete", "deck_provenance_tied")
+PER_VARIANT_GATES = ("complete", "deck_provenance_tied")
+# What the four variants must share for "control sigma 0, mismatch sigma > 0"
+# to be evidence about one deck: the same netlist, the same N and the same seed.
+CAMPAIGN_GATES = ("same_dut_all_variants", "same_n_all_variants", "same_seed_all_variants")
+EXPECTED_POINTS = 45
+DEFAULT_N = 100
 VTH_ROWS = ("vth_cm080_mv", "vth_cm165_mv", "vth_cm250_mv")
 STAT_KEYS = ("n", "errored", "inconclusive", "mean", "stddev", "min", "max")
 
 
 def _tb() -> dict:
     return json.loads((SIM / "diff-receiver-sensitivity" / "testbench" / "tb.json").read_text())
+
+
+# The nine ratified rows, pinned here rather than read off a report: a report
+# carrying fewer measurements must not be "complete" by its own account.
+EXPECTED_ROWS = tuple(_tb()["klt_measure"])
 
 
 def ratified_limits(name: str) -> dict:
@@ -94,6 +113,7 @@ def load_variant(workdir: Path, variant: str) -> dict:
             points.setdefault(c["corner_id"], {})[m["name"]] = {k: c[k] for k in STAT_KEYS}
     runtimes = [c["runtime_s"] for c in report["corners"] if c.get("runtime_s") is not None]
     fleet = ((report.get("environment") or {}).get("remote") or {}).get("fleet") or []
+    mc_env = (report.get("environment") or {}).get("monte_carlo") or {}
     return {
         "deck_provenance": provenance,
         "staged_deck_sha256": staged,
@@ -101,6 +121,7 @@ def load_variant(workdir: Path, variant: str) -> dict:
         "report_sha256": sha256_file(report_path),
         "status": report["status"],
         "units": {k: report[k] for k in ("corner_count", "passed", "failed", "errored", "inconclusive")},
+        "monte_carlo": {k: mc_env.get(k) for k in ("n", "seed", "vary")},
         "klt_version": (report.get("provenance") or {}).get("klt_version"),
         "engine_version": (report.get("environment") or {}).get("engine_version"),
         # one entry per shard that ran; a shard lost before launch is a null in the fleet array
@@ -113,17 +134,18 @@ def load_variant(workdir: Path, variant: str) -> dict:
     }
 
 
-def gate_complete(variant: dict, expected_n: int | None, expected_points: int = 45) -> dict:
+def gate_complete(variant: dict, expected_n: int) -> dict:
     points, names, units = variant["points"], list(variant["pooled"]), variant["units"]
     ns = {c["n"] for stats in points.values() for c in stats.values()}
+    rows_ok = set(names) == set(EXPECTED_ROWS)
     bad_points = sorted(
         p for p, stats in points.items()
-        if len(stats) != len(names) or any(c["errored"] or c["inconclusive"] for c in stats.values())
+        if set(stats) != set(names) or any(c["errored"] or c["inconclusive"] for c in stats.values())
     )
     limits_ok = all(variant["limits"].get(name) == ratified_limits(name) for name in names)
     ok = (
-        len(points) == expected_points and not bad_points
-        and len(ns) == 1 and (expected_n is None or ns == {expected_n})
+        len(points) == EXPECTED_POINTS and rows_ok and not bad_points
+        and ns == {expected_n}
         and units["errored"] == 0 and units["inconclusive"] == 0
         and units["failed"] == 0 and units["passed"] == units["corner_count"]
         and limits_ok and variant["status"] == "pass"
@@ -132,6 +154,9 @@ def gate_complete(variant: dict, expected_n: int | None, expected_points: int = 
         "ok": ok,
         "points_present": len(points),
         "n_per_point": sorted(ns),
+        "expected_n": expected_n,
+        "measurements_present": names,
+        "all_ratified_measurements_present": rows_ok,
         "units": units,
         "limits_match_ratified_spec": limits_ok,
         "points_incomplete_or_errored": bad_points,
@@ -146,8 +171,15 @@ def gate_sigma(variant: dict, rows: tuple[str, ...], exactly_zero: bool) -> dict
     per_point = {p: violations(stats) for p, stats in variant["points"].items()}
     bad = {p: v for p, v in per_point.items() if v}
     sigmas = {r: [s[r]["stddev"] for s in variant["points"].values() if r in s and s[r]["stddev"] is not None] for r in rows}
-    return {"ok": not bad and len(variant["points"]) == 45, "rows": list(rows), "violations": bad,
+    return {"ok": not bad and len(variant["points"]) == EXPECTED_POINTS, "rows": list(rows), "violations": bad,
             "max_sigma_over_points": {r: max(v) if v else None for r, v in sigmas.items()}}
+
+
+def gate_same(variants: dict, field: str, label: str) -> dict:
+    """One value of ``field`` across every present variant, taken from the report's own record."""
+    values = {v: d["monte_carlo"].get(field) for v, d in variants.items()}
+    distinct = {json.dumps(x, sort_keys=True) for x in values.values()}
+    return {"ok": bool(values) and None not in distinct and len(distinct) == 1, "by_variant": values, "what": label}
 
 
 def compare_schematic(variant: dict, schematic: dict) -> dict:
@@ -166,7 +198,7 @@ def compare_schematic(variant: dict, schematic: dict) -> dict:
     return out
 
 
-def build(workdir: Path, schematic_yield: Path | None, expected_n: int | None) -> dict:
+def build(workdir: Path, schematic_yield: Path | None, expected_n: int = DEFAULT_N) -> dict:
     variants = {v: d for v in VARIANTS if (d := load_variant(workdir, v))}
     duts = {v: {k: d["deck_provenance"][k] for k in ("dut", "dut_sha256", "dut_provenance_class")}
             for v, d in variants.items() if d["deck_provenance"]}
@@ -180,13 +212,20 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int | None) -
         },
     }
     if "control" in variants:
-        gates["control_sigma_zero"] = gate_sigma(variants["control"], tuple(variants["control"]["pooled"]), True)
+        gates["control_sigma_zero"] = gate_sigma(variants["control"], EXPECTED_ROWS, True)
     if "mismatch" in variants:
         gates["mismatch_vth_sigma_positive"] = gate_sigma(variants["mismatch"], VTH_ROWS, False)
+    distinct_duts = {json.dumps(x, sort_keys=True) for x in duts.values()}
+    gates["same_dut_all_variants"] = {
+        "ok": len(duts) == len(variants) and len(distinct_duts) == 1, "what": "DUT path, sha256 and provenance class",
+        "distinct_duts": sorted(distinct_duts),
+    }
+    gates["same_n_all_variants"] = gate_same(variants, "n", "samples per point (environment.monte_carlo.n)")
+    gates["same_seed_all_variants"] = gate_same(variants, "seed", "Monte Carlo seed (environment.monte_carlo.seed)")
     out = {
         "schema_version": 1,
         "dut_by_variant": duts,
-        "same_dut_all_variants": len({json.dumps(x, sort_keys=True) for x in duts.values()}) <= 1,
+        "expected_n": expected_n,
         "variants": variants,
         "gates": gates,
     }
@@ -196,7 +235,9 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int | None) -
             "schematic_report_sha256": sha256_file(schematic_yield),
             "mismatch": compare_schematic(variants["mismatch"], json.loads(schematic_yield.read_text())),
         }
-    evaluated = [g for k in PER_VARIANT for g in gates[k].values()] + [g for k, g in gates.items() if k not in PER_VARIANT]
+    evaluated = [g for k in PER_VARIANT_GATES for g in gates[k].values()] + [
+        g for k, g in gates.items() if k not in PER_VARIANT_GATES
+    ]
     # A pilot (some variants absent) can show every gate it has passing; it is
     # still not a campaign, so the overall verdict needs all four variants.
     out["all_gates_pass"] = set(variants) == set(VARIANTS) and all(g["ok"] for g in evaluated)
@@ -208,7 +249,8 @@ def main(argv=None) -> int:
     ap.add_argument("workdir", type=Path)
     ap.add_argument("--schematic-yield", type=Path, default=HERE / "results" / "20261105-n100" / "yield.json",
                     help="committed `klt yield` report to compare pooled figures with")
-    ap.add_argument("--expected-n", type=int, help="samples per point every variant must show")
+    ap.add_argument("--expected-n", type=int, default=DEFAULT_N,
+                    help="samples per point every variant must show (default: the campaign's 100)")
     ap.add_argument("-o", "--output", type=Path, help="write here instead of stdout")
     args = ap.parse_args(argv)
     doc = build(args.workdir, args.schematic_yield, args.expected_n)

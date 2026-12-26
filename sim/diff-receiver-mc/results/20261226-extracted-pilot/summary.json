@@ -12,7 +12,7 @@
       "dut_provenance_class": "extracted"
     }
   },
-  "same_dut_all_variants": true,
+  "expected_n": 2,
   "variants": {
     "mismatch": {
       "deck_provenance": {
@@ -32,6 +32,11 @@
         "failed": 0,
         "errored": 0,
         "inconclusive": 0
+      },
+      "monte_carlo": {
+        "n": 2,
+        "seed": 20261017,
+        "vary": "mismatch"
       },
       "klt_version": "0.10.12.dev16+g9ff9a5764e1a",
       "engine_version": "47",
@@ -3955,6 +3960,11 @@
         "errored": 135,
         "inconclusive": 0
       },
+      "monte_carlo": {
+        "n": 4,
+        "seed": 20261017,
+        "vary": "mismatch"
+      },
       "klt_version": "0.10.13.dev69+g313afe9c48c3",
       "engine_version": "47",
       "jobs": [
@@ -7837,6 +7847,19 @@
         "n_per_point": [
           2
         ],
+        "expected_n": 2,
+        "measurements_present": [
+          "vth_cm080_mv",
+          "vth_cm165_mv",
+          "vth_cm250_mv",
+          "hi_cm080",
+          "lo_cm080",
+          "hi_cm165",
+          "lo_cm165",
+          "hi_cm250",
+          "lo_cm250"
+        ],
+        "all_ratified_measurements_present": true,
         "units": {
           "corner_count": 90,
           "passed": 90,
@@ -7857,6 +7880,19 @@
           3,
           4
         ],
+        "expected_n": 2,
+        "measurements_present": [
+          "vth_cm080_mv",
+          "vth_cm165_mv",
+          "vth_cm250_mv",
+          "hi_cm080",
+          "lo_cm080",
+          "hi_cm165",
+          "lo_cm165",
+          "hi_cm250",
+          "lo_cm250"
+        ],
+        "all_ratified_measurements_present": true,
         "units": {
           "corner_count": 180,
           "passed": 45,
@@ -8322,6 +8358,29 @@
         "vth_cm165_mv": 0.013400840229674034,
         "vth_cm250_mv": 0.013310860891768046
       }
+    },
+    "same_dut_all_variants": {
+      "ok": true,
+      "what": "DUT path, sha256 and provenance class",
+      "distinct_duts": [
+        "{\"dut\": \"layout/analog/extracted/differential_receiver_parasitic_reordered.spice\", \"dut_provenance_class\": \"extracted\", \"dut_sha256\": \"d308795d1b3ed5eac3152b9ca8783ff4247f7f016a4d31777ba6cbb16a1fd74d\"}"
+      ]
+    },
+    "same_n_all_variants": {
+      "ok": false,
+      "by_variant": {
+        "mismatch": 2,
+        "control": 4
+      },
+      "what": "samples per point (environment.monte_carlo.n)"
+    },
+    "same_seed_all_variants": {
+      "ok": true,
+      "by_variant": {
+        "mismatch": 20261017,
+        "control": 20261017
+      },
+      "what": "Monte Carlo seed (environment.monte_carlo.seed)"
     }
   },
   "pooled_vs_schematic": {

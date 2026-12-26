@@ -46,10 +46,13 @@ provenance and report sha256, then n / mean / sample sigma / min / max per PVT
 point and measurement as the report's `monte_carlo.by_corner` already has them
 (the raw reports are tens of MB and are not committed), the pooled roll-up
 beside the schematic `results/20261105-n100/yield.json`, and the issue #579
-gates: all 45 points at the expected N with the ratified limits; the staged
-deck tied to the provenance record; `control` sigma exactly 0 everywhere;
-`mismatch` sigma above 0 on the three `vth_*` rows everywhere. It exits 0 only
-when all four variants are present and every gate passes.
+gates: all 45 points at the expected N (default 100) with the nine ratified
+measurements and limits -- the row set is pinned from `tb.json`, not read off
+the report; the staged deck tied to the provenance record; `control` sigma
+exactly 0 everywhere; `mismatch` sigma above 0 on the three `vth_*` rows
+everywhere; and one DUT record, N and seed across the four variants, read from
+each report's own `environment.monte_carlo`. It exits 0 only when all four
+variants are present and every gate passes.
 
 Post-layout status is in the attempts table below.
 
