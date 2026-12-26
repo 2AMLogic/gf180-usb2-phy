@@ -23,13 +23,13 @@ a 14 µm tap pitch. It routes 345 logic instances and 224 taps. The in-flow
   The extracted SPICE is committed so the grader can rehash it. Rewiring
   one gate input causes a mismatch. Supply ERC reports zero findings,
   including the substrate-isolation check.
-  [LVS record](../verification/records/digital-lvs/records/20261226-054917-a284deb5.md) ·
+  [LVS record](../verification/records/digital-lvs/records/20261226-084817-d4982817.md) ·
   [ERC record](../verification/records/digital-erc/records/20261226-054917-a284deb5.md)
 - Extracted SPEF delays attach at three liberty corners. The zero-delay,
   nominal SDF and slow SDF gate replays each pass 116/116. The #582
   gap-zero regression passes 5/5 and fails the two gap-zero cases on the
   pre-fix netlist.
-  [Extracted STA](../verification/records/post-layout-pvt/records/20261226-070502-ed7246ac.md) ·
+  [Extracted STA](../verification/records/post-layout-pvt/records/20261226-084814-d4982817.md) ·
   [Gate replays](../verification/README.md) ·
   [Gap-zero comparison](../verification/records/post-layout-functional/records/20261226-070350-ed7246ac.md)
 

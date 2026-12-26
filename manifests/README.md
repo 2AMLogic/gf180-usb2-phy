@@ -128,7 +128,7 @@ partitions:
   envelope names the routed Verilog and the repository-scoped extracted
   SPICE. The grader reads `input_verified: true` when it rehashes that SPICE.
   [LVS report](../verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json) ·
-  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-054917-a284deb5.md)
+  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-084817-d4982817.md)
 
   **Item 3.analog is still `unmet`/`no_evidence`** (item 4.analog is
   cited, below). Until issue #95 these two citations sat under the bare
@@ -231,7 +231,7 @@ partitions:
   are 59.6444/2.44541 ns at tt, 25.1597/5.90717 ns at ss, and
   79.4764/0.4094 ns at ff. Each corner reports `delay_changed: true` and
   364/364 design nets annotated.
-  [STA record](../verification/records/post-layout-pvt/records/20261226-070502-ed7246ac.md) ·
+  [STA record](../verification/records/post-layout-pvt/records/20261226-084814-d4982817.md) ·
   [RTL functional record](../verification/records/functional-smoke/records/20261226-045008-830975cc.md)
 
   The grader checks the slack signs. The record confirms the parasitic
@@ -473,7 +473,7 @@ repo's rule that an envelope must actually support the item to be cited:
   passes 116/116. The functional envelope has no `content_hash` field in
   the manifest. The record pins the layout, SDF, test and request inputs
   that the record linter rechecks.
-  [Slow SDF replay and controls](../verification/records/post-layout-functional/records/20261226-055102-af24b54f.md)
+  [Slow SDF replay and controls](../verification/records/post-layout-functional/records/20261226-084816-d4982817.md)
 
   **Item 7.analog stays
   `unmet`/`no_evidence`**: the five analog streams are committed under

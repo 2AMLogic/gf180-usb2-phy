@@ -262,16 +262,16 @@ list in issue #328).
   edge-only IOPATH entries, 68 TIMINGCHECK sections, 14 zero-delay
   INTERCONNECT entries and, new at 0.9.2, 489 COND-expression IOPATH entries
   over 38 cell arcs that Icarus would reject; see record
-  `post-layout-functional/20261226-055102-af24b54f`). The slow-corner SDF is
+  `post-layout-functional/20261226-084816-d4982817`). The slow-corner SDF is
   made by replaying the OpenSTA script that `klt place-and-route` generates
   for the post-route SPEF session with the slow liberty and a separate SDF
-  output path. [Slow SDF export and replay](records/post-layout-functional/records/20261226-055102-af24b54f.md)
+  output path. [Slow SDF export and replay](records/post-layout-functional/records/20261226-084816-d4982817.md)
 - At 30 ns, the slow SDF replay fails 52/116 on assertions with annotation
   enabled. The zero-delay control passes 116/116 at the same period.
-  [Measured controls](records/post-layout-functional/records/20261226-055102-af24b54f.md)
+  [Measured controls](records/post-layout-functional/records/20261226-084816-d4982817.md)
 - `request-usb-utmi-phy-gate-sdf-tt.json` — the nominal-corner request on
   the nominal SDF of the #586 layout, as exported; passes 116/116 annotated
-  (record `post-layout-functional/20261226-055103-af24b54f`). The pre-#131 request
+  (record `post-layout-functional/20261226-084815-d4982817`). The pre-#131 request
   `request-usb-utmi-phy-gate-sdf.json` (superseded layout
   `20261008-211700-2875d57`) was removed; its records are frozen history.
 - Cell models are not vendored. Stage them first (gitignored dir):
@@ -448,7 +448,7 @@ verification/records/
     results** (the then-pinned `klt` rejected the SDF annotation,
     klayout-tools#2885). The current slow-corner replay passes 116/116 using
     the exported SDF under the repo-pinned klt, with partial annotation.
-    [Slow-corner record and controls](records/post-layout-functional/records/20261226-055102-af24b54f.md).
+    [Slow-corner record and controls](records/post-layout-functional/records/20261226-084816-d4982817.md).
   - `post-layout-pvt` (issues #51/#53) — the digital half of post-layout
     (extracted-parasitic) timing re-verification: a `klt extract
     --parasitics --def-net-names --def-net-connections` SPEF fed through
