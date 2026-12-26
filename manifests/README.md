@@ -128,7 +128,7 @@ partitions:
   envelope names the routed Verilog and the repository-scoped extracted
   SPICE. The grader reads `input_verified: true` when it rehashes that SPICE.
   [LVS report](../verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json) ·
-  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-084817-d4982817.md)
+  [LVS record and negative control](../verification/records/digital-lvs/records/20261226-092811-80752424.md)
 
   **Item 3.analog is still `unmet`/`no_evidence`** (item 4.analog is
   cited, below). Until issue #95 these two citations sat under the bare

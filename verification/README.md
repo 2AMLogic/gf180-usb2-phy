@@ -399,6 +399,9 @@ verification/records/
     reference must report a mismatch (on the signal half), and does. A
     record that only ever reports "match" is not evidence, so the control
     is part of the claim rather than a nicety.
+    Record the extraction deck from `provenance.deck.content_hash` in
+    `extract-report.json`. CI uses `klt deck resolve --deck gf180mcu --version <version>`
+    to check this hash against the release named by the live record.
   - `analog-lvs` (issues #345, #346, #361) — transistor-level LVS of the five
     committed analog streams (`layout/analog/*.gds`) against their schematic
     netlists (`design/netlist/<block>.spice`, `form: "subckt-call"`), via
