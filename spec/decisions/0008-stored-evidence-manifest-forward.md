@@ -97,21 +97,24 @@ The Consequences deferred `verification/records/` to "a documented
 automate it. That has landed (#366) and is now proven on a real record: the
 first `post-layout-pvt` record of the #586 regenerated digital layout.
 
-- **Record** — `verification/records/post-layout-pvt/records/20261226-045005-830975cc.md`
+- [**Record**](../../verification/records/post-layout-pvt/records/20261226-045005-830975cc.md)
   (PR #591, commit `e80f0e34`). Minted **forward-only** with the #366
   verification writer, `scripts/store_verification_evidence.py`: the record
   was authored by hand, its staged bytes went to the store through
   `klt artifact put`, and the record and manifest were committed together.
   Its "Stored evidence" section cites this decision and #366. It supersedes
   `20261015-011505-32db02a`, which is kept as written.
-- **Manifest** — `manifests/artifacts/post-layout-pvt-20261226-045005-830975cc.manifest.json`:
-  seven objects, 9,315,772 B, each listed by sha256, size and a logical
-  `artifact:` uri. **The uncited bytes are off-tree**: no entry's `name` is
-  in the Git tree at `f7cb4c42`, and the offline CI check
-  (`scripts/check_artifact_manifests.py check --tree HEAD`) holds.
-- **Broker result** — from fleet worker `loom-crew-12` with
-  `KLT_ARTIFACT_BROKER` set, 2026-12-26; each entry stat'd, fetched and
-  re-hashed against the broker:
+- [**Manifest**](../../manifests/artifacts/post-layout-pvt-20261226-045005-830975cc.manifest.json)
+  lists seven entries totaling 9,315,772 logical bytes. They reference six
+  distinct broker objects because `sta-single.emitted.json` and
+  `sta-single.json` share an `artifact:` URI. All seven manifest paths are
+  absent from the Git tree at `f7cb4c42`. CI enforces this path boundary
+  with `scripts/check_artifact_manifests.py check --tree HEAD`.
+- [**Broker result**](https://github.com/2AMLogic/gf180-usb2-phy/issues/375#issuecomment-8102798724)
+  from fleet worker `loom-crew-12` on 2026-12-26. With `KLT_ARTIFACT_BROKER`
+  set, the worker checked the metadata, fetched the content and verified
+  the digest for each entry. The transcript includes all seven digests and
+  the reviewed PR head.
 
   ```
   $ klt artifact verify manifests/artifacts/post-layout-pvt-20261226-045005-830975cc.manifest.json
@@ -125,17 +128,18 @@ first `post-layout-pvt` record of the #586 regenerated digital layout.
   object was also fetched back with `klt artifact get` and matched by a
   local `sha256sum`, so the bytes round-trip rather than only
   self-describe: `usb_utmi_phy_route.spef`, `verified 37b42b6a… 511875 bytes`.
-- **Signoff-cited evidence stays in Git.** The split is per file, as #366
-  designed. The record's `sta-corners.json` was left out of the store
-  (`--exclude`) and committed, because `manifests/gf180-usb2-phy.json`
-  cited it for T1 item `5.digital` at minting; `ed7246ac` re-pointed that
-  citation to the `20261226-054917-a284deb5` envelope the same day, so the
-  file is now tracked but uncited, and it is not removed (Decision 2). The
-  cited set as a whole — 24 artefacts under `verification/records/` across
-  9 experiments at `f7cb4c42`, a live count, not a fixed one — is tracked
-  in Git and named in no manifest, and stays that way: at the repo pin
-  (klt `0.9.2`) `klt signoff` cannot resolve or re-hash a manifest-backed
-  citation (#412). The upstream fix, `--artifact-manifest`
+- **Signoff-cited evidence stays in Git.** The writer's `--exclude`
+  omitted the `sta-corners.json` path from the manifest. Git retained the
+  envelope at the path `manifests/gf180-usb2-phy.json` cited for T1 item
+  `5.digital` at minting. The tracked file matches the size and SHA-256 of
+  the `sta-corners.emitted.json` broker object (20,201 bytes). Commit
+  `ed7246ac` moved the citation to the `20261226-054917-a284deb5` envelope
+  the same day. The original file is now uncited and remains tracked under
+  Decision 2. At `f7cb4c42`, the cited set under `verification/records/`
+  comprised 24 artefacts across nine experiments, all tracked in Git and
+  absent by path from the manifests. The cited set stays in Git because
+  `klt signoff` at the repo pin (`0.9.2`) cannot resolve or re-hash a
+  manifest-backed citation (#412). The upstream fix, `--artifact-manifest`
   (`2AMLogic/klayout-tools#5976`), is newer than the pin; moving the set
   is a separate step, not part of this update. `python3 signoff/check.py`
   and `python3 scripts/check_signoff_report.py` pass with the manifest
