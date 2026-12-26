@@ -522,6 +522,10 @@
       "sha256": "sha256:d9e26cfcb27203f2765801db9b26396c3a8e227b560b08e14e386f5ee92359a1"
     },
     {
+      "path": "sim/tests/test_diff_receiver_mc_summarize.py",
+      "sha256": "sha256:e2aee94e83f2c13ba571f384ebc8055865c18c2df65671862bd3673796645779"
+    },
+    {
       "path": "sim/tests/test_evidence_lint.py",
       "sha256": "sha256:752a79c2bdf3a93edafcdd19efcf51472e273de28e5bfbdce0eecb21861e5f01"
     },

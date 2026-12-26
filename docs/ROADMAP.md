@@ -52,7 +52,12 @@ What has landed since the 2026-11-15 edition of this file:
   receiver Monte Carlo campaigns (`sim/diff-receiver-mc/`,
   `sim/se-receiver-mc/`) are not post-layout: their committed results date
   from 2026-11-05, before the extracted-netlist runs, and their requests
-  inline the schematic netlists under `design/netlist/`.
+  inline the schematic netlists under `design/netlist/`. The differential
+  campaign's extracted-netlist repeat (#579) has passed its pilot gate on the
+  fleet (`sim/diff-receiver-mc/results/20261226-extracted-pilot/`: mismatch
+  spread above zero at 45/45 points, control spread exactly zero at every
+  point measured, deck digest tied to the provenance record), and its N=100
+  four-variant campaign is waiting on fleet launch admission.
 - **Resistor dimensions are checked** against the netlists (#370), closing
   the gap the analog LVS match declares (it compares MOS `L`/`W` only).
 - **The `klt` pin moved 0.9.0 to 0.9.2** (#483) and the streams, LVS, ERC and

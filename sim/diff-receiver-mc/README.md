@@ -34,10 +34,24 @@ python3 sim/diff-receiver-mc/build_requests.py "$WORK" --n 100 \
 ```
 
 Each variant directory gets `deck-provenance.json` (DUT path and sha256, and the
-sha256 of the generated `body.spice`). No extracted-netlist campaign has been
-run yet (issue #579): the results below are all on the schematic netlist. The
-unit timing and sizing below were measured on the schematic deck and must be
-re-measured for the extracted one.
+sha256 of the generated `body.spice`). The `klt sim` report also carries the
+digest of the deck the fleet staged (`environment.netlist_sha256`), and
+`summarize.py` refuses a report whose staged digest differs from the
+`deck-provenance.json` beside it, so a committed summary ties every PVT point's
+figures to the exact deck and netlist the fleet ran.
+
+`summarize.py WORKDIR --expected-n 100 -o summary.json` derives the committed
+per-point document from the four `report.json` files: for each variant, the
+provenance and report sha256, then n / mean / sample sigma / min / max per PVT
+point and measurement as the report's `monte_carlo.by_corner` already has them
+(the raw reports are tens of MB and are not committed), the pooled roll-up
+beside the schematic `results/20261105-n100/yield.json`, and the issue #579
+gates: all 45 points at the expected N with the ratified limits; the staged
+deck tied to the provenance record; `control` sigma exactly 0 everywhere;
+`mismatch` sigma above 0 on the three `vth_*` rows everywhere. It exits 0 only
+when all four variants are present and every gate passes.
+
+Post-layout status is in the attempts table below.
 
 ## Run (fleet only)
 
@@ -48,6 +62,7 @@ klt sim --backend batch --format json -o "$WORK/mismatch/out" "$WORK/mismatch/re
 klt sim --backend batch --format json -o "$WORK/control/out"  "$WORK/control/request.json"  > "$WORK/control/report.json"
 klt yield-samples "$WORK/mismatch/report.json" --negative-control "$WORK/control/report.json" > "$WORK/samples.json"
 klt yield "$WORK/samples.json"
+python3 sim/diff-receiver-mc/summarize.py "$WORK" --expected-n 100 -o "$WORK/summary.json"
 ```
 
 `klt yield` needs the native extension (`klayout-tools[yield]`). Do not install
@@ -68,6 +83,7 @@ Attempts, newest first (append-only; N=100, 4500 units per variant unless noted)
 
 | date | submission | outcome |
 |---|---|---|
+| 2026-12-25/26 (extracted pilot) | **Extracted netlist**, `--dut layout/analog/extracted/differential_receiver_parasitic_reordered.spice` (sha256 `d308795d...1fd74d`). `mismatch`: `--n 2 --timeout-s 75 --max-units-per-job 15`, 6 shards (`klt-sim-393b62c1dda8`, `-e598cce19d0c`, `-43a3eb5855fc`, `-4a682cd50b6b`, `-93268c7f2586`, `-a5a7f4b49821`), all `done` on `m6i.4xlarge` in 2 m 24 s. `control`: `--n 4 --timeout-s 75 --max-units-per-job 46`, 4 shards; 1 admitted (`klt-sim-70635e7a8931`, `c7i.4xlarge`, 13 s), the other 3 refused `batch_no_capacity` for 25 min and were cancelled. Committed in `results/20261226-extracted-pilot/` (`deck-provenance.json` per variant, `summary.json` with report sha256 `f641b211...cd327` for `mismatch` and `ee7838e6...025e` for `control`; raw reports not committed). | **Pilot gate passes on the fleet; a measurement, not evidence for `6.analog`.** `mismatch` 90 / 90 units pass at 45 / 45 points; `vth_cm080_mv`, `vth_cm165_mv`, `vth_cm250_mv` sample sigma above 0 at 45 / 45 points (largest 0.0134 V at n = 2); `hi_*` sigma 0 at 43 / 45, `lo_*` 1e-13 to 1.1e-6 V, numerical noise at the rail as on the schematic deck. `control` 45 / 180 units (12 of 45 points, n = 2 to 4): sigma exactly 0.0 on all 9 measurements at all 12 points with data. Both reports' `environment.netlist_sha256` equal the `body_spice_sha256` of a deck rebuilt by the merged `build_requests.py --dut`. **Unit timing on the extracted deck, measured on the fleet:** ngspice `runtime_s` 0.165 to 0.329 s per unit (110 units); a 15-unit shard 10 to 32 s, a 45-unit shard 13 s, with 8 workers per instance. Launch admission, not unit time, is the whole cost: 1 of 4 pilot shards admitted in 25 min, while `klt sim --list-jobs` showed nine other clients' jobs launching between 07:08 and 07:42 UTC the same morning. |
 | 2026-11-05 (regrade) | throwaway `uvx --from "klayout-tools[yield]==0.9.0" klt` (the `[yield]` extra resolved), `build_requests.py --n 100 --timeout-s 75` after the limit-scale fix, `klt sim --backend batch --max-units-per-job 46 --max-concurrent-jobs 8 --wait-for-capacity 3000`, one variant at a time, no `--resume`: `mismatch` (4500 / 4500 pass), `degraded` (+0.25 V, 4409 fail / 91 errored: no threshold crossing in the sweep at `vth_cm250`), `degraded_neg` (-0.25 V, 4500 fail). Graded with `klt yield-samples --negative-control degraded --measurement <vth_*,lo_*>` and `--negative-control degraded_neg --measurement <hi_*>`, then `klt yield`. Report sha256: `mismatch` `e020179f...37c99e`, `degraded` `07a16343...187552`, `degraded_neg` `f1ac53d7...6799a`; committed yield reports in `results/20261105-n100-regrade/`. The `control` variant (`sw_stat_mismatch = 0`) was not re-run: the first row's sigma-exactly-0 result is unchanged by a limits-only fix. | **Campaign complete and graded `met`.** Seed 20261017, N=4500 per measurement, `sample_size.verdict` `sufficient` and empirical yield 1.0 (95 % lower bound 99.918 %) on all 9 measurements; negative control `detected` on all 9 (the +offset report on the 6 threshold / `lo_*` rows, the -offset report on the 3 `hi_*` rows; a single control cannot degrade both because each moves only one side). `klt signoff --manifest` renders `6.analog` `met`. Caveats: the two reports each cover a subset of rows because `klt signoff` requires every measurement in a cited report to detect its control; the controls are known-bad by construction and prove the detector, not receiver margin; normality is rejected, so read the empirical estimate. Found while regrading: the first row's `vth_*` samples were volts graded against +/-200, which is why no `vth` row could fail there. |
 | 2026-11-05 | throwaway `uvx --from "klayout-tools[yield]==0.9.0" klt` (the `[yield]` extra resolved; `klt-yield-native` imports). `build_requests.py --n 100 --timeout-s 75`, `klt sim --dry-run --backend batch` first, then `mismatch` alone, waited to completion, then `control` alone, each with `--max-units-per-job 46 --max-concurrent-jobs 8 --wait-for-capacity 3000` (98 jobs per variant; `mismatch` first job `klt-sim-e1df254992d0`, `control` first job `klt-sim-d219f57f492e`; all 196 jobs `done`, no `--resume` needed, no `lost_shard`). Graded with `klt yield-samples ... --negative-control ... --format json` then `klt yield --format json`. Report sha256: `mismatch` `30e7309a...c422a438`, `control` `5d43e2a2...e18942f261`, derived `samples.json` `2d3dcb8b...c91e`, `yield.json` (as committed, before the `<work>` path scrub) `6730f824...ac4`. | **Campaign complete (4500 / 4500 passed per variant, 0 errored), grading `unmet`.** Seed 20261017, N=4500 per measurement, `sample_size.verdict` `sufficient` on all 9 measurements, empirical yield 1.0 (lower bound 99.918 % at 95 %). Within each of the 45 PVT points the `control` sigma is exactly 0 and the `mismatch` sigma is non-zero (e.g. `vth_cm080_mv` 0.0057 at `tt/2.970V/-40C`, against limits +/-200). `klt yield` nevertheless reports `negative_control.verdict = not_detected` (`degradation_detected: false`) on every measurement: its negative control must be a seeded *known-bad* variant whose yield degrades, and `sw_stat_mismatch = 0` is a better-than-nominal variant, so nominal and control yields are both 1.0 and statistically indistinguishable. Nothing here is a failure of the receiver: no sample left its limits. It is also not `6.analog` evidence: a degraded control (for example an injected input offset sized to push some samples out of limits) has to be designed and run, which changes the control variant in `build_requests.py` and is outside this PR. Normality is rejected (Anderson-Darling) and samples are pooled across 45 corners; the empirical estimate is the one to read. |
 | 2026-11-02 | `mismatch` only, throwaway `uvx --from klayout-tools==0.8.0 klt sim --backend batch` (0.8.0 was uploaded 2026-10-24, after the #4019 merge of 2026-10-21), `--timeout-s 75 --max-units-per-job 46 --max-concurrent-jobs 8 --wait-for-capacity 3000`; 98 jobs. Run 1 first job `klt-sim-9c8ea782c148`; resume 1 and resume 2 (same flags plus `--resume`) re-submitted the lost shards (114 distinct job ids over the three invocations, e.g. `klt-sim-da89e3d33db5`, `klt-sim-ad6b0a47c058`, `klt-sim-3a2b1ad8bf5c`, `klt-sim-5b4d34950fb5`, `klt-sim-d5a97ec713ea`, `klt-sim-3537ad93dc0d`, `klt-sim-08f86a70c41b`) | **Outcome C, incomplete.** Run 1: 3404 / 4500 units passed, 1096 `lost_shard`. Resume 1: 4317 / 4500 passed, 183 not (`batch_job_interrupted` 137, `batch_poll_timeout` 46). Resume 2 refused: `--resume: shard map ... was written for a different request` (resume 1 had rewritten the shard map for the 183 remaining units; filed as klayout-tools#4821). Many jobs hit Spot `interrupted` after 676-1598 s. No unit failed a limit; the sample set is incomplete (4317 of 4500, so some PVT points have fewer than 100 draws) and is **not** evidence for `6.analog`. `control` was not submitted (it follows a finished `mismatch`); `klt yield` was not run. The `[yield]` extra still does not resolve (klt-yield-native not on the package index; tracked as klayout-tools#4671), so grading needs another route. No local grid was run. |
@@ -79,12 +95,26 @@ Attempts, newest first (append-only; N=100, 4500 units per variant unless noted)
 | 2026-10-20 | `mismatch` and `control` as one job each (`klt-sim-a6b680424799`, `klt-sim-c7bb42741f01`) | client `timeout` at 3412 s; submit warned the 4500-unit job exceeds the fleet's 3600 s whole-job ceiling. |
 | 2026-10-17 | `mismatch`, n=2 (`klt-sim-7272c1a5d04f`) | `interrupted` (Spot reclaim) about 200 s in; the client was terminated while waiting. |
 
-Sizing taken from the pilot (use when the fleet has capacity):
+Sizing taken from the pilots (use when the fleet has capacity):
 
-- Slowest pilot unit 23.2 s; `--timeout-s 75` is about 3.2x that (the 4500-unit
-  run saw units up to 43.8 s under load, still inside 75 s).
-- `--max-units-per-job <= (3600 - 120) / 75 = 46` (98 jobs per variant).
+- Schematic deck: slowest pilot unit 23.2 s; `--timeout-s 75` is about 3.2x
+  that (the 4500-unit run saw units up to 43.8 s under load, still inside
+  75 s). `--max-units-per-job <= (3600 - 120) / 75 = 46` (98 jobs per variant).
   Pass `--timeout-s 75` to `build_requests.py`; the default stays 300.
+- Extracted deck (2026-12-25/26 pilot): ngspice reports 0.165 to 0.329 s per
+  unit, so `--timeout-s 75` holds with the same margin, and the 46-unit
+  serial bound is far more conservative than the fleet needs (units run
+  8-wide on an instance). Job time after boot was 13 s for a 45-unit
+  `control` shard and 10 to 32 s for a 15-unit `mismatch` shard, which
+  extrapolates to roughly 4 to 30 min for 900 units of either deck; no
+  900-unit shard has run yet. Because launch admission, not unit time, is
+  the cost, the extracted campaign was submitted with `--max-units-per-job
+  900` (5 shards per variant; klt warns that the serial bound `900 x 75 +
+  120` exceeds the 3600 s ceiling and submits anyway). Check the first
+  collected shard's `elapsed_seconds` against that ceiling before relying
+  on it; 450 (10 shards per variant) halves the exposure if it is close.
+  Keep the combined `--max-concurrent-jobs` across running clients at or
+  below 8, the fleet's instance cap.
 
 What the next attempt has to respect:
 
