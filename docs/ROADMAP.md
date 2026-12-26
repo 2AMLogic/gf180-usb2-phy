@@ -53,7 +53,15 @@ What has landed since the 2026-11-15 edition of this file:
   receiver Monte Carlo campaigns (`sim/diff-receiver-mc/`,
   `sim/se-receiver-mc/`) are not post-layout: their committed results date
   from 2026-11-05, before the extracted-netlist runs, and their requests
-  inline the schematic netlists under `design/netlist/`.
+  inline the schematic netlists under `design/netlist/`. The differential
+  receiver's extracted-netlist repeat (#579) is in progress. The fleet pilot
+  (`sim/diff-receiver-mc/results/20261226-extracted-pilot/`) showed positive
+  mismatch threshold sigma at 45/45 points and zero control sigma on all nine
+  measurements at the 12/45 points measured. The partial N=100 run
+  (`sim/diff-receiver-mc/results/20261226-extracted-n100-partial/`) covered
+  36/45 control points and 18/45 mismatch points. Together the runs cover
+  41/45 control points. The 45-point control gate remains open. The remaining
+  shards and both injected controls await fleet admission.
 - **Resistor dimensions are checked** against the netlists (#370), closing
   the gap the analog LVS match declares (it compares MOS `L`/`W` only).
 - **The `klt` pin moved 0.9.0 to 0.9.2** (#483) and the streams, LVS, ERC and
