@@ -65,20 +65,16 @@ VTH_ROWS = ("vth_cm080_mv", "vth_cm165_mv", "vth_cm250_mv")
 STAT_KEYS = ("n", "errored", "inconclusive", "mean", "stddev", "min", "max")
 
 
-def _tb() -> dict:
-    return json.loads((SIM / "diff-receiver-sensitivity" / "testbench" / "tb.json").read_text())
-
-
 # The nine ratified rows, pinned here rather than read off a report: a report
 # carrying fewer measurements must not be "complete" by its own account.
-EXPECTED_ROWS = tuple(_tb()["klt_measure"])
+_TB = json.loads((SIM / "diff-receiver-sensitivity" / "testbench" / "tb.json").read_text())
+EXPECTED_ROWS = tuple(_TB["checks"])
 
 
 def ratified_limits(name: str) -> dict:
     """The tb.json check for ``name`` with ``scale`` divided out, as klt reports it."""
-    tb = _tb()
-    scale = tb["klt_measure"][name].get("scale", 1.0)
-    check = tb["checks"][name]
+    scale = _TB["klt_measure"][name].get("scale", 1.0)
+    check = _TB["checks"][name]
     return {"min": check["min"] / scale, "max": check["max"] / scale}
 
 
@@ -137,15 +133,16 @@ def load_variant(workdir: Path, variant: str) -> dict:
 def gate_complete(variant: dict, expected_n: int) -> dict:
     points, names, units = variant["points"], list(variant["pooled"]), variant["units"]
     ns = {c["n"] for stats in points.values() for c in stats.values()}
-    rows_ok = set(names) == set(EXPECTED_ROWS)
+    required_rows = set(EXPECTED_ROWS)
+    rows_ok = set(names) == required_rows
     bad_points = sorted(
         p for p, stats in points.items()
-        if set(stats) != set(names) or any(c["errored"] or c["inconclusive"] for c in stats.values())
+        if stats.keys() != required_rows or any(c["errored"] or c["inconclusive"] for c in stats.values())
     )
-    limits_ok = all(variant["limits"].get(name) == ratified_limits(name) for name in names)
+    limits_ok = variant["limits"] == {name: ratified_limits(name) for name in EXPECTED_ROWS}
     ok = (
         len(points) == EXPECTED_POINTS and rows_ok and not bad_points
-        and ns == {expected_n}
+        and ns == {expected_n} and (variant.get("monte_carlo") or {}).get("n") == expected_n
         and units["errored"] == 0 and units["inconclusive"] == 0
         and units["failed"] == 0 and units["passed"] == units["corner_count"]
         and limits_ok and variant["status"] == "pass"
@@ -178,8 +175,8 @@ def gate_sigma(variant: dict, rows: tuple[str, ...], exactly_zero: bool) -> dict
 def gate_same(variants: dict, field: str, label: str) -> dict:
     """One value of ``field`` across every present variant, taken from the report's own record."""
     values = {v: d["monte_carlo"].get(field) for v, d in variants.items()}
-    distinct = {json.dumps(x, sort_keys=True) for x in values.values()}
-    return {"ok": bool(values) and None not in distinct and len(distinct) == 1, "by_variant": values, "what": label}
+    ok = all(type(value) is int for value in values.values()) and len(set(values.values())) == 1
+    return {"ok": ok, "by_variant": values, "what": label}
 
 
 def compare_schematic(variant: dict, schematic: dict) -> dict:
@@ -200,12 +197,16 @@ def compare_schematic(variant: dict, schematic: dict) -> dict:
 
 def build(workdir: Path, schematic_yield: Path | None, expected_n: int = DEFAULT_N) -> dict:
     variants = {v: d for v in VARIANTS if (d := load_variant(workdir, v))}
-    duts = {v: {k: d["deck_provenance"][k] for k in ("dut", "dut_sha256", "dut_provenance_class")}
-            for v, d in variants.items() if d["deck_provenance"]}
+    duts = {}
+    for v, d in variants.items():
+        provenance = d["deck_provenance"] or {}
+        identity = {k: provenance.get(k) for k in ("dut", "dut_sha256", "dut_provenance_class")}
+        if all(isinstance(value, str) and value.strip() for value in identity.values()):
+            duts[v] = identity
     gates = {
         "complete": {v: gate_complete(d, expected_n) for v, d in variants.items()},
         "deck_provenance_tied": {
-            v: {"ok": d["deck_provenance_tied"] and d["deck_provenance"].get("dut_provenance_class") == "extracted",
+            v: {"ok": v in duts and d["deck_provenance_tied"] and duts[v]["dut_provenance_class"] == "extracted",
                 "dut": (d["deck_provenance"] or {}).get("dut"), "dut_sha256": (d["deck_provenance"] or {}).get("dut_sha256"),
                 "staged_deck_sha256": d["staged_deck_sha256"]}
             for v, d in variants.items()

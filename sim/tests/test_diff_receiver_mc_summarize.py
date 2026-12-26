@@ -175,6 +175,21 @@ class GateCompleteTest(unittest.TestCase):
         self.assertFalse(g["ok"])
         self.assertEqual(["vth_cm080_mv"], g["measurements_present"])
         self.assertFalse(g["all_ratified_measurements_present"])
+        self.assertFalse(g["limits_match_ratified_spec"])
+        self.assertEqual(set(points_45()), set(g["points_incomplete_or_errored"]))
+
+    def test_unexpected_row_is_reported_as_incomplete(self):
+        rep = report()
+        rep["measurements"][-1]["name"] = "unknown"
+        g = summ.gate_complete(load(rep), 100)
+        self.assertFalse(g["ok"])
+        self.assertFalse(g["limits_match_ratified_spec"])
+        self.assertIn("unknown", g["measurements_present"])
+
+    def test_reported_n_must_match_the_number_of_draws(self):
+        rep = report(n=4)
+        rep["environment"]["monte_carlo"]["n"] = 100
+        self.assertFalse(summ.gate_complete(load(rep), 4)["ok"])
 
     def test_ratified_limits_are_tb_checks_divided_by_scale(self):
         self.assertEqual({"min": -0.2, "max": 0.2}, summ.ratified_limits("vth_cm080_mv"))
@@ -284,6 +299,20 @@ class BuildTest(unittest.TestCase):
             doc = summ.build(work, None, 100)
             self.assertFalse(doc["gates"]["same_dut_all_variants"]["ok"])
 
+    def test_agreeing_on_a_missing_dut_digest_does_not_identify_a_netlist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            for v in summ.VARIANTS:
+                path = work / v / "deck-provenance.json"
+                provenance = json.loads(path.read_text())
+                del provenance["dut_sha256"]
+                path.write_text(json.dumps(provenance))
+            doc = summ.build(work, None)
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertFalse(doc["gates"]["same_dut_all_variants"]["ok"])
+            self.assertTrue(all(not g["ok"] for g in doc["gates"]["deck_provenance_tied"].values()))
+
     def test_control_truncated_to_one_measurement_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -309,6 +338,15 @@ class BuildTest(unittest.TestCase):
             self.assertTrue(doc["gates"]["same_n_all_variants"]["ok"])
             for v in summ.VARIANTS:
                 self.assertTrue(doc["gates"]["complete"][v]["ok"])
+
+    def test_equal_seeds_must_be_recorded_integers(self):
+        for seed, expected in [(None, False), (0, True)]:
+            with self.subTest(seed=seed), tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                campaign(work, **{v: {"seed": seed} for v in summ.VARIANTS})
+                doc = summ.build(work, None)
+                self.assertEqual(expected, doc["gates"]["same_seed_all_variants"]["ok"])
+                self.assertEqual(expected, doc["all_gates_pass"])
 
     def test_schematic_dut_is_not_tied_as_extracted(self):
         with tempfile.TemporaryDirectory() as tmp:
