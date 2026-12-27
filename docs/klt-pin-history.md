@@ -426,3 +426,8 @@ future bump appends the next move here and changes the table there.
     The comparison against that main revision preserved all 25 row
     verdicts and reasons. Of the 22 T1 rows, 18 are met, three are unmet
     and one is not applicable.
+
+    **2026-12-27.** The [coverage index](../sim/spec-coverage.md) records
+    the three new 45-corner runs and identifies the six experiments still
+    awaiting measurements on the new extraction. The three batch records
+    disclose a PDK stamp mismatch between the submitting host and worker.

@@ -30,6 +30,7 @@ directories to run the packaged CLI at all.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,7 +41,7 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import evidence_lint as lint  # noqa: E402
+from harness import evidence_lint as lint, evidence_store  # noqa: E402
 
 CHECK_RECORDS_PY = SIM_DIR / "check_records.py"
 VERIFICATION_CHECK_RECORDS_PY = REPO_ROOT / "verification" / "check_records.py"
@@ -208,6 +209,29 @@ class ParseFieldsTests(unittest.TestCase):
         # "field appears more than once" problem being reported alongside
         # (not instead of) the normal required-field presence check.
         self.assertEqual("first", fields["Claim"].value)
+
+
+class CoverageIndexTests(unittest.TestCase):
+    def test_coverage_distinguishes_current_duts_from_earlier_measurements(self):
+        index = (SIM_DIR / "spec-coverage.md").read_text(encoding="utf-8")
+        rows = re.findall(
+            r"^\| .*?\| `sim/([\w-]+)/` \| `([^ `]+)`(.*)$", index, re.MULTILINE
+        )
+        self.assertTrue(rows, "No experiment rows found in the coverage index")
+        for experiment, citation, verdict in rows:
+            with self.subTest(experiment=experiment, citation=citation):
+                record = SIM_DIR / experiment / "records" / f"{Path(citation).stem}.md"
+                fields, _ = lint.parse_fields(record.read_text(encoding="utf-8"))
+                provenance = fields["Netlist provenance"].value
+                match = re.search(r"DUT `([^`]+)` \(sha256 `([0-9a-f]{64})`\)", provenance)
+                self.assertIsNotNone(match, provenance)
+                dut, measured_hash = match.groups()
+                current_hash, _ = evidence_store.sha256_file(REPO_ROOT / dut)
+                pending = "**Pending on current DUT**" in verdict
+                self.assertEqual(
+                    current_hash != measured_hash, pending,
+                    f"{dut} currently hashes to {current_hash}, record cites {measured_hash}",
+                )
 
 
 class CheckRecordTests(unittest.TestCase):

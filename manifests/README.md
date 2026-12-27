@@ -498,8 +498,9 @@ repo's rule that an envelope must actually support the item to be cited:
   citation lands only when all five reports exist. As of this update that
   citation path has no owner: #53, which owned it, closes with it.
   **Update for the 0.10.10 delivery (#538).** All five parasitic
-  netlists changed. The previous PVT runs apply to the DUT hashes recorded
-  in those runs. New post-layout matrices are outstanding. Item 7.analog
+  netlists changed. The [coverage index](../sim/spec-coverage.md) identifies
+  three new matrices for differential sensitivity, receiver skew and
+  shared-pad ownership. Six runs on the new DUTs remain outstanding. Item 7.analog
   continues to grade `unmet` / `no_evidence`.
   [Extraction record](../verification/records/analog-extraction/records/20261226-063504-39be4407.md)
 

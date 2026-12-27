@@ -130,8 +130,8 @@ hashes reproduce.
 
 All five as-written netlists under `layout/analog/extracted/` come from
 `klt extract --parasitics` at 0.10.10 on the delivered GDS. The pin move
-changed all five netlists. The 45-corner results below apply to the earlier
-delivery. Fresh matrices for the new DUTs are outstanding. Each as-written
+changed all five netlists. The [coverage index](../sim/spec-coverage.md)
+tracks each DUT against its measured hash. Each as-written
 netlist has a port-reordered twin for the positional testbenches.
 The twin differs from the as-written file in that one
 `.SUBCKT` line only. On the earlier extraction, integrity was clean on all five blocks (0
@@ -341,9 +341,9 @@ same checked and inapplicable rule sets as before), LVS
 `20261207-005002-0c9c9ef5`, ERC
 `20261207-005028-0c9c9ef5`, resistor dimensions `20261207-005030-0c9c9ef5`.
 
-**LVS has now been run on all five committed streams and all five match** —
+**LVS matches all five streams on the 0.9.2 delivery** —
 record `verification/records/analog-lvs/records/20261207-005002-0c9c9ef5.md`
-(the head: re-measured at klt 0.9.2 on the committed streams after the
+(re-measured at klt 0.9.2 on the streams after the
 driver re-route of issue #484, nothing relaxed), which supersedes, as dated
 history, `20261202-011329-21a492a7` (issue #518) and
 `20261123-033612-661ffac1` (issues #493/#495), then
@@ -379,7 +379,7 @@ off the GDS marker layer, compares it exactly against the netlist
 per-resistor record is
 `verification/records/analog-resistor-dims/` (issue #370). MOS `L`/`W` *were*
 compared
-and agreed. Extracted re-simulation has since landed on the committed
+and agreed. Extracted re-simulation covered the earlier
 streams (2026-11-17, issue #51, for the four receivers and the pull-up; the
 driver's three `sim/` records were re-run on the re-routed stream's
 extraction on 2026-12-07, issue #484 — its §6 rows pass post-layout; see
@@ -404,10 +404,14 @@ deck's `metal3.*` and `via2.*` rules.
 All five delivered analog blocks replay at klt 0.10.10 and KLayout
 0.30.14. The scripted pass routes all 67 nets. Standalone DRC reports
 zero violations on each stream and transistor-level LVS matches each
-schematic with zero errors. The delivered netlists and both composite
-DUTs have been re-extracted. The recorded post-layout timing and corner
-results in [the coverage index](../sim/spec-coverage.md) describe the
-previous physical delivery.
+schematic with zero errors. The [extraction record](../verification/records/analog-extraction/records/20261226-063504-39be4407.md)
+binds the five netlists and both composite DUTs. The December 27 matrices
+cover differential sensitivity, receiver skew and shared-pad ownership.
+The three driver experiments, both single-ended threshold sweeps and the
+pull-up sweep still need new runs.
+[DRC](../verification/records/analog-drc/records/20261226-063503-39be4407.md) ·
+[LVS](../verification/records/analog-lvs/records/20261226-063500-39be4407.md) ·
+[ERC](../verification/records/analog-erc/records/20261226-063501-39be4407.md)
 
 ### Dated history
 

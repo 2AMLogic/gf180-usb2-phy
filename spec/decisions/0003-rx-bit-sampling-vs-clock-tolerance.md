@@ -407,7 +407,10 @@ corners. The script verifies the DUT and testbench hashes against the
 record and fails on a mismatch, a missing column or a corner that is not
 PASS. The record's input condition is one host model: 10 ns linear ramps,
 0 to 3.3 V full swing behind 36 ohm, both pads switching together, delays
-measured at VDD/2 crossings.
+measured at VDD/2 crossings. The batch worker reported open_pdks
+`f6eeac7d` against the submitter's `c6d73a35`. The record flags this
+revision mismatch and has no worker model hashes for comparison. The
+provisional margins below use the reported worker measurements.
 
 | Quantity, same pad event, per corner | Range over 45 corners | Worst corner | Enters as |
 |---|---|---|---|
