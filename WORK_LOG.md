@@ -11,6 +11,7 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-12-26
 
+- **PR #597**: Record the broker-verified first manifest-backed PVT record in DR-0008 (#375)
 - **PR #591**: Regenerate the digital physical chain from the #582 RTL (#586, #320, #350)
 - **Issue #320** (closed): Fold flow/request-usb-utmi-phy-par-sdf.json into request-usb-utmi-phy-par.json: 71-line unguarded duplicate
 - **Issue #350** (closed): Fold verification/test_usb_utmi_txoe.py into test_usb_utmi_phy.py: its stated reason (routed netlist has no txoe port) ended at #131
@@ -353,11 +354,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - **PR #261**: fix(signoff): key item-5 spec_rows to 5.analog so 5.digital is not charged analog rows
 - **Issue #260** (closed): T1 item 5 (corner verification, digital): re-key spec_rows to "5.analog" so 5.digital stops being charged with analog rows
-
-### 2026-10-27
-
-- **PR #258**: build: pin klayout-tools to release 0.8.0 and re-render signoff evidence
-- **Issue #257** (closed): Bump klayout-tools pin 7ee09483b748 → 0.8.0
-- **PR #254**: feat: route and commit analog GDS for four blocks with scripted completion
-- **PR #253**: docs(spec): propose DR-0009 numeric limit for driver-output jitter row
 
