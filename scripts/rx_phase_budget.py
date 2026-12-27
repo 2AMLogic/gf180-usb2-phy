@@ -76,7 +76,7 @@ from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SKEW_RECORD = "sim/shared-pad-bus/records/20261207-014325-684912b.md"
+DEFAULT_SKEW_RECORD = "sim/shared-pad-bus/records/20261227-161030-05bb446.md"
 DEFAULT_MATRIX = (
     "verification/records/utmi-framing-functional/artifacts/"
     "20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json"

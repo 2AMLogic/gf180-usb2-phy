@@ -81,12 +81,12 @@ class SkewRecordInputTests(unittest.TestCase):
 
     def test_committed_record_loads(self):
         skew = self.load()
-        self.assertEqual(skew.record_id, "20261207-014325-684912b")
+        self.assertEqual(skew.record_id, "20261227-161030-05bb446")
         self.assertEqual(skew.netlist_kind, "extracted")
         self.assertEqual(skew.n_corners, 45)
         self.assertEqual(skew.rxd_asymmetry_corner, "ss_-40c_2.97v")
-        self.assertEqual(rounded(skew.rxd_asymmetry_max, 3), 7.056)
-        self.assertEqual(rounded(skew.false_se1_jk_max, 2), 14.81)
+        self.assertEqual(rounded(skew.rxd_asymmetry_max, 3), 6.41)
+        self.assertEqual(rounded(skew.false_se1_jk_max, 2), 13.95)
         c = skew.conditions
         self.assertEqual(c["host_edge_ramp_ns"], 10.0)
         self.assertEqual(c["host_level_v"], 3.3)
@@ -121,7 +121,7 @@ class SkewRecordInputTests(unittest.TestCase):
                          committed.se_settle_after_rxd_jk_max)
         report = rpb.build_report(mirrored, rpb.terms(), None, None, "")
         self.assertTrue(all(b["max_se1_samples"] == 0 for b in report["budgets"]))
-        self.assertIn("| false SE0 on measured J/K transitions | 14.81 |",
+        self.assertIn("| false SE0 on measured J/K transitions | 13.95 |",
                       rpb.render_markdown(report))
 
     def test_missing_record_fails_and_says_so(self):
@@ -150,7 +150,7 @@ class SkewRecordInputTests(unittest.TestCase):
         self.assertIn("not PASS", str(cm.exception))
 
     def test_record_with_a_non_numeric_cell_fails(self):
-        self.edit_record("| 17.7519 |", "| n/a |")
+        self.edit_record("| 12.3305 |", "| n/a |")
         with self.assertRaises(rpb.BudgetInputError) as cm:
             self.load()
         self.assertIn("non-numeric", str(cm.exception))
@@ -275,8 +275,8 @@ class BudgetModelTests(unittest.TestCase):
         self.assertAlmostEqual(max(comparison_a), self.skew.rxd_asymmetry_max, places=PLACES)
         self.assertAlmostEqual(max(comparison_b), self.skew.rxd_asymmetry_comparison_max,
                                places=PLACES)
-        self.assertEqual(rounded(max(comparison_a), 2), 7.06)
-        self.assertEqual(rounded(max(comparison_b), 2), 5.83)
+        self.assertEqual(rounded(max(comparison_a), 2), 6.41)
+        self.assertEqual(rounded(max(comparison_b), 2), 5.2)
 
     def test_no_skew_number_is_typed_into_the_script(self):
         source = (ROOT / "scripts" / "rx_phase_budget.py").read_text(encoding="utf-8")
@@ -422,24 +422,31 @@ class CandidateTests(unittest.TestCase):
     def test_verdicts_on_the_committed_record(self):
         r = self.report
         self.assertEqual(r["closing_bit_budget"],
-                         ["8t-48mhz-ddr", "8x-96mhz", "12x-144mhz"])
+                         ["8t-48mhz-ddr", "6x-72mhz", "8x-96mhz", "12x-144mhz"])
         self.assertEqual(r["not_closing"], ["4x-48mhz"])
-        self.assertEqual(r["unresolved_bit_budget"], ["6x-72mhz"])
+        self.assertEqual(r["unresolved_bit_budget"], [])
         margins = {k: rounded(b["table74_consecutive_ns"]) for k, b in self.by_key.items()}
-        self.assertEqual(margins, {"4x-48mhz": -7.22, "8t-48mhz-ddr": 2.15,
-                                   "6x-72mhz": -0.28, "8x-96mhz": 3.19,
-                                   "12x-144mhz": 6.78})
-        self.assertEqual(rounded(self.by_key["4x-48mhz"]["table74_paired_ns"]), 0.78)
+        self.assertEqual(margins, {"4x-48mhz": -6.58, "8t-48mhz-ddr": 2.8,
+                                   "6x-72mhz": 0.37, "8x-96mhz": 3.84,
+                                   "12x-144mhz": 7.31})
+        self.assertEqual(rounded(self.by_key["4x-48mhz"]["table74_paired_ns"]), 1.42)
 
     def test_six_ticks_is_unresolved_only_when_observations_straddle_zero(self):
-        report = self.report
         key = "6x-72mhz"
-        self.assertLess(self.by_key[key]["table74_consecutive_ns"], 0.0)
+        # The committed record closes 6x under both observed maxima, so the
+        # straddling case is built from asymmetries on either side of zero margin.
+        over, under = 7.5, self.skew.rxd_asymmetry_comparison_max
+        straddle = replace(self.skew, rxd_asymmetry_max=over,
+                           rxd_asymmetry_comparison_max=under)
+        report = rpb.build_report(straddle, self.t, None, None, "")
+        self.assertIn(key, report["unresolved_bit_budget"])
+        by_key = {b["candidate"]["key"]: b for b in report["budgets"]}
+        self.assertLess(by_key[key]["table74_consecutive_ns"], 0.0)
         self.assertGreater(report["comparison_table74_consecutive_ns"][key], 0.0)
-        self.assertIn("6x-72mhz +0.95 ns", rpb.render_markdown(report))
+        self.assertIn("6x-72mhz +1.58 ns", rpb.render_markdown(report))
         for common_skew, expected_group in (
-                (self.skew.rxd_asymmetry_max, "not_closing"),
-                (self.skew.rxd_asymmetry_comparison_max, "closing_bit_budget")):
+                (over, "not_closing"),
+                (under, "closing_bit_budget")):
             skew = replace(self.skew, rxd_asymmetry_max=common_skew,
                            rxd_asymmetry_comparison_max=common_skew)
             changed = rpb.build_report(skew, self.t, None, None, "")
@@ -485,11 +492,11 @@ class CandidateTests(unittest.TestCase):
     def test_duty_allowance_override_moves_only_the_both_edges_row(self):
         with_three = rpb.build_report(self.skew, self.t, 3.0, None, "")
         ddr = [b for b in with_three["budgets"] if b["candidate"]["key"] == "8t-48mhz-ddr"][0]
-        self.assertEqual(rounded(ddr["table74_consecutive_ns"]), 0.19)
+        self.assertEqual(rounded(ddr["table74_consecutive_ns"]), 0.84)
         self.assertTrue(with_three["budget_verdicts"]["8t-48mhz-ddr"].startswith("closes"))
         with_four = rpb.build_report(self.skew, self.t, 4.0, None, "")
         self.assertIn("8t-48mhz-ddr", with_four["unresolved_bit_budget"])
-        with_five = rpb.build_report(self.skew, self.t, 5.0, None, "")
+        with_five = rpb.build_report(self.skew, self.t, 6.0, None, "")
         self.assertEqual(with_five["budget_verdicts"]["8t-48mhz-ddr"], "does not close")
         for key, b in self.by_key.items():
             if key != "8t-48mhz-ddr":
@@ -620,7 +627,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         doc = json.loads(out)
         self.assertIn("First-K recognition remains open", doc["first_k_rule"])
-        self.assertEqual(doc["unresolved_bit_budget"], ["6x-72mhz"])
+        self.assertEqual(doc["unresolved_bit_budget"], [])
         self.assertEqual(doc["matrix"]["disagreements"], [])
 
     def test_exit_codes(self):

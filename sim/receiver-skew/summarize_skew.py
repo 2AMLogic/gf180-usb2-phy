@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_SHARED_PAD_BUS = REPO / "sim" / "shared-pad-bus" / "records" / "20261207-014325-684912b.md"
+DEFAULT_SHARED_PAD_BUS = REPO / "sim" / "shared-pad-bus" / "records" / "20261227-161030-05bb446.md"
 ANCHOR = "## Environment"
 NOMINAL_CORNER = "tt_27c_3.30v"
 
@@ -258,6 +258,7 @@ def build(record_path: Path, shared_path: Path | None) -> dict:
     shared_rows = parse_result_table(shared_path.read_text(encoding="utf-8"))[1] if shared_path else []
     reference = reference_comparison(rows, shared_rows)
     return {
+        "shared_id": (shared_path or DEFAULT_SHARED_PAD_BUS).stem,
         "skew": skew_summary(rows),
         "reference": reference,
         "left_out": left_out(rows, reference),
@@ -344,7 +345,7 @@ def render_block(data: dict, record_path: str) -> str:
         "also carries the disabled driver and the D+ pull-up, so it is context, not a replay.",
         "",
         f"| measurement | `{NOMINAL_CORNER}`: crossover-referenced (ns) | pad-referenced (ns) | "
-        "difference (ns) | dly - pad over all corners (ns) | shared-pad-bus 20261207-014325-684912b (ns) |",
+        f"difference (ns) | dly - pad over all corners (ns) | shared-pad-bus {data.get('shared_id', DEFAULT_SHARED_PAD_BUS.stem)} (ns) |",
         "|---|---|---|---|---|---|",
     ]
     for row in reference:
@@ -444,10 +445,22 @@ def _record_arg(record_path: Path) -> str:
         return record_path.as_posix()
 
 
+def embedded_shared_pad_bus(record: Path) -> Path:
+    """The shared-pad-bus record an embedded block already compares against.
+
+    A committed record keeps replaying against the reference it was written
+    with after DEFAULT_SHARED_PAD_BUS moves on; a record with no block yet
+    gets the default.
+    """
+    found = re.search(r"shared-pad-bus (\d{8}-\d{6}-[0-9a-f]+) \(ns\)",
+                      record.read_text(encoding="utf-8"))
+    return DEFAULT_SHARED_PAD_BUS.with_name(f"{found[1]}.md") if found else DEFAULT_SHARED_PAD_BUS
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("record", type=Path, nargs="?", help="sim/receiver-skew/records/<id>.md")
-    parser.add_argument("--shared-pad-bus", type=Path, default=DEFAULT_SHARED_PAD_BUS,
+    parser.add_argument("--shared-pad-bus", type=Path,
                         help="shared-pad-bus record for the reference comparison column")
     parser.add_argument("--json", action="store_true", help="print the summary as JSON")
     parser.add_argument("--check", action="store_true",
@@ -457,7 +470,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.record is None:
         parser.error("a record path is required")
-    shared = args.shared_pad_bus if args.shared_pad_bus.is_file() else None
+    chosen = args.shared_pad_bus or embedded_shared_pad_bus(args.record)
+    shared = chosen if chosen.is_file() else None
     data = build(args.record, shared)
     if args.json:
         print(json.dumps({"record": args.record.name, **data}, indent=2))
