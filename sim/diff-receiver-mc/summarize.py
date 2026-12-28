@@ -25,8 +25,9 @@ so a report carrying fewer rows cannot pass by its own account:
   inconclusive units. Only the injected controls may have measured limit
   failures.
 * ``deck_provenance_tied`` (per variant): the deck digest in every worker
-  report matches the variant's sidecar, which must identify the repository's
-  current selected extraction (``SELECTED_DUT``, hashed at grading time).
+  report, and in the variant's sidecar, equals that of the deck rebuilt from
+  the testbench, variant settings and the repository's current selected
+  extraction (``SELECTED_DUT``).
 * ``fleet_provenance`` (per variant): the reported fleet jobs account for
   every draw exactly once, and no draws come from a client checkpoint.
 * ``process_sections`` (per variant): the executed requests select the
@@ -36,9 +37,11 @@ so a report carrying fewer rows cannot pass by its own account:
 * ``analysis`` (per variant): the executed requests run the testbench's
   analysis on its supply and temperature axes, with no per-point override.
 * ``model_library`` (per variant): every worker hashed the model files it was
-  sent, and they are the builder's recorded library and every file it loads.
-  The expected digests also agree across variants
-  (``same_models_lib_all_variants``).
+  sent, and they are exactly what ``klt`` stages from this PDK (batch dry run).
+* ``seed_schedule`` (per variant): the seeds at every point and sample index
+  are the ones ``klt`` plans for the builder's request (same dry run).
+* ``schematic_comparison``: ``--schematic-yield`` is readable and yields all
+  nine pooled comparisons.
 * ``reports_readable``: every report and sidecar present could be parsed. An
   unreadable variant is named and the others are still summarized.
 * ``negative_control``: compare each injected control with mismatch using
@@ -56,6 +59,8 @@ so a report carrying fewer rows cannot pass by its own account:
   tuple per PVT point and sample index, and the sorted tuples have the same
   digest.
 
+Grading needs the PDK and ``klt`` 0.9.2 on PATH.
+
 Exit status is 0 only for all four variants at N=100 with every gate passing.
 Smaller pilots can be evaluated at their own N and always exit 1.
 """
@@ -63,6 +68,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -79,14 +85,18 @@ SIM = HERE.parent
 REPO = SIM.parent
 sys.path.insert(0, str(SIM))
 
-from harness import corners, klt_backend, mc_requests  # noqa: E402
+from harness import corners, klt_backend, mc_requests, testbench  # noqa: E402
+from harness.pdk import find_pdk  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("diff_receiver_mc_build", HERE / "build_requests.py")
+builder = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(builder)
 
 VARIANTS = ("mismatch", "control", "degraded", "degraded_neg")
 INPUT_GATES = ("complete", "deck_provenance_tied", "fleet_provenance", "process_sections",
-               "measurement_definitions", "analysis", "model_library")
+               "measurement_definitions", "analysis", "model_library", "seed_schedule")
 PER_VARIANT_GATES = (*INPUT_GATES, "negative_control")
-CAMPAIGN_GATES = ("same_dut_all_variants", "same_models_lib_all_variants",
-                  "same_n_all_variants", "same_seed_all_variants",
+CAMPAIGN_GATES = ("same_dut_all_variants", "schematic_comparison", "same_n_all_variants", "same_seed_all_variants",
                   "same_draw_seeds_all_variants")
 CAMPAIGN_N = 100
 
@@ -139,6 +149,53 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 # These fields survive klt's assembly of the collected draws. Artifact paths
 # and diagnostics can be rewritten during collection.
 DRAW_FIELDS = ("process", "supply_v", "temperature_c", "monte_carlo", "status", "measurements")
+
+
+def seed_digest(seeds_by_draw: dict) -> str:
+    encoded = json.dumps(sorted(seeds_by_draw.items()), separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def expected_inputs(expected_n: int) -> dict:
+    """What the campaign must have run, derived from the repository and ``klt``.
+
+    Decks are rebuilt from the testbench and the selected extraction. The seed
+    schedule and the staged model files (source and shipped digests, under the
+    names klt ships them as) come from a batch dry run of the builder's request,
+    which submits nothing. Nothing here is read from the campaign workdir. On
+    any failure the result holds ``error`` and the gates that need it stay open.
+    """
+    try:
+        tb = testbench.load(builder.SOURCE_TB, dut=SELECTED_DUT)
+        pdk = find_pdk()
+        inputs = {v: builder.build_inputs(tb, pdk, v, expected_n, mc_requests.DEFAULT_SEED,
+                                          mc_requests.DEFAULT_TIMEOUT_S) for v in VARIANTS}
+        deck, request = inputs["mismatch"]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "body.spice").write_bytes(deck.encode())
+            (Path(tmp) / "request.json").write_text(json.dumps(request))
+            dry = json.loads(subprocess.check_output(
+                ["klt", "sim", "request.json", "--backend", "batch", "--dry-run", "--format", "json"],
+                cwd=tmp, stderr=subprocess.PIPE,
+            ))
+        schedule = {
+            (unit["corner_id"].rpartition("/mc")[0], unit["sample_index"]):
+                (unit["rndseed"], unit["process_seed"], unit["mismatch_seed"])
+            for unit in dry["units"]
+        }
+        staged = {e["name"]: {"sha256": e["sha256"], "source_sha256": e["source_sha256"]}
+                  for e in dry["staged_files"]}
+        if len(schedule) != len(EXPECTED_POINTS) * expected_n or MODEL_LIB_NAME not in staged:
+            raise ValueError("klt dry run lacks the full seed schedule or the staged model library")
+        return {
+            "deck_sha256": {v: hashlib.sha256(d.encode()).hexdigest() for v, (d, _) in inputs.items()},
+            "seed_schedule_sha256": seed_digest(schedule),
+            "staged_model_files": staged,
+        }
+    except subprocess.CalledProcessError as exc:
+        return {"error": exc.stderr.decode(errors="replace").strip() or str(exc)}
+    except (Exception, SystemExit) as exc:  # noqa: BLE001
+        return {"error": f"{type(exc).__name__}: {exc}"}
 
 
 def summarize_monte_carlo(variant: str, settings: dict, draws: list[dict]) -> dict:
@@ -200,14 +257,13 @@ def summarize_draw_seeds(draws: list[dict], expected_n: int) -> dict:
             continue
         seeds_by_draw[point, index] = seeds
     # The allowed keys are exactly EXPECTED_POINTS × range(expected_n).
-    encoded = json.dumps(sorted(seeds_by_draw.items()), separators=(",", ":")).encode()
     expected_draws = len(EXPECTED_POINTS) * expected_n
     return {
         "complete": invalid == 0 and len(seeds_by_draw) == expected_draws,
         "recorded_draws": len(seeds_by_draw),
         "expected_draws": expected_draws,
         "invalid_or_duplicate_draws": invalid,
-        "sha256": hashlib.sha256(encoded).hexdigest(),
+        "sha256": seed_digest(seeds_by_draw),
     }
 
 
@@ -505,11 +561,11 @@ def gate_fleet_provenance(variant: dict) -> dict:
     }
 
 
-def gate_deck_provenance(name: str, variant: dict) -> dict:
+def gate_deck_provenance(name: str, variant: dict, inputs: dict) -> dict:
     selected = REPO / SELECTED_DUT
     selected_sha = hashlib.sha256(selected.read_bytes()).hexdigest() if selected.is_file() else None
     provenance = variant["deck_provenance"] or {}
-    expected = provenance.get("body_spice_sha256")
+    expected = inputs.get("deck_sha256", {}).get(name)
     client = variant["client_deck_sha256"]
     local = variant["local_deck_sha256"]
     jobs = {job["job_id"]: job.get("netlist_sha256") for job in variant["jobs"]
@@ -519,13 +575,15 @@ def gate_deck_provenance(name: str, variant: dict) -> dict:
             provenance.get("variant") == name and provenance.get("dut_provenance_class") == "extracted"
             and selected_sha is not None and provenance.get("dut") == SELECTED_DUT
             and provenance.get("dut_sha256") == selected_sha
-            and isinstance(expected, str) and SHA256.fullmatch(expected) is not None
+            and expected is not None and provenance.get("body_spice_sha256") == expected
             and client == expected and local in (None, expected)
             and variant["worker_draws_cover_report"] and all(digest == expected for digest in jobs.values())
         ),
         "selected_dut": SELECTED_DUT,
         "selected_dut_sha256": selected_sha,
         "expected_deck_sha256": expected,
+        "recorded_deck_sha256": provenance.get("body_spice_sha256"),
+        "expected_inputs_error": inputs.get("error"),
         "client_deck_sha256": client,
         "local_deck_sha256": local,
         "worker_deck_sha256_by_job": jobs,
@@ -540,26 +598,20 @@ def gate_worker_request(variant: dict, match_field: str) -> dict:
     }
 
 
-def gate_model_library(variant: dict) -> dict:
-    """Tie the files each worker hashed to the builder's model-file digests.
+def gate_model_library(variant: dict, inputs: dict) -> dict:
+    """Tie the files each worker hashed to the model files klt stages from this PDK.
 
     Staging may rewrite include paths, so the shipped bytes can differ from the
-    PDK file: the source digest must match the builder's, and the worker's
-    digest must match the shipped one. Without that record the gate stays open.
+    PDK file: the report's record of both must equal the dry run's, and the
+    worker's digest must match the shipped one.
     """
-    def is_digest(value) -> bool:
-        return isinstance(value, str) and SHA256.fullmatch(value) is not None
-
-    provenance = variant["deck_provenance"] or {}
-    top, expected = provenance.get("models_lib_sha256"), provenance.get("model_files_sha256")
-    staged = variant["staged_model_inputs"]
-    staged = {e["name"]: e for e in staged if isinstance(e, dict) and isinstance(e.get("name"), str)
-              } if isinstance(staged, list) else {}
-    shipped = {name: entry.get("sha256") for name, entry in staged.items()}
-    expected_ok = (isinstance(expected, dict) and all(map(is_digest, expected.values()))
-                   and is_digest(top) and expected.get(MODEL_LIB_NAME) == top)
-    staged_ok = (expected_ok and {n: e.get("source_sha256") for n, e in staged.items()} == expected
-                 and all(map(is_digest, shipped.values())))
+    expected = inputs.get("staged_model_files") or {}
+    reported = variant["staged_model_inputs"]
+    reported = {e["name"]: {"sha256": e.get("sha256"), "source_sha256": e.get("source_sha256")}
+                for e in reported if isinstance(e, dict) and isinstance(e.get("name"), str)
+                } if isinstance(reported, list) else {}
+    shipped = {name: entry["sha256"] for name, entry in expected.items()}
+    staged_ok = bool(expected) and reported == expected
     jobs = {job["job_id"]: job for job in variant["jobs"] if isinstance(job["job_id"], str)}
     unverified = sorted(
         job_id for job_id, job in jobs.items()
@@ -568,11 +620,23 @@ def gate_model_library(variant: dict) -> dict:
     )
     return {
         "ok": variant["worker_draws_cover_report"] and staged_ok and not unverified,
-        "expected_models_lib_sha256": top,
-        "expected_model_files_sha256": expected,
+        "expected_models_lib_sha256": expected.get(MODEL_LIB_NAME, {}).get("source_sha256"),
+        "expected_model_files_sha256": {n: e["source_sha256"] for n, e in expected.items()},
         "staged_model_files_match": staged_ok,
+        "expected_inputs_error": inputs.get("error"),
         "unverified_job_ids": unverified,
         "worker_models_lib_sha256_by_job": {j: job.get("models_lib_sha256") for j, job in jobs.items()},
+    }
+
+
+def gate_seed_schedule(variant: dict, inputs: dict) -> dict:
+    """Every (point, sample index) must carry the seeds klt plans for the builder's request."""
+    expected, seeds = inputs.get("seed_schedule_sha256"), variant["draw_seeds"]
+    return {
+        "ok": expected is not None and seeds["complete"] and seeds["sha256"] == expected,
+        "expected_sha256": expected,
+        "sha256": seeds["sha256"],
+        "expected_inputs_error": inputs.get("error"),
     }
 
 
@@ -658,6 +722,29 @@ def compare_schematic(variant: dict, schematic: dict) -> dict:
     return out
 
 
+def gate_schematic(variant: dict, path: Path | None) -> tuple[dict, dict | None]:
+    """All nine pooled comparisons must exist; an unreadable report is recorded, not raised."""
+    if path is None:
+        return {"ok": False, "error": "no schematic yield report given"}, None
+    try:
+        raw = path.read_bytes()
+        comparison = compare_schematic(variant, json.loads(raw))
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}, None
+    missing = sorted(set(EXPECTED_ROWS) - comparison.keys())
+    incomplete = sorted(
+        row for row, figures in comparison.items()
+        if any(type(figures[k]) not in (int, float) or not math.isfinite(figures[k])
+               for k in ("extracted_mean", "extracted_sigma", "schematic_mean", "schematic_sigma"))
+    )
+    return {"ok": not missing and not incomplete, "missing_rows": missing, "incomplete_rows": incomplete}, {
+        "schematic_report": path.name,
+        "schematic_report_sha256": hashlib.sha256(raw).hexdigest(),
+        "mismatch": comparison,
+        "missing_rows": missing,
+    }
+
+
 def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIGN_N) -> dict:
     variants, unreadable = {}, {}
     for v in VARIANTS:
@@ -674,10 +761,11 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         identity = {k: provenance.get(k) for k in ("dut", "dut_sha256", "dut_provenance_class")}
         if all(isinstance(value, str) and value.strip() for value in identity.values()):
             duts[v] = identity
+    inputs = expected_inputs(expected_n) if variants else {}
     gates = {
         "complete": {v: gate_complete(d, expected_n, injected=v in INJECTED_ROWS) for v, d in variants.items()},
         "fleet_provenance": {v: gate_fleet_provenance(d) for v, d in variants.items()},
-        "deck_provenance_tied": {v: gate_deck_provenance(v, d) for v, d in variants.items()},
+        "deck_provenance_tied": {v: gate_deck_provenance(v, d, inputs) for v, d in variants.items()},
         "process_sections": {
             v: {**gate_worker_request(d, "process_sections_match"), "expected_sections": EXPECTED_SECTIONS}
             for v, d in variants.items()
@@ -689,7 +777,8 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
             v: {**gate_worker_request(d, "analysis_matches"), "expected": EXPECTED_ANALYSIS}
             for v, d in variants.items()
         },
-        "model_library": {v: gate_model_library(d) for v, d in variants.items()},
+        "model_library": {v: gate_model_library(d, inputs) for v, d in variants.items()},
+        "seed_schedule": {v: gate_seed_schedule(d, inputs) for v, d in variants.items()},
     }
     gates["negative_control"] = {
         v: gate_negative_control(workdir, variants, gates, v) for v in INJECTED_ROWS if v in variants
@@ -703,12 +792,6 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         "ok": len(duts) == len(variants) and len(distinct_duts) == 1, "what": "DUT path, sha256 and provenance class",
         "distinct_duts": sorted(distinct_duts),
     }
-    models_by_variant = {v: g["expected_model_files_sha256"] for v, g in gates["model_library"].items()}
-    gates["same_models_lib_all_variants"] = {
-        "ok": (all(isinstance(files, dict) and files for files in models_by_variant.values())
-               and len({json.dumps(files, sort_keys=True) for files in models_by_variant.values()}) == 1),
-        "sha256_by_variant": models_by_variant,
-    }
     gates["same_n_all_variants"] = gate_same(variants, "n", "samples per point (environment.monte_carlo.n)")
     gates["same_seed_all_variants"] = gate_same(variants, "seed", "Monte Carlo seed (environment.monte_carlo.seed)")
     draw_seed_digests = {v: d["draw_seeds"]["sha256"] for v, d in variants.items()}
@@ -718,6 +801,11 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         "sha256_by_variant": draw_seed_digests,
     }
     gates["reports_readable"] = {"ok": not unreadable, "unreadable": unreadable}
+    comparison = None
+    if "mismatch" in variants:
+        gates["schematic_comparison"], comparison = gate_schematic(variants["mismatch"], schematic_yield)
+    else:
+        gates["schematic_comparison"] = {"ok": False, "error": "no readable mismatch variant"}
     out = {
         "schema_version": 2,
         "dut_by_variant": duts,
@@ -725,15 +813,8 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         "variants": variants,
         "gates": gates,
     }
-    if schematic_yield and "mismatch" in variants:
-        raw = schematic_yield.read_bytes()
-        comparison = compare_schematic(variants["mismatch"], json.loads(raw))
-        out["pooled_vs_schematic"] = {
-            "schematic_report": schematic_yield.name,
-            "schematic_report_sha256": hashlib.sha256(raw).hexdigest(),
-            "mismatch": comparison,
-            "missing_rows": sorted(set(EXPECTED_ROWS) - comparison.keys()),
-        }
+    if comparison is not None:
+        out["pooled_vs_schematic"] = comparison
     evaluated = [g for k in PER_VARIANT_GATES for g in gates[k].values()] + [
         g for k, g in gates.items() if k not in PER_VARIANT_GATES
     ]

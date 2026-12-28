@@ -33,22 +33,30 @@ python3 sim/diff-receiver-mc/build_requests.py "$WORK" --n 100 \
   --dut layout/analog/extracted/differential_receiver_parasitic_reordered.spice
 ```
 
-Each variant directory gets `deck-provenance.json` (DUT path and sha256,
-generated `body.spice` sha256, and the expected sha256 of the PDK model library
-and of every file it loads). The DUT must be the selected extraction,
+Each variant directory gets `deck-provenance.json` (DUT path and sha256 and the
+generated `body.spice` sha256). The DUT must be the selected extraction,
 `layout/analog/extracted/differential_receiver_parasitic_reordered.spice`, at
 its current content. A run on an earlier version of that file does not count.
 With klt 0.9.2 the client report's
 `environment.netlist_sha256` describes the client's deck. In an attach it
 hashes the file present at collection time. To prove what ran, the summary
-checks the deck digest from each job's own worker report against the sidecar.
+checks the deck digest from each job's own worker report against the deck it
+rebuilds from the testbench, the selected extraction and the variant settings.
+The sidecar must agree, but it is not the source of the expected value.
+
+The summarizer also runs `klt sim --backend batch --dry-run` on the builder's
+request, which submits nothing, for the planned seed schedule and the staged
+model files. Grade with the PDK installed and klt 0.9.2 on `PATH`. If either
+derivation fails, the gates that need it stay open and record the error.
 
 `summarize.py WORKDIR --expected-n 100 -o summary.json` derives the committed
 per-point document from the four `report.json` files: for each variant, the
 provenance and report sha256, then n / mean / sample sigma / min / max from the
 draws for each PVT point and measurement. It also shows pooled statistics
 beside the schematic `results/20261105-n100/yield.json` and records the issue
-#579 gates. A partial `--schematic-yield` comparison lists the missing rows.
+#579 gates. A successful campaign needs all nine pooled comparisons; an
+unreadable or partial `--schematic-yield` report is recorded under
+`schematic_comparison` and the measured variants are still summarized.
 
 Each variant must cover the exact 45-point request grid at the expected N
 with all nine measurements and limits from `tb.json`. Each uploaded request
@@ -56,10 +64,10 @@ must use the builder's SPICE measurement definitions and process sections,
 including the expanded points sent to shards. It must also run the testbench's
 analysis on its supply and temperature axes, with no per-point override.
 The requests set `options.stage_model_inputs`, so each job is sent the model
-files and hashes what it read. Those digests must match the ones recorded
-before the run, for `sm141064.ngspice` and for the files it loads, such as
-`sm141064.spice`. A runner that does not report them leaves the gate open.
-The same expected digests apply across variants. A report or sidecar that
+files and hashes what it read. Those digests must match the files klt stages
+from this PDK: `sm141064.ngspice` and the files it loads, under the names klt
+gives them (source names that alias one file ship once). A runner that does
+not report them leaves the gate open. A report or sidecar that
 cannot be parsed is listed under `reports_readable`, the other variants are
 still summarized, and the output file is replaced atomically. The worker reports must
 account for every collected draw exactly once, including its seeds, status
@@ -76,7 +84,8 @@ statistics are available even when some job artifacts are missing.
 All four variants must use the request builder's `mismatch` variation mode and
 share the extracted DUT, N and base seed. The summarizer also compares the
 ngspice, process and mismatch seeds for every PVT point and sample index.
-It records a digest of the ordered seed records for each variant.
+It records a digest of the ordered seed records for each variant, which must
+also equal the digest of klt's planned schedule for the builder's request.
 `sw_stat_mismatch` must be 0 for `control` and 1 for the other three variants.
 The summary records the effective strength from the generated deck setting or
 the report's explicit `monte_carlo.mismatch_scale` override. An override must
@@ -94,8 +103,8 @@ records `klt yield`'s detection verdicts. It requires `detected` on all six
 0. A smaller `--expected-n` evaluates pilot coverage and still exits 1.
 
 The December pilot and partial N=100 summaries in the attempts table use the
-checks available at the time. Reports from a build without the expected
-model digests still yield per-point diagnostics and leave the model gate open.
+checks available at the time. Reports from jobs run without model staging
+still yield per-point diagnostics and leave the model gate open.
 
 ## Run (fleet only)
 

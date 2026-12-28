@@ -45,6 +45,41 @@ MODEL_FILES = {"sm141064.ngspice": MODEL_SHA256, "sm141064.spice": CARDS_SHA256}
 SHIPPED = {"sm141064.ngspice": STAGED_SHA256, "sm141064.spice": CARDS_SHA256}
 
 
+def expected_inputs(expected_n):
+    """Stand in for the PDK and klt dry run, matching the synthetic decks and draws below."""
+    schedule = {(pid, k): (1000 * i + k + 1, i + 1, k + 1)
+                for i, pid in enumerate(points_45()) for k in range(expected_n)}
+    return {
+        "deck_sha256": {v: hashlib.sha256(f"deck {v}\n".encode()).hexdigest() for v in summ.VARIANTS},
+        "seed_schedule_sha256": summ.seed_digest(schedule),
+        "staged_model_files": {name: {"sha256": SHIPPED[name], "source_sha256": digest}
+                               for name, digest in MODEL_FILES.items()},
+    }
+
+
+REAL_EXPECTED_INPUTS = summ.expected_inputs
+
+
+# A complete schematic `klt yield` report, for runs that test some other gate.
+SCHEMATIC = Path()
+
+
+def schematic_report() -> str:
+    return json.dumps({"measurements": [
+        {"name": r, "n": 4500, "distribution": {"mean": -0.02, "stddev": 0.005}} for r in ROWS]})
+
+
+def setUpModule():
+    global SCHEMATIC
+    tmp = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(tmp.cleanup)
+    SCHEMATIC = Path(tmp.name) / "yield.json"
+    SCHEMATIC.write_text(schematic_report())
+    patcher = mock.patch.object(summ, "expected_inputs", side_effect=expected_inputs)
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+
+
 def worker_environment(files=SHIPPED):
     return {"pdk": {"models_staged": True},
             "model_inputs": [{"name": name, "sha256": digest} for name, digest in files.items()]}
@@ -151,7 +186,6 @@ def write_variant(work: Path, variant: str, rep: dict, staged="match", dut=DUT) 
         (d / "deck-provenance.json").write_text(json.dumps({
             "variant": variant, "dut": dut, "dut_sha256": hashlib.sha256((REPO / dut).read_bytes()).hexdigest(),
             "dut_provenance_class": "extracted", "body_spice_sha256": digest,
-            "models_lib_sha256": MODEL_SHA256, "model_files_sha256": MODEL_FILES,
         }))
         rep["environment"]["netlist_sha256"] = digest if staged == "match" else staged
         remote = rep["environment"].get("remote") or {}
@@ -200,7 +234,7 @@ class LoadVariantTest(unittest.TestCase):
         self.assertEqual([("klt-sim-0", "done", 12)], [(j["job_id"], j["state"], j["elapsed_seconds"]) for j in v["jobs"]])
         self.assertEqual(2, v["reported_shards"])
         self.assertEqual(180, v["units"]["passed"])
-        self.assertFalse(summ.gate_deck_provenance("mismatch", v)["ok"])
+        self.assertFalse(summ.gate_deck_provenance("mismatch", v, expected_inputs(100))["ok"])
         mc = v["monte_carlo"]
         self.assertEqual((4, 20261017, "mismatch"), (mc["n"], mc["seed"], mc["vary"]))
         self.assertNotIn("mismatch_scale", mc)
@@ -216,7 +250,7 @@ class LoadVariantTest(unittest.TestCase):
 
     def test_provenance_tied_when_worker_report_names_the_recorded_deck(self):
         v = load(report())
-        gate = summ.gate_deck_provenance("mismatch", v)
+        gate = summ.gate_deck_provenance("mismatch", v, expected_inputs(100))
         self.assertTrue(gate["ok"])
         self.assertEqual({"klt-sim-0": hashlib.sha256(b"deck mismatch\n").hexdigest()},
                          gate["worker_deck_sha256_by_job"])
@@ -224,7 +258,7 @@ class LoadVariantTest(unittest.TestCase):
 
     def test_client_deck_digest_must_match_provenance(self):
         variant = load(report(), staged="different-client-digest")
-        gate = summ.gate_deck_provenance("mismatch", variant)
+        gate = summ.gate_deck_provenance("mismatch", variant, expected_inputs(100))
         self.assertFalse(gate["ok"])
         self.assertEqual("different-client-digest", gate["client_deck_sha256"])
         self.assertEqual(45, len(variant["points"]))
@@ -247,6 +281,44 @@ class LoadVariantTest(unittest.TestCase):
                 v = summ.load_variant(work, "mismatch")
             self.assertEqual("pass", v["status"])
             self.assertEqual(hashlib.sha256(original).hexdigest(), v["report_sha256"])
+
+
+class ExpectedInputsTest(unittest.TestCase):
+    """The real derivation, with the PDK and ``klt`` stubbed."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        design = Path(tmp.name) / "design.ngspice"
+        design.write_text(".param sw_stat_mismatch = 0\n")
+        self.pdk = SimpleNamespace(design_include=design, variant="gf180mcuD")
+        patcher = mock.patch.object(summ, "find_pdk", return_value=self.pdk)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.dry = {
+            "units": [{"corner_id": f"{pid}/mc0", "sample_index": 0, "rndseed": i, "process_seed": i,
+                       "mismatch_seed": i} for i, pid in enumerate(points_45())],
+            # klt ships one file when two source names alias it.
+            "staged_files": [{"name": "sm141064.ngspice", "sha256": STAGED_SHA256,
+                              "source_sha256": MODEL_SHA256}],
+        }
+
+    def test_decks_come_from_the_repository_and_model_files_from_klt(self):
+        with mock.patch.object(summ.subprocess, "check_output",
+                               return_value=json.dumps(self.dry).encode()) as klt:
+            inputs = REAL_EXPECTED_INPUTS(1)
+        self.assertIn("--dry-run", klt.call_args.args[0])
+        tb = testbench.load(BENCH, dut=DUT)
+        for variant in summ.VARIANTS:
+            deck, _ = summ.builder.build_inputs(tb, self.pdk, variant, 1, mc_requests.DEFAULT_SEED, 300)
+            self.assertEqual(hashlib.sha256(deck.encode()).hexdigest(), inputs["deck_sha256"][variant])
+        self.assertEqual(4, len(set(inputs["deck_sha256"].values())))
+        self.assertEqual({"sm141064.ngspice"}, inputs["staged_model_files"].keys())
+
+    def test_klt_failure_is_reported_not_raised(self):
+        error = summ.subprocess.CalledProcessError(1, "klt", stderr=b"boom")
+        with mock.patch.object(summ.subprocess, "check_output", side_effect=error):
+            self.assertEqual({"error": "boom"}, REAL_EXPECTED_INPUTS(1))
 
 
 class YieldSourceTest(unittest.TestCase):
@@ -401,8 +473,7 @@ class BuildTest(unittest.TestCase):
 
     def schematic(self, tmp: Path) -> Path:
         path = tmp / "yield.json"
-        path.write_text(json.dumps({"measurements": [
-            {"name": r, "n": 4500, "distribution": {"mean": -0.02, "stddev": 0.005}} for r in ROWS]}))
+        path.write_text(schematic_report())
         return path
 
     def test_full_campaign_passes_every_gate_and_compares_pooled(self):
@@ -451,7 +522,7 @@ class BuildTest(unittest.TestCase):
             work = Path(tmp)
             write_variant(work, "mismatch", report(sigma=VTH_SIGMA))
             write_variant(work, "control", report(sigma={"hi_cm080": 1e-7}))
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["all_gates_pass"])
             self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
             self.assertFalse(doc["gates"]["control_sigma_zero"]["ok"])
@@ -463,12 +534,12 @@ class BuildTest(unittest.TestCase):
                 campaign(work)
                 rows = self.yields[variant]["measurements"]
                 row = rows.pop()
-                doc = summ.build(work, None)
+                doc = summ.build(work, SCHEMATIC)
                 self.assertFalse(doc["all_gates_pass"])
                 self.assertIsNone(doc["gates"]["negative_control"][variant]["verdicts"][row["name"]])
                 row["negative_control"]["verdict"] = "not_detected"
                 rows.append(row)
-                doc = summ.build(work, None)
+                doc = summ.build(work, SCHEMATIC)
                 self.assertFalse(doc["all_gates_pass"])
                 self.assertFalse(doc["gates"]["negative_control"][variant]["ok"])
 
@@ -478,7 +549,7 @@ class BuildTest(unittest.TestCase):
             campaign(work)
             row = self.yields["degraded"]["measurements"][0]
             row["negative_control"]["n"] = 4499
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertFalse(doc["all_gates_pass"])
             self.assertEqual([row["name"]], doc["gates"]["negative_control"]["degraded"]["incomplete_rows"])
 
@@ -486,14 +557,14 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work, degraded={"status": "pass"}, degraded_neg={"status": "pass"})
-            self.assertFalse(summ.build(work, None)["all_gates_pass"])
+            self.assertFalse(summ.build(work, SCHEMATIC)["all_gates_pass"])
 
     def test_same_size_wrong_grid_rejects_the_campaign(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             wrong = [p.replace("/125C", "/25C") for p in points_45()]
             campaign(work, control={"point_ids": wrong})
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertFalse(doc["all_gates_pass"])
             self.assertFalse(doc["gates"]["control_sigma_zero"]["ok"])
             gate = doc["gates"]["complete"]["control"]
@@ -507,7 +578,7 @@ class BuildTest(unittest.TestCase):
             for v in TARGETS:
                 for name in ("body.spice", "deck-provenance.json", "report.json"):
                     (work / v / name).write_bytes((work / "mismatch" / name).read_bytes())
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertFalse(doc["all_gates_pass"])
             for v in TARGETS:
                 self.assertFalse(doc["gates"]["deck_provenance_tied"][v]["ok"])
@@ -516,7 +587,7 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work, control={"dut": "design/netlist/differential_receiver.spice"})
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["all_gates_pass"])
             g = doc["gates"]["same_dut_all_variants"]
             self.assertFalse(g["ok"])
@@ -532,7 +603,7 @@ class BuildTest(unittest.TestCase):
             campaign(work)
             for name in ("body.spice", "deck-provenance.json"):
                 (work / "control" / name).unlink()
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["gates"]["same_dut_all_variants"]["ok"])
 
     def test_agreeing_on_a_missing_dut_digest_does_not_identify_a_netlist(self):
@@ -544,7 +615,7 @@ class BuildTest(unittest.TestCase):
                 provenance = json.loads(path.read_text())
                 del provenance["dut_sha256"]
                 path.write_text(json.dumps(provenance))
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertFalse(doc["all_gates_pass"])
             self.assertFalse(doc["gates"]["same_dut_all_variants"]["ok"])
             self.assertTrue(all(not g["ok"] for g in doc["gates"]["deck_provenance_tied"].values()))
@@ -553,7 +624,7 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work, control={"rows": ROWS[:1]})
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["all_gates_pass"])
             self.assertFalse(doc["gates"]["complete"]["control"]["ok"])
             self.assertFalse(doc["gates"]["control_sigma_zero"]["ok"])
@@ -562,13 +633,13 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work, control={"n": 4})
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["gates"]["same_n_all_variants"]["ok"])
             self.assertFalse(doc["gates"]["complete"]["control"]["ok"])
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work, degraded={"seed": 7})
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["all_gates_pass"])
             self.assertFalse(doc["gates"]["same_seed_all_variants"]["ok"])
             self.assertTrue(doc["gates"]["same_n_all_variants"]["ok"])
@@ -580,7 +651,7 @@ class BuildTest(unittest.TestCase):
             with self.subTest(seed=seed), tempfile.TemporaryDirectory() as tmp:
                 work = Path(tmp)
                 campaign(work, **{v: {"seed": seed} for v in summ.VARIANTS})
-                doc = summ.build(work, None)
+                doc = summ.build(work, SCHEMATIC)
                 self.assertEqual(expected, doc["gates"]["same_seed_all_variants"]["ok"])
                 self.assertEqual(expected, doc["all_gates_pass"])
 
@@ -591,14 +662,14 @@ class BuildTest(unittest.TestCase):
             degraded = report(status="fail")
             degraded["corners"].reverse()
             write_variant(work, "degraded", degraded)
-            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+            self.assertTrue(summ.build(work, SCHEMATIC)["all_gates_pass"])
 
             for field in ("seed", "process_seed", "mismatch_seed"):
                 with self.subTest(field=field):
                     draw = degraded["corners"][-1]["monte_carlo"]
                     draw[field] += 10
                     write_variant(work, "degraded", degraded)
-                    doc = summ.build(work, None)
+                    doc = summ.build(work, SCHEMATIC)
                     self.assertFalse(doc["all_gates_pass"])
                     self.assertTrue(doc["gates"]["same_seed_all_variants"]["ok"])
                     self.assertTrue(doc["variants"]["degraded"]["draw_seeds"]["complete"])
@@ -621,7 +692,7 @@ class BuildTest(unittest.TestCase):
                     else:
                         rep["corners"][0]["monte_carlo"]["sample_index"] = 1
                     write_variant(work, variant, rep)
-                doc = summ.build(work, None)
+                doc = summ.build(work, SCHEMATIC)
                 self.assertFalse(doc["all_gates_pass"])
                 self.assertEqual(1, doc["variants"]["mismatch"]["draw_seeds"]["invalid_or_duplicate_draws"])
                 gate = doc["gates"]["same_draw_seeds_all_variants"]
@@ -632,7 +703,7 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work, degraded={"vary": "process"})
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
             self.assertFalse(doc["gates"]["complete"]["degraded"]["variation_mode_matches"])
             self.assertFalse(doc["all_gates_pass"])
@@ -646,7 +717,7 @@ class BuildTest(unittest.TestCase):
             for draw in rep["corners"]:
                 draw["monte_carlo"]["mismatch_scale"] = 0.01
             write_variant(work, "mismatch", rep)
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertTrue(doc["gates"]["mismatch_vth_sigma_positive"]["ok"])
             self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
             self.assertFalse(doc["all_gates_pass"])
@@ -694,7 +765,7 @@ class BuildTest(unittest.TestCase):
             for resumed in (4499, 0):
                 control["environment"]["resume"] = {"resumed_corners": resumed, "checkpoint_retained": False}
                 write_variant(work, "control", control)
-                doc = summ.build(work, None)
+                doc = summ.build(work, SCHEMATIC)
                 gate = doc["gates"]["fleet_provenance"]["control"]
                 self.assertEqual(resumed, gate["resumed_corners"])
                 self.assertEqual(["klt-sim-0"], gate["batch_job_ids"])
@@ -728,7 +799,7 @@ class BuildTest(unittest.TestCase):
                 with self.subTest(overrides=overrides):
                     rep = {**control, "environment": {**control["environment"], **overrides}}
                     write_variant(work, "control", rep)
-                    doc = summ.build(work, None)
+                    doc = summ.build(work, SCHEMATIC)
                     self.assertFalse(doc["all_gates_pass"])
                     self.assertFalse(doc["gates"]["fleet_provenance"]["control"]["ok"])
                     self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
@@ -737,7 +808,7 @@ class BuildTest(unittest.TestCase):
             # Unsharded batch reports put the job directly under remote.
             control["environment"]["remote"] = fleet_job
             write_variant(work, "control", control)
-            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+            self.assertTrue(summ.build(work, SCHEMATIC)["all_gates_pass"])
 
     def test_matching_client_digest_cannot_certify_a_schematic_worker_deck(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -770,7 +841,7 @@ class BuildTest(unittest.TestCase):
                 job = rep["environment"]["remote"]["fleet"][0]
                 digest = rep["environment"]["netlist_sha256"]
                 path = write_worker_evidence(variant_dir, job, rep["corners"], digest, explicit=explicit)
-                self.assertTrue(summ.build(work, None)["all_gates_pass"])
+                self.assertTrue(summ.build(work, SCHEMATIC)["all_gates_pass"])
 
                 req_path = path / "request.json"
                 req = json.loads(req_path.read_bytes())
@@ -782,7 +853,7 @@ class BuildTest(unittest.TestCase):
                         process["sections"] = summ.EXPECTED_SECTIONS["tt"]
                 req_path.write_text(json.dumps(req))
 
-                doc = summ.build(work, None)
+                doc = summ.build(work, SCHEMATIC)
                 self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
                 self.assertTrue(doc["gates"]["deck_provenance_tied"]["control"]["ok"])
                 self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
@@ -792,7 +863,7 @@ class BuildTest(unittest.TestCase):
                 self.assertFalse(gate["ok"])
 
                 req_path.unlink()
-                doc = summ.build(work, None)
+                doc = summ.build(work, SCHEMATIC)
                 self.assertFalse(doc["all_gates_pass"])
                 self.assertFalse(doc["gates"]["process_sections"]["control"]["ok"])
                 self.assertEqual(100, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
@@ -815,7 +886,7 @@ class BuildTest(unittest.TestCase):
                     measurement["spice"] = measurement["spice"].replace(correct, wrong)
                     req_path.write_text(json.dumps(req))
 
-                    doc = summ.build(work, None)
+                    doc = summ.build(work, SCHEMATIC)
                     self.assertFalse(doc["all_gates_pass"])
                     self.assertFalse(doc["gates"]["measurement_definitions"]["control"]["ok"])
                     self.assertTrue(doc["gates"]["process_sections"]["control"]["ok"])
@@ -836,7 +907,7 @@ class BuildTest(unittest.TestCase):
             digest = rep["environment"]["netlist_sha256"]
             first = write_worker_evidence(variant_dir, fleet[0], rep["corners"][:-900], digest, explicit=True)
             second = write_worker_evidence(variant_dir, fleet[1], rep["corners"][-900:], digest, explicit=True)
-            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+            self.assertTrue(summ.build(work, SCHEMATIC)["all_gates_pass"])
 
             worker_path = second / "report.json"
             worker = json.loads(worker_path.read_bytes())
@@ -844,7 +915,7 @@ class BuildTest(unittest.TestCase):
             worker["environment"]["models_lib_sha256"] = wrong_model
             worker_path.write_text(json.dumps(worker))
 
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertFalse(doc["all_gates_pass"])
             self.assertTrue(doc["gates"]["fleet_provenance"]["control"]["ok"])
             self.assertTrue(doc["gates"]["process_sections"]["control"]["ok"])
@@ -853,29 +924,6 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(MODEL_SHA256, gate["expected_models_lib_sha256"])
             self.assertEqual({"klt-sim-0": STAGED_SHA256, "klt-sim-1": wrong_model},
                              gate["worker_models_lib_sha256_by_job"])
-
-            # Agreement within a variant cannot substitute for a common model
-            # across the four variants.
-            worker["environment"]["models_lib_sha256"] = STAGED_SHA256
-            worker_path.write_text(json.dumps(worker))
-
-            # Agreement within a variant cannot substitute for a common model
-            # across the four variants.
-            other = {**MODEL_FILES, "sm141064.spice": wrong_model}
-            for entry in rep["environment"]["staged_model_inputs"]:
-                entry["source_sha256"] = other[entry["name"]]
-                entry["sha256"] = {**SHIPPED, "sm141064.spice": wrong_model}[entry["name"]]
-            for job in fleet:
-                job["worker_environment"] = worker_environment({**SHIPPED, "sm141064.spice": wrong_model})
-            report_path.write_text(json.dumps(rep))
-            path = variant_dir / "deck-provenance.json"
-            provenance = json.loads(path.read_bytes())
-            provenance["model_files_sha256"] = other
-            path.write_text(json.dumps(provenance))
-            doc = summ.build(work, None)
-            self.assertTrue(doc["gates"]["model_library"]["control"]["ok"], doc["gates"]["model_library"]["control"])
-            self.assertFalse(doc["gates"]["same_models_lib_all_variants"]["ok"])
-            self.assertFalse(doc["all_gates_pass"])
 
     def test_model_files_loaded_by_the_library_are_bound_to_worker_evidence(self):
         changed = hashlib.sha256(b"scaled mismatch coefficients").hexdigest()
@@ -898,7 +946,7 @@ class BuildTest(unittest.TestCase):
                     else:
                         job["worker_environment"]["pdk"]["models_staged"] = False
                     path.write_text(json.dumps(rep))
-                    doc = summ.build(work, None)
+                    doc = summ.build(work, SCHEMATIC)
                     self.assertFalse(doc["all_gates_pass"])
                     self.assertEqual(["klt-sim-0"], doc["gates"]["model_library"]["control"]["unverified_job_ids"])
                     self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
@@ -913,7 +961,7 @@ class BuildTest(unittest.TestCase):
                 provenance = json.loads(path.read_bytes())
                 provenance["dut_sha256"] = old
                 path.write_text(json.dumps(provenance))
-            doc = summ.build(work, None)
+            doc = summ.build(work, SCHEMATIC)
             self.assertFalse(doc["all_gates_pass"])
             self.assertTrue(doc["gates"]["same_dut_all_variants"]["ok"])
             self.assertTrue(all(not g["ok"] for g in doc["gates"]["deck_provenance_tied"].values()))
@@ -930,7 +978,7 @@ class BuildTest(unittest.TestCase):
                     rep["environment"]["netlist_sha256"], explicit=explicit,
                 ) / "request.json"
                 clean = path.read_bytes()
-                self.assertTrue(summ.build(work, None)["all_gates_pass"])
+                self.assertTrue(summ.build(work, SCHEMATIC)["all_gates_pass"])
 
                 def sweep(req):
                     req["analysis"]["args"] += " vsup 3.3 3.3 0.1"
@@ -955,7 +1003,7 @@ class BuildTest(unittest.TestCase):
                         req = json.loads(clean)
                         change(req)
                         path.write_text(json.dumps(req))
-                        doc = summ.build(work, None)
+                        doc = summ.build(work, SCHEMATIC)
                         self.assertFalse(doc["all_gates_pass"])
                         self.assertFalse(doc["gates"]["analysis"]["control"]["ok"])
 
@@ -975,19 +1023,75 @@ class BuildTest(unittest.TestCase):
                 self.assertTrue(doc["gates"]["complete"]["mismatch"]["ok"])
                 self.assertEqual([], list(work.glob(".summary.json.*")))
 
-    def test_missing_expected_library_keeps_partial_statistics(self):
+    def test_unavailable_expected_inputs_keep_statistics_and_leave_gates_open(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             write_variant(work, "control", report(n=2, point_ids=[POINT0]))
-            path = work / "control" / "deck-provenance.json"
-            provenance = json.loads(path.read_bytes())
-            del provenance["models_lib_sha256"]
-            path.write_text(json.dumps(provenance))
-
-            doc = summ.build(work, None, 2)
-            self.assertFalse(doc["gates"]["model_library"]["control"]["ok"])
+            with mock.patch.object(summ, "expected_inputs", return_value={"error": "no PDK"}):
+                doc = summ.build(work, SCHEMATIC, 2)
+            for gate in ("deck_provenance_tied", "model_library", "seed_schedule"):
+                self.assertFalse(doc["gates"][gate]["control"]["ok"], gate)
+                self.assertEqual("no PDK", doc["gates"][gate]["control"]["expected_inputs_error"])
             self.assertFalse(doc["all_gates_pass"])
             self.assertEqual(2, doc["variants"]["control"]["points"][POINT0]["hi_cm080"]["n"])
+
+    def test_sidecar_and_worker_agreeing_on_another_deck_is_not_enough(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+
+            def other_deck(expected_n):
+                inputs = expected_inputs(expected_n)
+                inputs["deck_sha256"]["mismatch"] = hashlib.sha256(b"deck from the reviewed bench").hexdigest()
+                return inputs
+
+            with mock.patch.object(summ, "expected_inputs", side_effect=other_deck):
+                doc = summ.build(work, SCHEMATIC)
+            self.assertFalse(doc["gates"]["deck_provenance_tied"]["mismatch"]["ok"])
+            self.assertTrue(doc["gates"]["deck_provenance_tied"]["control"]["ok"])
+            self.assertFalse(doc["all_gates_pass"])
+
+    def test_seeds_replayed_in_every_variant_fail_the_schedule(self):
+        def cycled(**kw):
+            rep = report(**kw)
+            for corner in rep["corners"]:
+                sample = corner["monte_carlo"]
+                first = rep["corners"][sample["process_seed"] * 100 - 100 + sample["sample_index"] % 2]
+                sample["seed"] = first["monte_carlo"]["seed"]
+                sample["mismatch_seed"] = first["monte_carlo"]["mismatch_seed"]
+            return rep
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            for v in summ.VARIANTS:
+                write_variant(work, v, cycled(sigma={} if v == "control" else VTH_SIGMA,
+                                              status="fail" if v in TARGETS else "pass"))
+            doc = summ.build(work, SCHEMATIC)
+            self.assertTrue(doc["gates"]["same_draw_seeds_all_variants"]["ok"])
+            for v in summ.VARIANTS:
+                self.assertFalse(doc["gates"]["seed_schedule"][v]["ok"], v)
+            self.assertFalse(doc["all_gates_pass"])
+
+    def test_schematic_comparison_failures_are_recorded_and_fail_the_campaign(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            schematic, out = work / "yield.json", work / "summary.json"
+            argv = [str(work), "--schematic-yield", str(schematic), "-o", str(out)]
+            complete = schematic_report()
+            schematic.write_text(complete)
+            self.assertEqual(0, summ.main(argv))
+            for text in ('{"measurements": []}', complete[:80], None):
+                with self.subTest(text=text):
+                    if text is None:
+                        schematic.unlink()
+                    else:
+                        schematic.write_text(text)
+                    self.assertEqual(1, summ.main(argv))
+                    doc = json.loads(out.read_bytes())
+                    self.assertFalse(doc["gates"]["schematic_comparison"]["ok"])
+                    self.assertFalse(doc["all_gates_pass"])
+                    self.assertTrue(doc["gates"]["complete"]["mismatch"]["ok"])
 
     def test_zeroed_rollup_cannot_hide_spread_in_verified_control_draws(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1025,7 +1129,7 @@ class BuildTest(unittest.TestCase):
             write_worker_evidence(variant_dir, fleet[0], rep["corners"][:2000], digest, explicit=True)
             second_draws = rep["corners"][2000:]
             second = write_worker_evidence(variant_dir, fleet[1], second_draws, digest, explicit=True)
-            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+            self.assertTrue(summ.build(work, SCHEMATIC)["all_gates_pass"])
             wrong_draw = {**second_draws[0], "measurements": {"vth_cm080_mv": {"value": -0.03}}}
             for defect, worker_draws in (
                 ("invalid report", None),
@@ -1038,7 +1142,7 @@ class BuildTest(unittest.TestCase):
                         "environment": {"netlist_sha256": digest}, "corners": worker_draws,
                     }).encode()
                     (second / "report.json").write_bytes(raw)
-                    doc = summ.build(work, None)
+                    doc = summ.build(work, SCHEMATIC)
                     self.assertFalse(doc["all_gates_pass"])
                     self.assertFalse(doc["gates"]["fleet_provenance"]["control"]["ok"])
                     self.assertFalse(doc["gates"]["deck_provenance_tied"]["control"]["ok"])
@@ -1052,7 +1156,7 @@ class BuildTest(unittest.TestCase):
             record = json.loads(prov.read_text())
             record["dut_provenance_class"] = "schematic"
             prov.write_text(json.dumps(record))
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["all_gates_pass"])
             self.assertFalse(doc["gates"]["deck_provenance_tied"]["control"]["ok"])
 
@@ -1060,7 +1164,7 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             write_variant(work, "control", report())
-            doc = summ.build(work, None, 100)
+            doc = summ.build(work, SCHEMATIC, 100)
             self.assertFalse(doc["all_gates_pass"])
             self.assertNotIn("mismatch_vth_sigma_positive", doc["gates"])
             self.assertNotIn("pooled_vs_schematic", doc)
@@ -1071,11 +1175,11 @@ class BuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work)
-            self.assertTrue(summ.build(work, None)["all_gates_pass"])
+            self.assertTrue(summ.build(work, SCHEMATIC)["all_gates_pass"])
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             campaign(work, **{v: {"n": 4} for v in summ.VARIANTS})
-            self.assertFalse(summ.build(work, None)["all_gates_pass"])
+            self.assertFalse(summ.build(work, SCHEMATIC)["all_gates_pass"])
             for report in self.yields.values():
                 for row in report["measurements"]:
                     row["n"] = row["negative_control"]["n"] = 180

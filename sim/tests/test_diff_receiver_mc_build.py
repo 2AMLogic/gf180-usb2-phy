@@ -62,8 +62,6 @@ class BuildRequestsDutTest(unittest.TestCase):
             self.assertEqual(provenance_class, record["dut_provenance_class"])
             self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), record["dut_sha256"])
             self.assertEqual(hashlib.sha256(deck.encode()).hexdigest(), record["body_spice_sha256"])
-            self.assertEqual(hashlib.sha256(self.model_lib.read_bytes()).hexdigest(),
-                             record["models_lib_sha256"])
 
     def test_default_build_uses_schematic_netlist(self):
         default = self._build("default")
