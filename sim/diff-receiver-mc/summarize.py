@@ -25,16 +25,22 @@ so a report carrying fewer rows cannot pass by its own account:
   inconclusive units. Only the injected controls may have measured limit
   failures.
 * ``deck_provenance_tied`` (per variant): the deck digest in every worker
-  report matches the variant's sidecar, which must identify an extracted DUT.
+  report matches the variant's sidecar, which must identify the repository's
+  current selected extraction (``SELECTED_DUT``, hashed at grading time).
 * ``fleet_provenance`` (per variant): the reported fleet jobs account for
   every draw exactly once, and no draws come from a client checkpoint.
 * ``process_sections`` (per variant): the executed requests select the
   builder's model-section bundle for each process corner.
 * ``measurement_definitions`` (per variant): the executed requests use all
   nine measurement cards and their limits from the request builder.
-* ``model_library`` (per variant): every worker resolved the model library
-  with the digest recorded by the builder. The expected digest also agrees
-  across variants (``same_models_lib_all_variants``).
+* ``analysis`` (per variant): the executed requests run the testbench's
+  analysis on its supply and temperature axes, with no per-point override.
+* ``model_library`` (per variant): every worker hashed the model files it was
+  sent, and they are the builder's recorded library and every file it loads.
+  The expected digests also agree across variants
+  (``same_models_lib_all_variants``).
+* ``reports_readable``: every report and sidecar present could be parsed. An
+  unreadable variant is named and the others are still summarized.
 * ``negative_control``: compare each injected control with mismatch using
   ``klt yield-samples`` and ``klt yield`` (requires klayout-tools[yield]).
   Require detection on all threshold and low rows for ``degraded`` and
@@ -59,6 +65,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import statistics
 import subprocess
@@ -69,18 +76,24 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parent
+REPO = SIM.parent
 sys.path.insert(0, str(SIM))
 
-from harness import corners, mc_requests  # noqa: E402
+from harness import corners, klt_backend, mc_requests  # noqa: E402
 
 VARIANTS = ("mismatch", "control", "degraded", "degraded_neg")
 INPUT_GATES = ("complete", "deck_provenance_tied", "fleet_provenance", "process_sections",
-               "measurement_definitions", "model_library")
+               "measurement_definitions", "analysis", "model_library")
 PER_VARIANT_GATES = (*INPUT_GATES, "negative_control")
 CAMPAIGN_GATES = ("same_dut_all_variants", "same_models_lib_all_variants",
                   "same_n_all_variants", "same_seed_all_variants",
                   "same_draw_seeds_all_variants")
 CAMPAIGN_N = 100
+
+# The extraction the campaign is about. Its digest is read when grading, so a
+# run on an earlier extraction at the same path does not count.
+SELECTED_DUT = "layout/analog/extracted/differential_receiver_parasitic_reordered.spice"
+MODEL_LIB_NAME = Path(klt_backend.MODELS_LIB).name
 
 
 # The nine ratified rows, pinned here rather than read off a report: a report
@@ -109,6 +122,17 @@ EXPECTED_GRID = {
     )
 }
 EXPECTED_POINTS = EXPECTED_GRID.keys()
+_ANALYSIS = _TB["analyses"][0].split(None, 1)
+EXPECTED_ANALYSIS = {"kind": _ANALYSIS[0], "args": _ANALYSIS[1]}
+EXPECTED_SUPPLIES = sorted(corners.supply_points(_TB["nominal_supply_v"], _TB["supply_tolerance"]))
+EXPECTED_TEMPERATURES = sorted(_TB["temperatures_c"])
+# Everything klt 0.9.2 puts in a worker request for this campaign. Anything else
+# could change what was simulated, so it is not accepted unexamined.
+REQUEST_KEYS = {"netlist", "engine", "models", "analysis", "measurements", "options", "backend",
+                "corners", "monte_carlo", "_explicit_points", "_staged_model_inputs"}
+OPTION_KEYS = {"timeout_s", "keep_artifacts", "waveforms", "max_workers", "stage_model_inputs"}
+POINT_KEYS = {"process", "process_sections", "process_section_libs", "supply_v", "temperature_c",
+              "sample_index", "mc_seed", "variant", "mc_injected", "supply_waveforms"}
 
 JOB_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -234,6 +258,47 @@ def process_sections_match(request: dict, worker_draws: list[dict]) -> bool:
     return requested == reported
 
 
+def analysis_matches(request: dict) -> bool:
+    """Check the effective analysis, supply and temperature of a worker request."""
+    options = request.get("options", {})
+    if (request.get("analysis") != EXPECTED_ANALYSIS or not request.keys() <= REQUEST_KEYS
+            or not isinstance(options, dict) or not options.keys() <= OPTION_KEYS):
+        return False
+    if "_explicit_points" in request:
+        points = request["_explicit_points"]
+        return isinstance(points, list) and bool(points) and all(
+            isinstance(point, dict) and point.keys() <= POINT_KEYS
+            and point.get("variant") is None and point.get("mc_injected") is None
+            and not point.get("supply_waveforms")
+            and (coords := physical_point(point)) is not None
+            and coords[1] in EXPECTED_SUPPLIES and coords[2] in EXPECTED_TEMPERATURES
+            for point in points
+        )
+    axes = request.get("corners")
+    if not isinstance(axes, dict) or axes.keys() != {"process", "supply_v", "temperature_c"}:
+        return False
+    try:
+        return (axes["supply_v"].keys() == {SUPPLY_SOURCE}
+                and sorted(axes["supply_v"][SUPPLY_SOURCE]) == EXPECTED_SUPPLIES
+                and sorted(axes["temperature_c"]) == EXPECTED_TEMPERATURES)
+    except (AttributeError, TypeError):
+        return False
+
+
+def worker_model_inputs(job: dict) -> dict | None:
+    """``{name: sha256}`` the worker hashed among the model files staged to it."""
+    environment = job.get("worker_environment")
+    if not isinstance(environment, dict):
+        return None
+    pdk, inputs = environment.get("pdk"), environment.get("model_inputs")
+    if not isinstance(pdk, dict) or pdk.get("models_staged") is not True or not isinstance(inputs, list):
+        return None
+    if any(not isinstance(e, dict) or not isinstance(e.get("name"), str) for e in inputs):
+        return None
+    digests = {e["name"]: e.get("sha256") for e in inputs}
+    return digests if len(digests) == len(inputs) else None
+
+
 def summarize_fleet(variant_dir: Path, fleet: list, draws: list[dict]) -> tuple[list[dict], bool]:
     """Account for the collected draws using the artifacts from each fleet job."""
     collected = {cid: draw for draw in draws if isinstance(cid := draw.get("corner_id"), str)}
@@ -258,6 +323,8 @@ def summarize_fleet(variant_dir: Path, fleet: list, draws: list[dict]) -> tuple[
         record.update(request_sha256=request_sha, report_sha256=report_sha,
                       netlist_sha256=environment.get("netlist_sha256"),
                       models_lib_sha256=environment.get("models_lib_sha256"),
+                      model_inputs_sha256=worker_model_inputs(job),
+                      analysis_matches=analysis_matches(request),
                       measurement_definitions_match=(
                           isinstance(measurements, list) and len(measurements) == len(EXPECTED_MEASUREMENTS)
                           and all(m in measurements for m in EXPECTED_MEASUREMENTS)
@@ -323,6 +390,8 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
         return {}  # absent, or a `klt sim` client still running with stdout redirected here
     report = json.loads(raw)
     provenance = json.loads(prov_path.read_text()) if prov_path.is_file() else None
+    if provenance is not None and not isinstance(provenance, dict):
+        raise ValueError(f"{prov_path.name} is not a JSON object")
     # During --attach klt hashes the client's present deck. Only the worker
     # report shows which deck the corresponding job actually read.
     environment = report.get("environment") or {}
@@ -360,6 +429,7 @@ def load_variant(workdir: Path, variant: str, expected_n: int = CAMPAIGN_N) -> d
         "reported_shards": len(fleet),
         "resumed_corners": resume.get("resumed_corners") if isinstance(resume, dict) else None,
         "jobs": jobs,
+        "staged_model_inputs": environment.get("staged_model_inputs"),
         "worker_draws_cover_report": worker_draws_cover_report,
         "unit_runtime_s": {"min": min(runtimes), "max": max(runtimes)} if runtimes else None,
         "limits": limits,
@@ -436,6 +506,8 @@ def gate_fleet_provenance(variant: dict) -> dict:
 
 
 def gate_deck_provenance(name: str, variant: dict) -> dict:
+    selected = REPO / SELECTED_DUT
+    selected_sha = hashlib.sha256(selected.read_bytes()).hexdigest() if selected.is_file() else None
     provenance = variant["deck_provenance"] or {}
     expected = provenance.get("body_spice_sha256")
     client = variant["client_deck_sha256"]
@@ -445,11 +517,14 @@ def gate_deck_provenance(name: str, variant: dict) -> dict:
     return {
         "ok": (
             provenance.get("variant") == name and provenance.get("dut_provenance_class") == "extracted"
-            and all(isinstance(provenance.get(k), str) and provenance[k].strip() for k in ("dut", "dut_sha256"))
+            and selected_sha is not None and provenance.get("dut") == SELECTED_DUT
+            and provenance.get("dut_sha256") == selected_sha
             and isinstance(expected, str) and SHA256.fullmatch(expected) is not None
             and client == expected and local in (None, expected)
             and variant["worker_draws_cover_report"] and all(digest == expected for digest in jobs.values())
         ),
+        "selected_dut": SELECTED_DUT,
+        "selected_dut_sha256": selected_sha,
         "expected_deck_sha256": expected,
         "client_deck_sha256": client,
         "local_deck_sha256": local,
@@ -466,14 +541,38 @@ def gate_worker_request(variant: dict, match_field: str) -> dict:
 
 
 def gate_model_library(variant: dict) -> dict:
-    expected = (variant["deck_provenance"] or {}).get("models_lib_sha256")
-    jobs = {job["job_id"]: job.get("models_lib_sha256") for job in variant["jobs"]
-            if isinstance(job["job_id"], str)}
+    """Tie the files each worker hashed to the builder's model-file digests.
+
+    Staging may rewrite include paths, so the shipped bytes can differ from the
+    PDK file: the source digest must match the builder's, and the worker's
+    digest must match the shipped one. Without that record the gate stays open.
+    """
+    def is_digest(value) -> bool:
+        return isinstance(value, str) and SHA256.fullmatch(value) is not None
+
+    provenance = variant["deck_provenance"] or {}
+    top, expected = provenance.get("models_lib_sha256"), provenance.get("model_files_sha256")
+    staged = variant["staged_model_inputs"]
+    staged = {e["name"]: e for e in staged if isinstance(e, dict) and isinstance(e.get("name"), str)
+              } if isinstance(staged, list) else {}
+    shipped = {name: entry.get("sha256") for name, entry in staged.items()}
+    expected_ok = (isinstance(expected, dict) and all(map(is_digest, expected.values()))
+                   and is_digest(top) and expected.get(MODEL_LIB_NAME) == top)
+    staged_ok = (expected_ok and {n: e.get("source_sha256") for n, e in staged.items()} == expected
+                 and all(map(is_digest, shipped.values())))
+    jobs = {job["job_id"]: job for job in variant["jobs"] if isinstance(job["job_id"], str)}
+    unverified = sorted(
+        job_id for job_id, job in jobs.items()
+        if not staged_ok or job.get("model_inputs_sha256") != shipped
+        or job.get("models_lib_sha256") != shipped[MODEL_LIB_NAME]
+    )
     return {
-        "ok": (variant["worker_draws_cover_report"] and isinstance(expected, str)
-               and SHA256.fullmatch(expected) is not None and all(digest == expected for digest in jobs.values())),
-        "expected_models_lib_sha256": expected,
-        "worker_models_lib_sha256_by_job": jobs,
+        "ok": variant["worker_draws_cover_report"] and staged_ok and not unverified,
+        "expected_models_lib_sha256": top,
+        "expected_model_files_sha256": expected,
+        "staged_model_files_match": staged_ok,
+        "unverified_job_ids": unverified,
+        "worker_models_lib_sha256_by_job": {j: job.get("models_lib_sha256") for j, job in jobs.items()},
     }
 
 
@@ -560,7 +659,15 @@ def compare_schematic(variant: dict, schematic: dict) -> dict:
 
 
 def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIGN_N) -> dict:
-    variants = {v: d for v in VARIANTS if (d := load_variant(workdir, v, expected_n))}
+    variants, unreadable = {}, {}
+    for v in VARIANTS:
+        # A truncated or malformed input must end up in a failed summary, not in
+        # a traceback that leaves an earlier passing summary on disk.
+        try:
+            if d := load_variant(workdir, v, expected_n):
+                variants[v] = d
+        except Exception as exc:  # noqa: BLE001
+            unreadable[v] = f"{type(exc).__name__}: {exc}"
     duts = {}
     for v, d in variants.items():
         provenance = d["deck_provenance"] or {}
@@ -578,6 +685,10 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         "measurement_definitions": {
             v: gate_worker_request(d, "measurement_definitions_match") for v, d in variants.items()
         },
+        "analysis": {
+            v: {**gate_worker_request(d, "analysis_matches"), "expected": EXPECTED_ANALYSIS}
+            for v, d in variants.items()
+        },
         "model_library": {v: gate_model_library(d) for v, d in variants.items()},
     }
     gates["negative_control"] = {
@@ -592,10 +703,10 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         "ok": len(duts) == len(variants) and len(distinct_duts) == 1, "what": "DUT path, sha256 and provenance class",
         "distinct_duts": sorted(distinct_duts),
     }
-    models_by_variant = {v: g["expected_models_lib_sha256"] for v, g in gates["model_library"].items()}
+    models_by_variant = {v: g["expected_model_files_sha256"] for v, g in gates["model_library"].items()}
     gates["same_models_lib_all_variants"] = {
-        "ok": (all(isinstance(digest, str) and SHA256.fullmatch(digest) for digest in models_by_variant.values())
-               and len(set(models_by_variant.values())) == 1),
+        "ok": (all(isinstance(files, dict) and files for files in models_by_variant.values())
+               and len({json.dumps(files, sort_keys=True) for files in models_by_variant.values()}) == 1),
         "sha256_by_variant": models_by_variant,
     }
     gates["same_n_all_variants"] = gate_same(variants, "n", "samples per point (environment.monte_carlo.n)")
@@ -606,6 +717,7 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
         and all(d["draw_seeds"]["complete"] for d in variants.values()),
         "sha256_by_variant": draw_seed_digests,
     }
+    gates["reports_readable"] = {"ok": not unreadable, "unreadable": unreadable}
     out = {
         "schema_version": 2,
         "dut_by_variant": duts,
@@ -631,6 +743,18 @@ def build(workdir: Path, schematic_yield: Path | None, expected_n: int = CAMPAIG
     return out
 
 
+def write_atomically(path: Path, text: str) -> None:
+    """Replace ``path`` in one step so a partial summary is never left behind."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w") as handle:
+            handle.write(text)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("workdir", type=Path)
@@ -643,7 +767,7 @@ def main(argv=None) -> int:
     doc = build(args.workdir, args.schematic_yield, args.expected_n)
     text = json.dumps(doc, indent=2) + "\n"
     if args.output:
-        args.output.write_text(text)
+        write_atomically(args.output, text)
     else:
         sys.stdout.write(text)
     return 0 if doc["all_gates_pass"] else 1

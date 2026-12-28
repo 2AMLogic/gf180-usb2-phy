@@ -38,7 +38,9 @@ editing the testbench; without it the bench's own schematic netlist is used.
 Each variant directory also gets ``deck-provenance.json``, which ties the DUT's
 path and sha256 to the sha256 of the generated ``body.spice``: the DUT is
 inlined, so a `klt` report alone does not say which netlist was simulated.
-It also records the expected PDK model library digest.
+It also records the expected digest of the PDK model library and of every file
+it loads. The requests set ``options.stage_model_inputs`` so each fleet job
+receives those files and hashes what it read.
 """
 from __future__ import annotations
 
@@ -67,6 +69,33 @@ VARIANTS = {
     "degraded": (1, DEGRADED_OFFSET_V),
     "degraded_neg": (1, -DEGRADED_OFFSET_V),
 }
+
+
+def model_closure(lib: Path) -> dict[str, str]:
+    """``{file name: sha256}`` of the model library and every file it loads.
+
+    ``sm141064.ngspice`` is mostly ``.lib <file> <section>`` references; the
+    device and mismatch cards live in the files it names.
+    """
+    digests: dict[str, str] = {}
+    seen: set[Path] = set()
+    pending = [lib]
+    while pending:
+        path = pending.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digests.setdefault(path.name, digest) != digest:
+            raise SystemExit(f"model_closure: two different files named {path.name}")
+        for line in raw.decode(errors="replace").splitlines():
+            words = line.split()
+            keyword = words[0].lower() if words else ""
+            # `.lib <name>` alone opens a section; with two arguments it loads a file.
+            if (keyword in (".include", ".inc") and len(words) > 1) or (keyword == ".lib" and len(words) > 2):
+                pending.append(path.parent / words[1].strip("'\""))
+    return dict(sorted(digests.items()))
 
 
 def inject_offset(fragment: str, offset_v: float) -> str:
@@ -112,7 +141,8 @@ def main(argv=None) -> int:
 
     tb = tb_mod.load(SOURCE_TB, dut=args.dut)
     pdk = find_pdk()
-    models_lib_sha256 = hashlib.sha256(pdk.model_lib.read_bytes()).hexdigest()
+    model_files_sha256 = model_closure(pdk.model_lib)
+    models_lib_sha256 = model_files_sha256[pdk.model_lib.name]
     manifest = json.loads((SOURCE_TB / "testbench" / "tb.json").read_text())
     for variant, (switch, offset_v) in VARIANTS.items():
         if args.variant and variant not in args.variant:
@@ -128,11 +158,12 @@ def main(argv=None) -> int:
             "dut_provenance_class": tb.dut_provenance_class,
             "body_spice_sha256": hashlib.sha256(deck.encode()).hexdigest(),
             "models_lib_sha256": models_lib_sha256,
+            "model_files_sha256": model_files_sha256,
         }
         (d / "deck-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
-        (d / "request.json").write_text(
-            json.dumps(mc_requests.build_request(tb, pdk, manifest, args.n, args.seed, args.timeout_s), indent=2) + "\n"
-        )
+        request = mc_requests.build_request(tb, pdk, manifest, args.n, args.seed, args.timeout_s)
+        request["options"]["stage_model_inputs"] = True
+        (d / "request.json").write_text(json.dumps(request, indent=2) + "\n")
         print(f"wrote {d}/request.json (sw_stat_mismatch={switch}, offset={offset_v} V, n={args.n}, seed={args.seed})")
     return 0
 

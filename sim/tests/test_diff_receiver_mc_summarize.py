@@ -38,6 +38,16 @@ TARGETS = {
     "degraded_neg": {r for r in ROWS if r.startswith("hi_")},
 }
 MODEL_SHA256 = hashlib.sha256(b"expected gf180 model library").hexdigest()
+# Staging rewrites the top library's include paths, so shipped != source bytes.
+STAGED_SHA256 = hashlib.sha256(b"staged gf180 model library").hexdigest()
+CARDS_SHA256 = hashlib.sha256(b"expected gf180 device cards").hexdigest()
+MODEL_FILES = {"sm141064.ngspice": MODEL_SHA256, "sm141064.spice": CARDS_SHA256}
+SHIPPED = {"sm141064.ngspice": STAGED_SHA256, "sm141064.spice": CARDS_SHA256}
+
+
+def worker_environment(files=SHIPPED):
+    return {"pdk": {"models_staged": True},
+            "model_inputs": [{"name": name, "sha256": digest} for name, digest in files.items()]}
 BENCH = REPO / "sim" / "diff-receiver-sensitivity"
 REQUEST = mc_requests.build_request(
     testbench.load(BENCH), SimpleNamespace(variant="gf180mcuD"),
@@ -92,9 +102,14 @@ def report(n=100, sigma=None, point_ids=None, limits=None, status="pass", rows=R
         "provenance": {"klt_version": "0.0"},
         "environment": {"engine_version": "47", "engine_host": "worker", "backend": {"resolved": "batch"},
                         "netlist_sha256": None, "monte_carlo": {"n": n, "seed": seed, "vary": vary},
+                        "staged_model_inputs": [
+                            {"name": name, "sha256": SHIPPED[name], "source_sha256": digest}
+                            for name, digest in MODEL_FILES.items()
+                        ],
                         "remote": {"fleet": [
                             {"provider": "aws-batch-fleet", "job_id": "klt-sim-0", "state": "done",
-                             "instance_type": "m6i.4xlarge", "elapsed_seconds": 12},
+                             "instance_type": "m6i.4xlarge", "elapsed_seconds": 12,
+                             "worker_environment": worker_environment()},
                         ]}},
         "measurements": measurements,
         "corners": corners,
@@ -113,10 +128,10 @@ def write_worker_evidence(d: Path, job: dict, draws: list[dict], digest: str, *,
         } for draw in draws]}
     else:
         req = {"corners": REQUEST["corners"]}
-    req.update(measurements=REQUEST["measurements"], models=REQUEST["models"])
+    req.update({key: REQUEST[key] for key in ("measurements", "models", "analysis")})
     (path / "request.json").write_text(json.dumps(req))
     (path / "report.json").write_text(json.dumps({
-        "environment": {"netlist_sha256": digest, "models_lib_sha256": MODEL_SHA256},
+        "environment": {"netlist_sha256": digest, "models_lib_sha256": STAGED_SHA256},
         "corners": draws,
     }))
     return path
@@ -134,8 +149,9 @@ def write_variant(work: Path, variant: str, rep: dict, staged="match", dut=DUT) 
         (d / "body.spice").write_text(f"deck {variant}\n")
         digest = hashlib.sha256((d / "body.spice").read_bytes()).hexdigest()
         (d / "deck-provenance.json").write_text(json.dumps({
-            "variant": variant, "dut": dut, "dut_sha256": f"sha-of-{dut}", "dut_provenance_class": "extracted",
-            "body_spice_sha256": digest, "models_lib_sha256": MODEL_SHA256,
+            "variant": variant, "dut": dut, "dut_sha256": hashlib.sha256((REPO / dut).read_bytes()).hexdigest(),
+            "dut_provenance_class": "extracted", "body_spice_sha256": digest,
+            "models_lib_sha256": MODEL_SHA256, "model_files_sha256": MODEL_FILES,
         }))
         rep["environment"]["netlist_sha256"] = digest if staged == "match" else staged
         remote = rep["environment"].get("remote") or {}
@@ -506,7 +522,7 @@ class BuildTest(unittest.TestCase):
             self.assertFalse(g["ok"])
             self.assertEqual(2, len(g["distinct_duts"]))
             for v in summ.VARIANTS:
-                self.assertTrue(doc["gates"]["deck_provenance_tied"][v]["ok"])
+                self.assertEqual(v != "control", doc["gates"]["deck_provenance_tied"][v]["ok"])
                 self.assertTrue(doc["gates"]["complete"][v]["ok"])
             self.assertTrue(doc["gates"]["control_sigma_zero"]["ok"])
 
@@ -815,7 +831,7 @@ class BuildTest(unittest.TestCase):
             rep = json.loads(report_path.read_bytes())
             fleet = rep["environment"]["remote"]["fleet"]
             fleet.append({**fleet[0], "job_id": "klt-sim-1"})
-            rep["environment"]["models_lib_sha256"] = MODEL_SHA256
+            rep["environment"]["models_lib_sha256"] = MODEL_SHA256  # the client's own file
             report_path.write_text(json.dumps(rep))
             digest = rep["environment"]["netlist_sha256"]
             first = write_worker_evidence(variant_dir, fleet[0], rep["corners"][:-900], digest, explicit=True)
@@ -835,23 +851,129 @@ class BuildTest(unittest.TestCase):
             gate = doc["gates"]["model_library"]["control"]
             self.assertFalse(gate["ok"])
             self.assertEqual(MODEL_SHA256, gate["expected_models_lib_sha256"])
-            self.assertEqual({"klt-sim-0": MODEL_SHA256, "klt-sim-1": wrong_model},
+            self.assertEqual({"klt-sim-0": STAGED_SHA256, "klt-sim-1": wrong_model},
                              gate["worker_models_lib_sha256_by_job"])
 
             # Agreement within a variant cannot substitute for a common model
             # across the four variants.
-            worker_path = first / "report.json"
-            worker = json.loads(worker_path.read_bytes())
-            worker["environment"]["models_lib_sha256"] = wrong_model
+            worker["environment"]["models_lib_sha256"] = STAGED_SHA256
             worker_path.write_text(json.dumps(worker))
+
+            # Agreement within a variant cannot substitute for a common model
+            # across the four variants.
+            other = {**MODEL_FILES, "sm141064.spice": wrong_model}
+            for entry in rep["environment"]["staged_model_inputs"]:
+                entry["source_sha256"] = other[entry["name"]]
+                entry["sha256"] = {**SHIPPED, "sm141064.spice": wrong_model}[entry["name"]]
+            for job in fleet:
+                job["worker_environment"] = worker_environment({**SHIPPED, "sm141064.spice": wrong_model})
+            report_path.write_text(json.dumps(rep))
             path = variant_dir / "deck-provenance.json"
             provenance = json.loads(path.read_bytes())
-            provenance["models_lib_sha256"] = wrong_model
+            provenance["model_files_sha256"] = other
             path.write_text(json.dumps(provenance))
             doc = summ.build(work, None)
-            self.assertTrue(doc["gates"]["model_library"]["control"]["ok"])
+            self.assertTrue(doc["gates"]["model_library"]["control"]["ok"], doc["gates"]["model_library"]["control"])
             self.assertFalse(doc["gates"]["same_models_lib_all_variants"]["ok"])
             self.assertFalse(doc["all_gates_pass"])
+
+    def test_model_files_loaded_by_the_library_are_bound_to_worker_evidence(self):
+        changed = hashlib.sha256(b"scaled mismatch coefficients").hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            path = work / "control" / "report.json"
+            clean = path.read_bytes()
+            for defect in ("changed cards", "no worker digests", "not staged", "image models"):
+                with self.subTest(defect=defect):
+                    rep = json.loads(clean)
+                    job = rep["environment"]["remote"]["fleet"][0]
+                    if defect == "changed cards":
+                        # The top library is byte-identical; only the file it loads differs.
+                        job["worker_environment"] = worker_environment({**SHIPPED, "sm141064.spice": changed})
+                    elif defect == "no worker digests":
+                        del job["worker_environment"]
+                    elif defect == "not staged":
+                        del rep["environment"]["staged_model_inputs"]
+                    else:
+                        job["worker_environment"]["pdk"]["models_staged"] = False
+                    path.write_text(json.dumps(rep))
+                    doc = summ.build(work, None)
+                    self.assertFalse(doc["all_gates_pass"])
+                    self.assertEqual(["klt-sim-0"], doc["gates"]["model_library"]["control"]["unverified_job_ids"])
+                    self.assertTrue(doc["gates"]["complete"]["control"]["ok"])
+
+    def test_superseded_extraction_at_the_selected_path_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            campaign(work)
+            old = hashlib.sha256(b"earlier extraction").hexdigest()
+            for v in summ.VARIANTS:
+                path = work / v / "deck-provenance.json"
+                provenance = json.loads(path.read_bytes())
+                provenance["dut_sha256"] = old
+                path.write_text(json.dumps(provenance))
+            doc = summ.build(work, None)
+            self.assertFalse(doc["all_gates_pass"])
+            self.assertTrue(doc["gates"]["same_dut_all_variants"]["ok"])
+            self.assertTrue(all(not g["ok"] for g in doc["gates"]["deck_provenance_tied"].values()))
+
+    def test_worker_requests_must_run_the_testbench_analysis(self):
+        for explicit in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                campaign(work)
+                variant_dir = work / "control"
+                rep = json.loads((variant_dir / "report.json").read_bytes())
+                path = write_worker_evidence(
+                    variant_dir, rep["environment"]["remote"]["fleet"][0], rep["corners"],
+                    rep["environment"]["netlist_sha256"], explicit=explicit,
+                ) / "request.json"
+                clean = path.read_bytes()
+                self.assertTrue(summ.build(work, None)["all_gates_pass"])
+
+                def sweep(req):
+                    req["analysis"]["args"] += " vsup 3.3 3.3 0.1"
+
+                def stimulus(req):
+                    req["stimulus"] = {}
+
+                def override(req):
+                    if explicit:
+                        req["_explicit_points"][0]["analysis_args"] = "vsw -0.5 0.5 0.001 vsup 3.3 3.3 0.1"
+                    else:
+                        req["corners"]["params"] = [{"vdd_val": 3.3}]
+
+                def supply(req):
+                    if explicit:
+                        req["_explicit_points"][0]["supply_v"] = {"vsup": 3.0}
+                    else:
+                        req["corners"]["supply_v"] = {"vsup": [3.3]}
+
+                for change in (sweep, stimulus, override, supply):
+                    with self.subTest(explicit=explicit, change=change.__name__):
+                        req = json.loads(clean)
+                        change(req)
+                        path.write_text(json.dumps(req))
+                        doc = summ.build(work, None)
+                        self.assertFalse(doc["all_gates_pass"])
+                        self.assertFalse(doc["gates"]["analysis"]["control"]["ok"])
+
+    def test_truncated_input_replaces_a_stale_passing_summary(self):
+        for name in ("report.json", "deck-provenance.json"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                campaign(work)
+                out = work / "summary.json"
+                self.assertEqual(0, summ.main([str(work), "-o", str(out)]))
+                path = work / "control" / name
+                path.write_bytes(path.read_bytes()[:80])
+                self.assertEqual(1, summ.main([str(work), "-o", str(out)]))
+                doc = json.loads(out.read_bytes())
+                self.assertFalse(doc["all_gates_pass"])
+                self.assertEqual(["control"], list(doc["gates"]["reports_readable"]["unreadable"]))
+                self.assertTrue(doc["gates"]["complete"]["mismatch"]["ok"])
+                self.assertEqual([], list(work.glob(".summary.json.*")))
 
     def test_missing_expected_library_keeps_partial_statistics(self):
         with tempfile.TemporaryDirectory() as tmp:

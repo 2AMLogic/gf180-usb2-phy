@@ -34,7 +34,10 @@ python3 sim/diff-receiver-mc/build_requests.py "$WORK" --n 100 \
 ```
 
 Each variant directory gets `deck-provenance.json` (DUT path and sha256,
-generated `body.spice` sha256, and the expected PDK model library sha256).
+generated `body.spice` sha256, and the expected sha256 of the PDK model library
+and of every file it loads). The DUT must be the selected extraction,
+`layout/analog/extracted/differential_receiver_parasitic_reordered.spice`, at
+its current content. A run on an earlier version of that file does not count.
 With klt 0.9.2 the client report's
 `environment.netlist_sha256` describes the client's deck. In an attach it
 hashes the file present at collection time. To prove what ran, the summary
@@ -50,9 +53,15 @@ beside the schematic `results/20261105-n100/yield.json` and records the issue
 Each variant must cover the exact 45-point request grid at the expected N
 with all nine measurements and limits from `tb.json`. Each uploaded request
 must use the builder's SPICE measurement definitions and process sections,
-including the expanded points sent to shards. Each worker's resolved model
-library digest must match the expected digest recorded before the run.
-The same expected digest applies across variants. The worker reports must
+including the expanded points sent to shards. It must also run the testbench's
+analysis on its supply and temperature axes, with no per-point override.
+The requests set `options.stage_model_inputs`, so each job is sent the model
+files and hashes what it read. Those digests must match the ones recorded
+before the run, for `sm141064.ngspice` and for the files it loads, such as
+`sm141064.spice`. A runner that does not report them leaves the gate open.
+The same expected digests apply across variants. A report or sidecar that
+cannot be parsed is listed under `reports_readable`, the other variants are
+still summarized, and the output file is replaced atomically. The worker reports must
 account for every collected draw exactly once, including its seeds, status
 and measurements. The summary records each job's request, report and model
 library digests for audit.
@@ -86,7 +95,7 @@ records `klt yield`'s detection verdicts. It requires `detected` on all six
 
 The December pilot and partial N=100 summaries in the attempts table use the
 checks available at the time. Reports from a build without the expected
-model digest still yield per-point diagnostics and leave the model gate open.
+model digests still yield per-point diagnostics and leave the model gate open.
 
 ## Run (fleet only)
 
