@@ -9,8 +9,20 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #597**: Record the broker-verified first manifest-backed PVT record in DR-0008 (#375)
+- **PR #591**: Regenerate the digital physical chain from the #582 RTL (#586, #320, #350)
+- **Issue #320** (closed): Fold flow/request-usb-utmi-phy-par-sdf.json into request-usb-utmi-phy-par.json: 71-line unguarded duplicate
+- **Issue #350** (closed): Fold verification/test_usb_utmi_txoe.py into test_usb_utmi_phy.py: its stated reason (routed netlist has no txoe port) ended at #131
+- **Issue #586** (closed): Regenerate the digital physical chain: layout and gate-level evidence predate the #582 SYNC detector change
+
 ### 2026-12-25
 
+- **PR #587**: rtl: receive a packet that starts at gap 0 after a K-ending packet (#582)
+- **PR #589**: fix(layout): route every analog net with the scripted pass
+- **Issue #582** (closed): RX misses a packet that starts with no idle bit after an EOP following a K-ending packet
+- **Issue #539** (closed): Analog layout replay gate fails at klt 0.10.0: the plan stage routes differently
 - **PR #584**: sim(diff-receiver-mc): let the MC build take an extracted-netlist DUT
 - **PR #583**: test(verification): trace RX during the device's own TX and at the turnaround
 - **Issue #580** (closed): Trace what the receiver reports while the device transmits, and at the turnaround
@@ -342,11 +354,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - **PR #261**: fix(signoff): key item-5 spec_rows to 5.analog so 5.digital is not charged analog rows
 - **Issue #260** (closed): T1 item 5 (corner verification, digital): re-key spec_rows to "5.analog" so 5.digital stops being charged with analog rows
-
-### 2026-10-27
-
-- **PR #258**: build: pin klayout-tools to release 0.8.0 and re-render signoff evidence
-- **Issue #257** (closed): Bump klayout-tools pin 7ee09483b748 → 0.8.0
-- **PR #254**: feat: route and commit analog GDS for four blocks with scripted completion
-- **PR #253**: docs(spec): propose DR-0009 numeric limit for driver-output jitter row
 
