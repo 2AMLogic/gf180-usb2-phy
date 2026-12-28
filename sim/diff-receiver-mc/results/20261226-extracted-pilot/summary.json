@@ -8479,5 +8479,22 @@
       }
     }
   },
-  "all_gates_pass": false
+  "all_gates_pass": false,
+  "grading_provenance": {
+    "schema_2_regrade": "not_evaluated",
+    "raw_reports_and_worker_requests_committed": false,
+    "schema_2_gates_without_verdict": [
+      "fleet_provenance",
+      "process_sections",
+      "measurement_definitions",
+      "analysis",
+      "model_library",
+      "seed_schedule",
+      "same_draw_seeds_all_variants",
+      "reports_readable",
+      "negative_control",
+      "schematic_comparison"
+    ],
+    "note": "Historical schema-1 output. The deck gate binds the client digest to the sidecar. Completeness and sigma use report rollups and point count. See the experiment README for the current grader's requirements."
+  }
 }

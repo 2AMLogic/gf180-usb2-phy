@@ -506,11 +506,11 @@
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
-      "sha256": "sha256:9f9f50f346c5525a3b8eb20311bb5d42497ec7563d9fa385cb2567d6277b3af7"
+      "sha256": "sha256:feaa8c8ab5e1399dbe367bb04906f22a2d98e0e72912c55bab9742e943d506e7"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_summarize.py",
-      "sha256": "sha256:557c5b1cceb397d4e3b1d551dcae37a96bbaffbdd7493ace0ad42a6f276a3a15"
+      "sha256": "sha256:f78fdc887d3a3fea5bf7bfe4573a459239e9e0fc387a40f4b5900cea05f75fb7"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",

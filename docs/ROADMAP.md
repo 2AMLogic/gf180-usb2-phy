@@ -60,8 +60,10 @@ What has landed since the 2026-11-15 edition of this file:
   measurements at the 12/45 points measured. The partial N=100 run
   (`sim/diff-receiver-mc/results/20261226-extracted-n100-partial/`) covered
   36/45 control points and 18/45 mismatch points. Together the runs cover
-  41/45 control points. The 45-point control gate remains open. The remaining
-  shards and both injected controls await fleet admission.
+  41/45 control points. Both partial summaries were graded with schema 1.
+  The 45-point control gate remains open, and the schema-2 campaign grader
+  has not evaluated these runs. The remaining shards and both injected
+  controls await fleet admission.
 - **Resistor dimensions are checked** against the netlists (#370), closing
   the gap the analog LVS match declares (it compares MOS `L`/`W` only).
 - **The `klt` pin moved 0.9.0 to 0.9.2** (#483) and the streams, LVS, ERC and
