@@ -466,7 +466,7 @@
     },
     {
       "path": "sim/harness/mc_requests.py",
-      "sha256": "sha256:94c70093adc820b5b3f142c0592f1900528fb8c5254b1cefe81a3a12e90fd77f"
+      "sha256": "sha256:d7d436bbde7cbab3eebf87b4523a07fad1e964ef7f0f51b4a696de001343c549"
     },
     {
       "path": "sim/harness/pdk.py",
@@ -506,7 +506,11 @@
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
-      "sha256": "sha256:d9e26cfcb27203f2765801db9b26396c3a8e227b560b08e14e386f5ee92359a1"
+      "sha256": "sha256:8271435bac85aae1ef84c234d218a8ca43ee08f929dc24c1c64d38ffb05e04c7"
+    },
+    {
+      "path": "sim/tests/test_diff_receiver_mc_summarize.py",
+      "sha256": "sha256:f78fdc887d3a3fea5bf7bfe4573a459239e9e0fc387a40f4b5900cea05f75fb7"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",

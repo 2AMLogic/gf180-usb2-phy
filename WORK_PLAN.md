@@ -1,11 +1,12 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-26T20:26:21Z (snapshot; compare against live labels)_
+_Generated: 2026-12-27T22:08:19Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
+- **#540**: chore: move the klayout-tools pin from 0.9.2 to 0.10.10 *(held: champion merge-risk hold)*
 - **#592**: spec: ratify DR-0009 on merge and put its driver-jitter limit into §8.2 (#249) *(held: champion ratification hold)*
 
 ## Very Important
@@ -53,8 +54,9 @@ PRs waiting on Judge (`loom:review-requested`).
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
+- **#540**: chore: move the klayout-tools pin from 0.9.2 to 0.10.10 — closes #538 *(held: champion merge-risk hold)*
 - **#592**: spec: ratify DR-0009 on merge and put its driver-jitter limit into §8.2 (#249) *(held: champion ratification hold)*
 
 ## Proposed
@@ -63,6 +65,7 @@ Issues carrying `loom:curated`.
 
 - **#249**: T1 item 5 (Full corner verification): propose a spec 8.2 driver-jitter decision record so 5.analog's declared gap can close *(curated)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
+- **#375**: Prove and ratify manifest-backed verification evidence: mint the first record, klt artifact verify it, amend DR-0008 *(curated)* *(held)*
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay *(curated)*
 - **#579**: Repeat the differential receiver mismatch Monte Carlo on the extracted netlist *(curated)*
 
@@ -82,15 +85,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 2 |
 | Very important | 0 |
 | Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 4 |
+| Approved PRs awaiting merge | 2 |
+| Curated | 5 |
 | Architect / Hermit proposals | 5 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->

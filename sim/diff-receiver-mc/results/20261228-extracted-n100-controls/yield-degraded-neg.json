@@ -1,0 +1,539 @@
+{
+  "samples": "<work>/samples-degraded_neg.json",
+  "limits": null,
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": {
+      "seed": 20261017,
+      "draws_per_population": 100
+    },
+    "sample_count": 13500,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "reported",
+  "measurement_count": 3,
+  "measurements": [
+    {
+      "name": "hi_cm080",
+      "unit": null,
+      "n": 4500,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "min": 0.9,
+        "max": 1.05
+      },
+      "source_corners": [
+        "tt/2.970V/-40C",
+        "tt/2.970V/27C",
+        "tt/2.970V/125C",
+        "tt/3.300V/-40C",
+        "tt/3.300V/27C",
+        "tt/3.300V/125C",
+        "tt/3.630V/-40C",
+        "tt/3.630V/27C",
+        "tt/3.630V/125C",
+        "ff/2.970V/-40C",
+        "ff/2.970V/27C",
+        "ff/2.970V/125C",
+        "ff/3.300V/-40C",
+        "ff/3.300V/27C",
+        "ff/3.300V/125C",
+        "ff/3.630V/-40C",
+        "ff/3.630V/27C",
+        "ff/3.630V/125C",
+        "ss/2.970V/-40C",
+        "ss/2.970V/27C",
+        "ss/2.970V/125C",
+        "ss/3.300V/-40C",
+        "ss/3.300V/27C",
+        "ss/3.300V/125C",
+        "ss/3.630V/-40C",
+        "ss/3.630V/27C",
+        "ss/3.630V/125C",
+        "fs/2.970V/-40C",
+        "fs/2.970V/27C",
+        "fs/2.970V/125C",
+        "fs/3.300V/-40C",
+        "fs/3.300V/27C",
+        "fs/3.300V/125C",
+        "fs/3.630V/-40C",
+        "fs/3.630V/27C",
+        "fs/3.630V/125C",
+        "sf/2.970V/-40C",
+        "sf/2.970V/27C",
+        "sf/2.970V/125C",
+        "sf/3.300V/-40C",
+        "sf/3.300V/27C",
+        "sf/3.300V/125C",
+        "sf/3.630V/-40C",
+        "sf/3.630V/27C",
+        "sf/3.630V/125C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 0.9999998017777781,
+        "stddev": 5.377886810101008e-07,
+        "min": 0.999997,
+        "max": 1.0,
+        "median": 1.0,
+        "skewness": -2.640015269332266,
+        "excess_kurtosis": 5.642564116753155,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 1286.6205619770644,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "rejected"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.999180584914247,
+            "high": 1.0
+          },
+          "n": 4500
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 1.0,
+            "high": 1.0
+          },
+          "n": 4500
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": 46486.660807073495,
+        "cpk": 30991.230067238248,
+        "cpk_confidence_interval": {
+          "low": 30350.885232428853,
+          "high": 31631.574902047643
+        },
+        "sigma_to_spec": 92973.69020171475,
+        "sigma_to_spec_confidence_interval": {
+          "low": 91052.65569728657,
+          "high": 94894.72470614294
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 4500,
+        "observed_ci_halfwidth": 0.0004097075428765029,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": null,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": null,
+        "n": 4500,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.0008194150857529503
+            },
+            "n": 4500
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.0
+            },
+            "n": 4500
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "reported",
+      "warnings": [
+        "measurement 'hi_cm080': the sample set is not consistent with a normal distribution (Anderson-Darling A2* = 1286.6206 > 0.787); treat the parametric yield estimate and Cpk as indicative only and prefer the empirical estimate",
+        "measurement 'hi_cm080': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.9181% at 95% confidence, N = 4500\" is the honest statement, not \"100% yield\"",
+        "measurement 'hi_cm080': samples were pooled across 45 originating corners; each corner is its own population, so the pooled estimate is a worst-case envelope rather than a distribution anyone sampled"
+      ],
+      "spec_row": null
+    },
+    {
+      "name": "hi_cm165",
+      "unit": null,
+      "n": 4500,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "min": 0.9,
+        "max": 1.05
+      },
+      "source_corners": [
+        "tt/2.970V/-40C",
+        "tt/2.970V/27C",
+        "tt/2.970V/125C",
+        "tt/3.300V/-40C",
+        "tt/3.300V/27C",
+        "tt/3.300V/125C",
+        "tt/3.630V/-40C",
+        "tt/3.630V/27C",
+        "tt/3.630V/125C",
+        "ff/2.970V/-40C",
+        "ff/2.970V/27C",
+        "ff/2.970V/125C",
+        "ff/3.300V/-40C",
+        "ff/3.300V/27C",
+        "ff/3.300V/125C",
+        "ff/3.630V/-40C",
+        "ff/3.630V/27C",
+        "ff/3.630V/125C",
+        "ss/2.970V/-40C",
+        "ss/2.970V/27C",
+        "ss/2.970V/125C",
+        "ss/3.300V/-40C",
+        "ss/3.300V/27C",
+        "ss/3.300V/125C",
+        "ss/3.630V/-40C",
+        "ss/3.630V/27C",
+        "ss/3.630V/125C",
+        "fs/2.970V/-40C",
+        "fs/2.970V/27C",
+        "fs/2.970V/125C",
+        "fs/3.300V/-40C",
+        "fs/3.300V/27C",
+        "fs/3.300V/125C",
+        "fs/3.630V/-40C",
+        "fs/3.630V/27C",
+        "fs/3.630V/125C",
+        "sf/2.970V/-40C",
+        "sf/2.970V/27C",
+        "sf/2.970V/125C",
+        "sf/3.300V/-40C",
+        "sf/3.300V/27C",
+        "sf/3.300V/125C",
+        "sf/3.630V/-40C",
+        "sf/3.630V/27C",
+        "sf/3.630V/125C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 0.9999998015555559,
+        "stddev": 5.383263996212818e-07,
+        "min": 0.999997,
+        "max": 1.0,
+        "median": 1.0,
+        "skewness": -2.638473951156768,
+        "excess_kurtosis": 5.630532331928274,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 1286.86834556356,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "rejected"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.999180584914247,
+            "high": 1.0
+          },
+          "n": 4500
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 1.0,
+            "high": 1.0
+          },
+          "n": 4500
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": 46440.226631255246,
+        "cpk": 30960.273964902957,
+        "cpk_confidence_interval": {
+          "low": 30320.568749114445,
+          "high": 31599.97918069147
+        },
+        "sigma_to_spec": 92880.82189470888,
+        "sigma_to_spec_confidence_interval": {
+          "low": 90961.70624734333,
+          "high": 94799.9375420744
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 4500,
+        "observed_ci_halfwidth": 0.0004097075428765029,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": null,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": null,
+        "n": 4500,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.00022222222222222223,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 5.6261637251377174e-06,
+              "high": 0.0012375142312860965
+            },
+            "n": 4500
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 0.0,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.0,
+              "high": 0.0
+            },
+            "n": 4500
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "reported",
+      "warnings": [
+        "measurement 'hi_cm165': the sample set is not consistent with a normal distribution (Anderson-Darling A2* = 1286.8683 > 0.787); treat the parametric yield estimate and Cpk as indicative only and prefer the empirical estimate",
+        "measurement 'hi_cm165': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.9181% at 95% confidence, N = 4500\" is the honest statement, not \"100% yield\"",
+        "measurement 'hi_cm165': samples were pooled across 45 originating corners; each corner is its own population, so the pooled estimate is a worst-case envelope rather than a distribution anyone sampled"
+      ],
+      "spec_row": null
+    },
+    {
+      "name": "hi_cm250",
+      "unit": null,
+      "n": 4500,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "min": 0.9,
+        "max": 1.05
+      },
+      "source_corners": [
+        "tt/2.970V/-40C",
+        "tt/2.970V/27C",
+        "tt/2.970V/125C",
+        "tt/3.300V/-40C",
+        "tt/3.300V/27C",
+        "tt/3.300V/125C",
+        "tt/3.630V/-40C",
+        "tt/3.630V/27C",
+        "tt/3.630V/125C",
+        "ff/2.970V/-40C",
+        "ff/2.970V/27C",
+        "ff/2.970V/125C",
+        "ff/3.300V/-40C",
+        "ff/3.300V/27C",
+        "ff/3.300V/125C",
+        "ff/3.630V/-40C",
+        "ff/3.630V/27C",
+        "ff/3.630V/125C",
+        "ss/2.970V/-40C",
+        "ss/2.970V/27C",
+        "ss/2.970V/125C",
+        "ss/3.300V/-40C",
+        "ss/3.300V/27C",
+        "ss/3.300V/125C",
+        "ss/3.630V/-40C",
+        "ss/3.630V/27C",
+        "ss/3.630V/125C",
+        "fs/2.970V/-40C",
+        "fs/2.970V/27C",
+        "fs/2.970V/125C",
+        "fs/3.300V/-40C",
+        "fs/3.300V/27C",
+        "fs/3.300V/125C",
+        "fs/3.630V/-40C",
+        "fs/3.630V/27C",
+        "fs/3.630V/125C",
+        "sf/2.970V/-40C",
+        "sf/2.970V/27C",
+        "sf/2.970V/125C",
+        "sf/3.300V/-40C",
+        "sf/3.300V/27C",
+        "sf/3.300V/125C",
+        "sf/3.630V/-40C",
+        "sf/3.630V/27C",
+        "sf/3.630V/125C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 0.9999998008888894,
+        "stddev": 5.395239734184718e-07,
+        "min": 0.999998,
+        "max": 1.0,
+        "median": 1.0,
+        "skewness": -2.6245779435386685,
+        "excess_kurtosis": 5.513405654862844,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 1288.6477068362717,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "rejected"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.999180584914247,
+            "high": 1.0
+          },
+          "n": 4500
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 1.0,
+            "high": 1.0
+          },
+          "n": 4500
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": 46337.143911507366,
+        "cpk": 30891.552290874082,
+        "cpk_confidence_interval": {
+          "low": 30253.267011270684,
+          "high": 31529.83757047748
+        },
+        "sigma_to_spec": 92674.65687262225,
+        "sigma_to_spec_confidence_interval": {
+          "low": 90759.80103381205,
+          "high": 94589.51271143244
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 4500,
+        "observed_ci_halfwidth": 0.0004097075428765029,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": null,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": null,
+        "n": 4500,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.03266666666666666,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.027666993631147337,
+              "high": 0.038284151102926434
+            },
+            "n": 4500
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 1.8744993925956521e-06,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 9.768163452998971e-07,
+              "high": 2.772182439891407e-06
+            },
+            "n": 4500
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "status": "reported",
+      "warnings": [
+        "measurement 'hi_cm250': the sample set is not consistent with a normal distribution (Anderson-Darling A2* = 1288.6477 > 0.787); treat the parametric yield estimate and Cpk as indicative only and prefer the empirical estimate",
+        "measurement 'hi_cm250': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 99.9181% at 95% confidence, N = 4500\" is the honest statement, not \"100% yield\"",
+        "measurement 'hi_cm250': samples were pooled across 45 originating corners; each corner is its own population, so the pooled estimate is a worst-case envelope rather than a distribution anyone sampled"
+      ],
+      "spec_row": null
+    }
+  ],
+  "warnings": [
+    "no measurement declared a target_yield, so no yield claim was checked -- the estimates below are reported, never failed"
+  ]
+}

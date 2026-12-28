@@ -1,8 +1,11 @@
-"""`sim/diff-receiver-mc/build_requests.py --dut` (issue #579).
+"""`sim/diff-receiver-mc/build_requests.py --dut` (issue #579) and its injected offset (#600).
 
 The default build must stay what it was (so the 2026-11-05 schematic campaign
 can still be rebuilt), and ``--dut`` must put the extracted netlist into the
-simulated deck. The PDK is stubbed: only the deck layout is under test.
+simulated deck. Since #600 the two injected variants split their offset across
+both input legs, so their decks differ from the 2026-11-05 ones; the
+``mismatch`` and ``control`` decks are byte-for-byte unchanged. The PDK is
+stubbed: only the deck layout is under test.
 """
 
 from __future__ import annotations
@@ -39,7 +42,9 @@ class BuildRequestsDutTest(unittest.TestCase):
         self.tmp = Path(tmp.name)
         design = self.tmp / "design.ngspice"
         design.write_text(".param sw_stat_mismatch = 0\n")
-        pdk = SimpleNamespace(design_include=design, variant="gf180mcuD")
+        self.model_lib = self.tmp / "sm141064.ngspice"
+        self.model_lib.write_text("* expected gf180 model library\n")
+        pdk = SimpleNamespace(design_include=design, variant="gf180mcuD", model_lib=self.model_lib)
         patcher = mock.patch.object(build, "find_pdk", return_value=pdk)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -83,6 +88,48 @@ class BuildRequestsDutTest(unittest.TestCase):
                 (default / variant / "request.json").read_bytes(),
                 (extracted / variant / "request.json").read_bytes(),
             )
+
+    def test_injected_offset_is_split_across_both_input_legs(self):
+        """The offset is a pure differential: +V/2 in the D+ leg, -V/2 in the D- leg (#600).
+
+        A single-leg offset also lifts the common mode, and at the 2.5 V point the
+        receiver's threshold follows the absolute input voltage closely enough to
+        leave the bench's sweep. Every receiver must get both sources, and the
+        un-injected variants must get none.
+        """
+        work = self._build("injected")
+        half = build.DEGRADED_OFFSET_V / 2
+        for variant, (_, offset) in build.VARIANTS.items():
+            deck = (work / variant / "body.spice").read_text()
+            sources = [l.split() for l in deck.splitlines() if l.startswith("vos")]
+            if not offset:
+                self.assertEqual([], sources, variant)
+                self.assertNotIn("DPI", deck, variant)
+                continue
+            self.assertEqual(build.DEGRADED_OFFSET_V, abs(offset))
+            self.assertEqual(6, len(sources), variant)
+            for k in (1, 2, 3):
+                d_plus = [s for s in sources if s[1] == f"DP{k}"]
+                d_minus = [s for s in sources if s[1] == f"DM{k}"]
+                self.assertEqual([[f"vosp{k}", f"DP{k}", f"DPI{k}", "dc", repr(half * (1 if offset > 0 else -1))]], d_plus)
+                self.assertEqual([[f"vosm{k}", f"DM{k}", f"DMI{k}", "dc", repr(-half * (1 if offset > 0 else -1))]], d_minus)
+                # The VCVSs feed the inner nodes, so D+ - D- gains `offset` and (D+ + D-)/2 is unchanged.
+                self.assertIn(f"edp{k} DPI{k} CM{k} sw 0  0.5", deck)
+                self.assertIn(f"edm{k} DMI{k} CM{k} sw 0 -0.5", deck)
+                self.assertNotIn(f"edp{k} DP{k} ", deck)
+                self.assertNotIn(f"edm{k} DM{k} ", deck)
+
+    def test_inject_offset_requires_both_legs_of_every_receiver(self):
+        for fragment in ("edp1 DPI1 CM1 sw 0 0.5\nedm1 DMI1 CM1 sw 0 -0.5\nXrx1 VDD 0 DP1 DM1 RXD1 differential_receiver\n",
+                         "edp1 DP1 CM1 sw 0 0.5\nedm1 DM1 CM1 sw 0 -0.5\nedm2 DM2 CM2 sw 0 -0.5\n",
+                         "vsw sw 0 dc 0\n"):
+            with self.subTest(fragment=fragment.splitlines()[0]), self.assertRaises(SystemExit):
+                build.inject_offset(fragment, 0.25)
+        both = "edp1 DP1 CM1 sw 0 0.5\nedm1 DM1 CM1 sw 0 -0.5\n"
+        self.assertEqual(
+            ["edp1 DPI1 CM1 sw 0 0.5", "vosp1 DP1 DPI1 dc 0.125", "edm1 DMI1 CM1 sw 0 -0.5", "vosm1 DM1 DMI1 dc -0.125"],
+            build.inject_offset(both, 0.25).splitlines(),
+        )
 
 
 if __name__ == "__main__":

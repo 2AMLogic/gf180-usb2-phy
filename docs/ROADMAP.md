@@ -49,11 +49,28 @@ What has landed since the 2026-11-15 edition of this file:
   and crossover failed on its first routed layout and pass 45/45 on the
   re-routed stream (#484;
   `sim/driver-signal-quality/records/20261207-010219-330eed6.md`). No limit was
-  relaxed. `sim/spec-coverage.md` carries the per-row numbers. The two
+  relaxed. `sim/spec-coverage.md` carries the per-row numbers. Of the two
   receiver Monte Carlo campaigns (`sim/diff-receiver-mc/`,
-  `sim/se-receiver-mc/`) are not post-layout: their committed results date
-  from 2026-11-05, before the extracted-netlist runs, and their requests
-  inline the schematic netlists under `design/netlist/`.
+  `sim/se-receiver-mc/`), the differential one now has a post-layout repeat
+  (#579, closed 2026-12-28): all four variants at N=100 on the selected
+  extraction, graded with the schema-2 campaign grader
+  (`sim/diff-receiver-mc/results/20261228-extracted-n100/`). `mismatch` and
+  `control` are complete -- 4500 / 4500 units each at 45 / 45 points, control
+  sigma exactly 0 on all nine measurements, mismatch threshold sigma 0.0045 to
+  0.0076 V above 0 at every point -- and the pooled mismatch distribution
+  matches the schematic within 0.23 mV of mean and 4 % of sigma on all three
+  `vth_*` rows. `degraded_neg` is detected on all three `hi_*` rows. The
+  campaign is **not cited** for `6.analog`: the `degraded` (+0.25 V) control
+  errors on 97 of 4500 draws (96 at `fs/2.970V/125C`, 1 at `fs/2.970V/27C`)
+  because the offset pushes `vth_cm250_mv` past the bench's -0.5 V sweep
+  edge, so the schema-2 `complete` and `negative_control` gates stay open for
+  that one variant (#600). The manifest citation remains the schematic
+  regrade, and the single-ended campaign (`sim/se-receiver-mc/`) is still
+  schematic-only: its committed results date from 2026-11-05 and its
+  requests inline the schematic netlists under `design/netlist/`. The two
+  December partial runs (`20261226-extracted-pilot/`,
+  `20261226-extracted-n100-partial/`) are kept as historical schema-1
+  records.
 - **Resistor dimensions are checked** against the netlists (#370), closing
   the gap the analog LVS match declares (it compares MOS `L`/`W` only).
 - **The `klt` pin moved 0.9.0 to 0.9.2** (#483) and the streams, LVS, ERC and
