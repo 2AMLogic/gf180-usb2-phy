@@ -1,0 +1,7 @@
+{
+  "variant": "degraded",
+  "dut": "layout/analog/extracted/differential_receiver_parasitic_reordered.spice",
+  "dut_sha256": "d308795d1b3ed5eac3152b9ca8783ff4247f7f016a4d31777ba6cbb16a1fd74d",
+  "dut_provenance_class": "extracted",
+  "body_spice_sha256": "3e584958d5dd9ede19f694f572c0bf90f608acd9d5b58f706957e3b482612531"
+}
