@@ -649,6 +649,10 @@ around.
    and so does a report frozen against an older `klt` pin or a moved
    checklist: regeneration and the manifest move in the same change,
    visibly.
+3. The physical reports must describe the attested layout streams. CI
+   rejects `layout_stream_mismatch` even when the frozen report matches
+   the fresh render. The grader lists the conflicting citations under
+   `detail.layout_stream_mismatch.conflicts` on the affected item.
 
 Re-verification of the LVS citation's freshness also rides the repo's
 append-only evidence-record linter (`verification/check_records.py` pins

@@ -51,8 +51,8 @@ What has landed since the 2026-11-15 edition of this file:
   `sim/driver-signal-quality/records/20261207-010219-330eed6.md`). No limit was
   relaxed. `sim/spec-coverage.md` carries the per-row numbers. Of the two
   receiver Monte Carlo campaigns (`sim/diff-receiver-mc/`,
-  `sim/se-receiver-mc/`), the differential one now has a post-layout repeat
-  (#579, closed 2026-12-28): all four variants at N=100 on the selected
+  `sim/se-receiver-mc/`), the differential one has a post-layout repeat
+  (#579, closed 2026-12-28) with all four variants at N=100 on the 0.9.2
   extraction, graded with the schema-2 campaign grader
   (`sim/diff-receiver-mc/results/20261228-extracted-n100/`). `mismatch` and
   `control` are complete -- 4500 / 4500 units each at 45 / 45 points, control
@@ -63,8 +63,10 @@ What has landed since the 2026-11-15 edition of this file:
   campaign is **not cited** for `6.analog`: the `degraded` (+0.25 V) control
   errors on 97 of 4500 draws (96 at `fs/2.970V/125C`, 1 at `fs/2.970V/27C`)
   because the offset pushes `vth_cm250_mv` past the bench's -0.5 V sweep
-  edge, so the schema-2 `complete` and `negative_control` gates stay open for
-  that one variant (#600). The manifest citation remains the schematic
+  edge. The split-offset repeat (#600) passed all seventeen gates on the
+  same DUT (`d308795d…`). Mismatch coverage is pending for the 0.10.10
+  extraction (`7e3e3bc5…`). The [campaign summary](../sim/diff-receiver-mc/README.md#differential-receiver-evidence-for-6analog)
+  identifies both deliveries. The manifest citation remains the schematic
   regrade, and the single-ended campaign (`sim/se-receiver-mc/`) is still
   schematic-only: its committed results date from 2026-11-05 and its
   requests inline the schematic netlists under `design/netlist/`. The two

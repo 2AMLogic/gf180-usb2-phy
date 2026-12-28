@@ -226,6 +226,22 @@ class TestCheckSignoffReport(unittest.TestCase):
                 self.assertEqual(1, result.returncode)
                 self.assertIn(f"{item_id}.digital LVS input could not be rehashed", result.stderr)
 
+    def test_freezing_a_layout_stream_mismatch_still_fails(self) -> None:
+        repo, bin_dir = build_fixture_repo(self.tmp)
+        report_path = repo / "manifests" / "t1-signoff-report.json"
+        report = json.loads(report_path.read_text())
+        report["kind"] = "mixed-signal"
+        report["items"][1].update(
+            id=2, title="Layout", partition="analog", reason="layout_stream_mismatch"
+        )
+        report_path.write_text(json.dumps(report))
+        _write_stub(bin_dir, "klt", 3, report)
+
+        result = run_checker(repo, bin_dir)
+        self.assertEqual(1, result.returncode)
+        self.assertIn("2.analog", result.stderr)
+        self.assertIn("layout_stream_mismatch", result.stderr)
+
     def test_exit_zero_render_accepted(self) -> None:
         """An exit-0 render (every T1 item met) is a clean run, not a failure."""
         repo, bin_dir = build_fixture_repo(self.tmp)

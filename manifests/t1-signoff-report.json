@@ -85,10 +85,9 @@
   "tier": null,
   "t1_item_count": 22,
   "build_t1_item_count": 22,
-  "t1_met_count": 17,
+  "t1_met_count": 18,
   "t1_not_applicable_count": 1,
   "unmet_reason_counts": {
-    "layout_stream_mismatch": 1,
     "no_evidence": 2,
     "partial_coverage": 1
   },
@@ -173,65 +172,75 @@
       "partition": "analog",
       "text": "committed GDS/OASIS, reproducibly generated or with documented provenance.",
       "notes": [],
-      "status": "unmet",
-      "reason": "layout_stream_mismatch",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null,
-      "detail": {
-        "layout_stream_mismatch": {
-          "attested": [
-            "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
-            "sha256:666c800b5cc19d6417815144e18fd4950887130edc909b1a5d42c32b3b6193bf",
-            "sha256:c6e9b6b6da88043ee9c909eb51b14830328454fdad1c4832313f9105de21245a",
-            "sha256:cc6e7b5800e6939d93aa04b288415ed5d49bd7674bd58dd661552ade8428cef5",
-            "sha256:e7021a66c6073b5fc359d8cad5a4319998780fd9571c1fed3f80a69e96e7f55a"
-          ],
-          "conflicts": [
+      "citation": {
+        "file": "signoff/evidence/t1-item-2-analog-layout.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:c44979e1719af73f9c4c53365eb3b354933b7affa952c06a19cd09742b7c7296",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 2,
+          "path": null,
+          "content_hash": "sha256:c44979e1719af73f9c4c53365eb3b354933b7affa952c06a19cd09742b7c7296",
+          "input_verified": true,
+          "members": [
             {
-              "item": 4,
-              "kind": "lvs",
-              "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
-              "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
+              "path": {
+                "path": "layout/analog/differential_driver.gds",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
+              "status": "verified"
             },
             {
-              "item": 4,
-              "kind": "lvs",
-              "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_receiver-lvs-report.json",
-              "content_hash": "sha256:d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be"
+              "path": {
+                "path": "layout/analog/differential_receiver.gds",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:e7021a66c6073b5fc359d8cad5a4319998780fd9571c1fed3f80a69e96e7f55a",
+              "status": "verified"
             },
             {
-              "item": 4,
-              "kind": "lvs",
-              "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/dplus_pullup-lvs-report.json",
-              "content_hash": "sha256:8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c"
+              "path": {
+                "path": "layout/analog/dplus_pullup.gds",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:cc6e7b5800e6939d93aa04b288415ed5d49bd7674bd58dd661552ade8428cef5",
+              "status": "verified"
             },
             {
-              "item": 4,
-              "kind": "lvs",
-              "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dm-lvs-report.json",
-              "content_hash": "sha256:282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc"
+              "path": {
+                "path": "layout/analog/se_receiver_dm.gds",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:666c800b5cc19d6417815144e18fd4950887130edc909b1a5d42c32b3b6193bf",
+              "status": "verified"
             },
             {
-              "item": 4,
-              "kind": "lvs",
-              "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dp-lvs-report.json",
-              "content_hash": "sha256:132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15"
+              "path": {
+                "path": "layout/analog/se_receiver_dp.gds",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:c6e9b6b6da88043ee9c909eb51b14830328454fdad1c4832313f9105de21245a",
+              "status": "verified"
             },
             {
-              "item": 11,
-              "kind": "erc",
-              "citation": "verification/records/analog-erc/artifacts/20261207-005028-0c9c9ef5/differential_driver-erc-supply-report.json",
-              "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
-            },
-            {
-              "item": 11,
-              "kind": "lvs",
-              "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
-              "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
+              "path": {
+                "path": "signoff/evidence/inventory-analog-layout.json",
+                "scope": "repo"
+              },
+              "content_hash": "sha256:bbd41df1ac3839fb68a83376afa6a5e5cebbfe3c5663b9814e8c8c18333eeb13",
+              "status": "verified"
             }
-          ]
-        },
-        "hint": "item 2 attests a layout stream the cited physical reports did not run on: re-run each named report against the attested stream, or attest the stream they ran on, so every item describes one layout"
+          ],
+          "summary": "Audited inventory for T1 item 2 (Layout (analog partition)): 5 routed analog GDS (differential_driver, differential_receiver, dplus_pullup, se_receiver_dm, se_receiver_dp) and the generator sidecar layout/analog/provenance.json, each stream listed with its sha256 alongside the layout plan and SPICE netlist it was built from. Every block is fully routed (routing_method accounts for all of its nets) and DRC-clean in the sidecar, which records the klt drc run made at delivery. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run. It asserts only that the routed analog streams exist, still hash to the values layout/analog/provenance.json recorded for them, and were DRC-clean when delivered. Byte-level regeneration is a separate gate (scripts/gen_analog_layout.py --check) that needs klt and the PDK and is run neither here nor in CI, so this envelope does not assert that regenerating a stream reproduces its committed bytes -- see verification/records/analog-layout/ for what that gate last measured. It does NOT claim LVS, ERC or extracted re-simulation of the analog partition, and makes no area, matching or timing claim.",
+          "source": "signoff/evidence/inventory-analog-layout.json"
+        }
       }
     },
     {
@@ -288,7 +297,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-drc/artifacts/20261226-054917-a284deb5/drc-report.json",
+        "file": "verification/records/digital-drc/artifacts/20261226-153844-8fde82ed/drc-report.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
@@ -311,6 +320,7 @@
             "comp.separation.guard_ring_mk.1",
             "comp.tap_distance.nwell.lv.1",
             "comp.tap_distance.psub.lv.1",
+            "comp.width.moscap.1",
             "diode_mk.ongrid.1",
             "dnwell.ongrid.1",
             "drc_bjt.ongrid.1",
@@ -356,6 +366,7 @@
             "poly2.separation.guard_ring_mk.1",
             "res_mk.ongrid.1",
             "resistor.ongrid.1",
+            "sab.area.1",
             "sab.ongrid.1",
             "sab.separation.contact.1",
             "sab.space.1",
@@ -384,10 +395,10 @@
           ]
         },
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
           "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         }
       }
     },
@@ -402,18 +413,18 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
+        "file": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/differential_driver-lvs-report.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
+        "content_hash": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
         "input_verified": null,
         "exit_status": 0,
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
           "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         },
         "reference_drift": {
           "state": "unverifiable",
@@ -424,55 +435,55 @@
       },
       "citations_graded": [
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/differential_driver-lvs-report.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
+          "content_hash": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
           "input_verified": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_receiver-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/differential_receiver-lvs-report.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be",
+          "content_hash": "sha256:e7021a66c6073b5fc359d8cad5a4319998780fd9571c1fed3f80a69e96e7f55a",
           "input_verified": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/dplus_pullup-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/dplus_pullup-lvs-report.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c",
+          "content_hash": "sha256:cc6e7b5800e6939d93aa04b288415ed5d49bd7674bd58dd661552ade8428cef5",
           "input_verified": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dm-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/se_receiver_dm-lvs-report.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc",
+          "content_hash": "sha256:666c800b5cc19d6417815144e18fd4950887130edc909b1a5d42c32b3b6193bf",
           "input_verified": null
         },
         {
-          "citation": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dp-lvs-report.json",
+          "citation": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/se_receiver_dp-lvs-report.json",
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15",
+          "content_hash": "sha256:c6e9b6b6da88043ee9c909eb51b14830328454fdad1c4832313f9105de21245a",
           "input_verified": null
         }
       ],
       "citations": [
         {
-          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/differential_driver-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
-          "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
+          "content_hash": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
           "input_verified": null,
           "exit_status": 0,
           "deck_drift": {
-            "state": "stale",
-            "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+            "state": "current",
+            "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
             "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-            "cited_klt_version": "0.9.2"
+            "cited_klt_version": "0.10.10"
           },
           "reference_drift": {
             "state": "unverifiable",
@@ -482,18 +493,18 @@
           }
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_receiver-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/differential_receiver-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
-          "content_hash": "sha256:d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be",
+          "content_hash": "sha256:e7021a66c6073b5fc359d8cad5a4319998780fd9571c1fed3f80a69e96e7f55a",
           "input_verified": null,
           "exit_status": 0,
           "deck_drift": {
-            "state": "stale",
-            "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+            "state": "current",
+            "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
             "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-            "cited_klt_version": "0.9.2"
+            "cited_klt_version": "0.10.10"
           },
           "reference_drift": {
             "state": "unverifiable",
@@ -503,18 +514,18 @@
           }
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/dplus_pullup-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/dplus_pullup-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
-          "content_hash": "sha256:8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c",
+          "content_hash": "sha256:cc6e7b5800e6939d93aa04b288415ed5d49bd7674bd58dd661552ade8428cef5",
           "input_verified": null,
           "exit_status": 0,
           "deck_drift": {
-            "state": "stale",
-            "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+            "state": "current",
+            "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
             "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-            "cited_klt_version": "0.9.2"
+            "cited_klt_version": "0.10.10"
           },
           "reference_drift": {
             "state": "unverifiable",
@@ -524,18 +535,18 @@
           }
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dm-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/se_receiver_dm-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
-          "content_hash": "sha256:282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc",
+          "content_hash": "sha256:666c800b5cc19d6417815144e18fd4950887130edc909b1a5d42c32b3b6193bf",
           "input_verified": null,
           "exit_status": 0,
           "deck_drift": {
-            "state": "stale",
-            "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+            "state": "current",
+            "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
             "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-            "cited_klt_version": "0.9.2"
+            "cited_klt_version": "0.10.10"
           },
           "reference_drift": {
             "state": "unverifiable",
@@ -545,18 +556,18 @@
           }
         },
         {
-          "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dp-lvs-report.json",
+          "file": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/se_receiver_dp-lvs-report.json",
           "command": null,
           "kind": "lvs",
           "check_status": "match",
-          "content_hash": "sha256:132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15",
+          "content_hash": "sha256:c6e9b6b6da88043ee9c909eb51b14830328454fdad1c4832313f9105de21245a",
           "input_verified": null,
           "exit_status": 0,
           "deck_drift": {
-            "state": "stale",
-            "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+            "state": "current",
+            "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
             "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-            "cited_klt_version": "0.9.2"
+            "cited_klt_version": "0.10.10"
           },
           "reference_drift": {
             "state": "unverifiable",
@@ -580,18 +591,18 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
+        "file": "verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723",
+        "content_hash": "sha256:e5ce65f3a6afce7b8aeb3dc7de41a692287583243e5eb04a6493126640aad0a6",
         "input_verified": true,
         "exit_status": 0,
         "deck_drift": {
           "state": "unverifiable",
           "cited_deck_content_hash": null,
           "running_deck_content_hash": null,
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         },
         "reference_drift": {
           "state": "current",
@@ -1466,48 +1477,48 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/analog-erc/artifacts/20261207-005028-0c9c9ef5/differential_driver-erc-supply-report.json",
+        "file": "verification/records/analog-erc/artifacts/20261226-063501-39be4407/differential_driver-erc-supply-report.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
-        "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
-        "input_verified": false,
+        "content_hash": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
+        "input_verified": true,
         "exit_status": 0,
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
           "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         },
         "parts": [
           {
-            "file": "verification/records/analog-erc/artifacts/20261207-005028-0c9c9ef5/differential_driver-erc-supply-report.json",
+            "file": "verification/records/analog-erc/artifacts/20261226-063501-39be4407/differential_driver-erc-supply-report.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
-            "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
-            "input_verified": false,
+            "content_hash": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
+            "input_verified": true,
             "exit_status": 0,
             "deck_drift": {
-              "state": "stale",
-              "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+              "state": "current",
+              "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
               "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-              "cited_klt_version": "0.9.2"
+              "cited_klt_version": "0.10.10"
             }
           },
           {
-            "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
+            "file": "verification/records/analog-lvs/artifacts/20261226-063500-39be4407/differential_driver-lvs-report.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877",
+            "content_hash": "sha256:55c9ba79fe5cf2688d2f2453d209a183d5de2a7b4e29469d9c3be4f45cbcbab2",
             "input_verified": null,
             "exit_status": 0,
             "deck_drift": {
-              "state": "stale",
-              "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+              "state": "current",
+              "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
               "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-              "cited_klt_version": "0.9.2"
+              "cited_klt_version": "0.10.10"
             },
             "reference_drift": {
               "state": "unverifiable",
@@ -1553,7 +1564,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json",
+        "file": "verification/records/digital-erc/artifacts/20261226-153849-8fde82ed/erc-supply-report.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
@@ -1561,14 +1572,14 @@
         "input_verified": true,
         "exit_status": 0,
         "deck_drift": {
-          "state": "stale",
-          "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+          "state": "current",
+          "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
           "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-          "cited_klt_version": "0.9.2"
+          "cited_klt_version": "0.10.10"
         },
         "parts": [
           {
-            "file": "verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json",
+            "file": "verification/records/digital-erc/artifacts/20261226-153849-8fde82ed/erc-supply-report.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
@@ -1576,25 +1587,25 @@
             "input_verified": true,
             "exit_status": 0,
             "deck_drift": {
-              "state": "stale",
-              "cited_deck_content_hash": "sha256:c3f2cce49000857a3a71cb65203aabf0eb27cd0ee6b1c60e29792355c455c4b1",
+              "state": "current",
+              "cited_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
               "running_deck_content_hash": "sha256:7c0dac6079468624089ff27ed55de0b45b9718653d7798c26fff1833df1f848c",
-              "cited_klt_version": "0.9.2"
+              "cited_klt_version": "0.10.10"
             }
           },
           {
-            "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
+            "file": "verification/records/digital-lvs/artifacts/20261226-153121-8fde82ed/lvs-report.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723",
+            "content_hash": "sha256:e5ce65f3a6afce7b8aeb3dc7de41a692287583243e5eb04a6493126640aad0a6",
             "input_verified": true,
             "exit_status": 0,
             "deck_drift": {
               "state": "unverifiable",
               "cited_deck_content_hash": null,
               "running_deck_content_hash": null,
-              "cited_klt_version": "0.9.2"
+              "cited_klt_version": "0.10.10"
             },
             "reference_drift": {
               "state": "current",
