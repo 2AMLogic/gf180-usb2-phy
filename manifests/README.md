@@ -500,7 +500,7 @@ repo's rule that an envelope must actually support the item to be cited:
   **Update for the 0.10.10 delivery (#538).** All five parasitic
   netlists changed. The [coverage index](../sim/spec-coverage.md) identifies
   three new matrices for differential sensitivity, receiver skew and
-  shared-pad ownership. Six runs on the new DUTs remain outstanding. Item 7.analog
+  shared-pad ownership. December 28 runs cover the other six experiments on the new DUTs. Item 7.analog
   continues to grade `unmet` / `no_evidence`.
   [Extraction record](../verification/records/analog-extraction/records/20261226-063504-39be4407.md)
 

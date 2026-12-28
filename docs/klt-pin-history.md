@@ -431,3 +431,8 @@ future bump appends the next move here and changes the table there.
     the three new 45-corner runs and identifies the six experiments still
     awaiting measurements on the new extraction. The three batch records
     disclose a PDK stamp mismatch between the submitting host and worker.
+
+    **2026-12-28.** The remaining six experiments ran on the new extraction
+    and pass 45/45 (`20261228-174900-662bffd`, `20261228-174901-662bffd`).
+    Host and workers both reported open_pdks `f6eeac7d`, not the pinned
+    `c6d73a35`.
