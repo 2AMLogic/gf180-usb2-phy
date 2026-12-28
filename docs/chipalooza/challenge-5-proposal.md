@@ -20,8 +20,8 @@ when it publishes; §2.8 lists what would change if any of them moved.
 placed and routed, **DRC-clean** and **LVS-matched**. The #586 route has
 positive setup and hold slack at all 15 in-flow corners, including 5.0 V.
 Extracted STA covers three liberty corners. The analog half is **laid out and
-LVS-matched, with post-layout simulation still in progress** — all five analog blocks have
-captured schematics, exported netlists and full schematic PVT sweeps, and the
+LVS-matched**. All five analog blocks have captured schematics, exported
+netlists and full schematic PVT sweeps, and the
 driver's §6 rows (Rows A–D) and the differential receiver (Row E) **pass**
 45/45 in schematic simulation (issues #96 and #97). **All five blocks**
 (`differential_driver`, `differential_receiver`, `se_receiver_dm`,
@@ -32,9 +32,13 @@ zero issues on the December 26 delivery (#538). The frozen T1 grade for
 structural power delivery (`11.analog`, `met`) cites the driver ERC and LVS
 reports (§5). The December 7 driver sweep passed Rows A–D on the #484
 re-route. The December 26 delivery changed every analog extracted netlist.
-Differential sensitivity, shared-pad ownership and receiver skew have
-fresh 45-corner runs. The three driver experiments, both single-ended
-threshold sweeps and the pull-up sweep remain open (Row N).
+All nine extracted-DUT experiments now have 45-corner results on this
+delivery (Row N). Differential sensitivity, shared-pad ownership and
+receiver skew ran December 27. Driver signal quality at 50 pF, jitter,
+disabled leakage, both single-ended thresholds and best-code pull-up
+tolerance ran December 28. The workers reported open_pdks `f6eeac7d`
+for these results. The repository pins `c6d73a35`, and worker model hashes
+are unavailable. [Coverage index](../../sim/spec-coverage.md)
 Issue #246 will publish the T1 DRC citations for the
 four-block inventory after the receiver merge (#462). §5 gives the
 per-block state.
@@ -509,9 +513,9 @@ The driver’s December 26 ERC/LVS pair supplies the frozen `met` grade for stru
 power delivery (`11.analog`). All five current DRC reports disclose rule coverage (Row L).
 The frozen T1 report grades `3.analog` as `unmet` with reason `no_evidence`
 pending publication for the four-block inventory (#246, after #462).
-The December 27 differential receiver run passes Row E. The remaining
-six matrices are listed in §7. The LVS record compared no resistor dimension and left
-`power_connectivity` `unchecked`.
+The December 27 differential receiver run passes Row E. Row N identifies
+all nine completed analog campaigns and their worker PDK. The LVS record
+compared no resistor dimension and left `power_connectivity` `unchecked`.
 
 One statement in this document's earlier revisions is now **half** true. A
 device body is still in no *plan* net: `klt`'s layout-plan executor derives

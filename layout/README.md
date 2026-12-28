@@ -405,10 +405,14 @@ All five delivered analog blocks replay at klt 0.10.10 and KLayout
 0.30.14. The scripted pass routes all 67 nets. Standalone DRC reports
 zero violations on each stream and transistor-level LVS matches each
 schematic with zero errors. The [extraction record](../verification/records/analog-extraction/records/20261226-063504-39be4407.md)
-binds the five netlists and both composite DUTs. The December 27 matrices
-cover differential sensitivity, receiver skew and shared-pad ownership.
-The three driver experiments, both single-ended threshold sweeps and the
-pull-up sweep still need new runs.
+binds the five netlists and both composite DUTs. Nine 45-corner records match
+the delivered DUT hashes.
+The December 27 runs cover differential sensitivity, receiver skew and shared-pad
+ownership. The December 28 runs cover driver signal quality, jitter and disabled
+leakage, both single-ended thresholds and D+ pull-up tolerance. All nine runs
+used workers reporting open_pdks `f6eeac7d`. The repository pins `c6d73a35`, and the records
+omit worker model hashes. [Coverage index](../sim/spec-coverage.md)
+
 [DRC](../verification/records/analog-drc/records/20261226-063503-39be4407.md) ·
 [LVS](../verification/records/analog-lvs/records/20261226-063500-39be4407.md) ·
 [ERC](../verification/records/analog-erc/records/20261226-063501-39be4407.md)

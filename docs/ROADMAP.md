@@ -149,17 +149,18 @@ receiver ruling).
   before any RTL. Gate 1 is open: the rate is selected only if the phase
   budget closes at a candidate rate with the receiver skew and synchronizer
   bounds in it. No RTL follows until all six close. Gate 1's phase-error
-  budget is now a checked script (#572). With the larger recorded skew,
-  4x at 48 MHz misses by 7.22 ns. The 6x/72 MHz result is unresolved
-  because its margin changes sign between the two recorded RXD delay
-  comparisons. 8x, 12x and 8 ticks from both edges of 48 MHz (under the
-  proposed 45-55% duty limit) meet the steady-state budget provisionally.
+  budget is now a checked script (#572). Across the 0.10.10 shared-pad and
+  receiver-only measurements, 4x misses by 8.56 ns. At 6x/72 MHz the
+  10 ns shared-pad ramp gives +0.37 ns. The receiver-only edge and crossover
+  sweep gives −1.62 ns at 20 ns and 1.3 V. Only 8x, 12x and eight ticks from
+  both edges of 48 MHz (under the proposed 45–55% duty limit) meet the
+  steady-state budget provisionally.
   First-K recognition is open. The earlier check counted the SOP shift
   twice by stacking the Table 7-4 allowance on the first-bit distortion.
-  Gate 1 still needs a validated acquisition rule, the USB edge-rate and
-  crossover sweep (#573) including false SE0 and SE1, receiver mismatch
-  data, flip-flop metastability characterization and `RXD` verified in
-  the differential range.
+  Gate 1 still needs a validated acquisition rule, edge and crossover coverage
+  on the loaded bus including false SE0 and SE1, receiver mismatch data,
+  flip-flop metastability characterization and dynamic timing in the differential
+  range.
 - **Close the folds the #586 regeneration carried.** #320 (one P&R request)
   and #350 (the `txoe` tests in the main suite) are done in the tree and wait
   only on their issues closing; #375 has its first manifest-backed
@@ -216,8 +217,8 @@ receiver ruling).
    receiver skew bounds and the synchronizer late-event bound in it, and the
    rate is selected only if that budget closes. The 48 MHz reference can
    supply eight ticks per bit using both edges, with provisional margin
-   under the proposed duty limit. Whether 6x at 72 MHz can close depends
-   on the receiver skew bounds. The skew sweep (#573), mismatch evidence,
+   under the proposed duty limit. The 72 MHz model misses a measured
+   receiver-only case. Loaded-bus skew bounds, mismatch evidence, a
    metastability bound and SYNC acquisition validation are still needed
    before any rate can be selected. The remaining gates then precede RTL.
 4. `VPU_REG`: does the block regulate the pull-up rail itself, or does the

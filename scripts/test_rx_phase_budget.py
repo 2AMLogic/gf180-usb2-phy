@@ -59,11 +59,13 @@ class SkewRecordInputTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        for rel in (rpb.DEFAULT_SKEW_RECORD, rpb.DEFAULT_MATRIX):
+        for rel in (rpb.DEFAULT_SKEW_RECORD, rpb.DEFAULT_RECEIVER_SKEW_RECORD, rpb.DEFAULT_MATRIX):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
         for rel in ("layout/analog/extracted/shared_pad_dut_extracted.spice",
-                    "sim/shared-pad-bus/testbench/shared_pad_tb.spice"):
+                    "sim/shared-pad-bus/testbench/shared_pad_tb.spice",
+                    "layout/analog/extracted/receivers_dut_extracted.spice",
+                    "sim/receiver-skew/testbench/receiver_skew_tb.spice"):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
 
@@ -174,6 +176,21 @@ class SkewRecordInputTests(unittest.TestCase):
         with self.assertRaises(rpb.BudgetInputError) as cm:
             self.load()
         self.assertIn("testbench sha256", str(cm.exception))
+
+    def test_receiver_sweep_requires_the_recorded_dut(self):
+        dut = self.root / "layout/analog/extracted/receivers_dut_extracted.spice"
+        dut.write_text("* changed extraction\n", encoding="utf-8")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = rpb.main(["--root", str(self.root), "--no-matrix"])
+        self.assertEqual(rc, 1)
+        self.assertIn("DUT netlist sha256", err.getvalue())
+
+    def test_receiver_sweep_requires_both_pad_reference_offsets(self):
+        record = self.root / rpb.DEFAULT_RECEIVER_SKEW_RECORD
+        record.write_text(record.read_text().replace("ref_dp_e4_x20_kj_ns", "missing_column"))
+        with self.assertRaisesRegex(rpb.BudgetInputError, "ref_dp_e4_x20_kj_ns"):
+            rpb.load_receiver_sweep(record)
 
     def test_cli_on_the_copied_tree_succeeds(self):
         out = io.StringIO()
@@ -419,7 +436,7 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(ratios, {"4x-48mhz": 2.94, "8t-48mhz-ddr": 2.94, "6x-72mhz": 3.99,
                                   "8x-96mhz": 5.03, "12x-144mhz": 7.12})
 
-    def test_verdicts_on_the_committed_record(self):
+    def test_verdicts_for_the_shared_pad_ramp_alone(self):
         r = self.report
         self.assertEqual(r["closing_bit_budget"],
                          ["8t-48mhz-ddr", "6x-72mhz", "8x-96mhz", "12x-144mhz"])
@@ -629,6 +646,38 @@ class CliTests(unittest.TestCase):
         self.assertIn("First-K recognition remains open", doc["first_k_rule"])
         self.assertEqual(doc["unresolved_bit_budget"], [])
         self.assertEqual(doc["matrix"]["disagreements"], [])
+
+    def test_72mhz_fails_across_measured_stimuli(self):
+        rc, out, err = self.run_main("--json", "--no-matrix")
+        self.assertEqual(rc, 0, err)
+        doc = json.loads(out)
+        key = "6x-72mhz"
+        self.assertIn(key, doc["not_closing"])
+        self.assertNotIn(key, doc["closing_bit_budget"])
+        self.assertEqual(doc["closing_bit_budget"], ["8t-48mhz-ddr", "8x-96mhz", "12x-144mhz"])
+
+        # At SS, -40 C and 2.97 V the receiver record times RXD from
+        # crossover. Each polarity needs its own signed D+ reference shift.
+        case = doc["receiver_sweep"]["cases"]["e4_x20"]
+        self.assertEqual(case["corner"], "ss_-40c_2.97v")
+        fall, rise = 11.6339 - 0.7805, 3.1541 - (-0.7812)
+        self.assertAlmostEqual(case["asymmetry_ns"], abs(fall - rise))
+        margins = doc["stimulus_table74_consecutive_ns"]
+        self.assertEqual(rounded(margins["shared_pad"][key]), 0.37)
+        self.assertEqual(rounded(margins["e4_x20"][key]), -0.14)
+
+        # The 20 ns / 1.3 V case binds at a different corner.
+        budget = next(b for b in doc["budgets"] if b["candidate"]["key"] == key)
+        self.assertEqual(budget["d"], 2)
+        self.assertEqual(doc["receiver_sweep"]["cases"]["e20_x13"]["corner"], "fs_-40c_3.63v")
+        self.assertEqual(rounded(margins["e20_x13"][key]), -1.62)
+        self.assertEqual(budget["table74_consecutive_ns"], min(m[key] for m in margins.values()))
+
+        # 12x would favor d=5 on the shared-pad ramp alone. Across the
+        # sweep it needs d=4, and every reported stimulus must use that d.
+        twelve = next(b for b in doc["budgets"] if b["candidate"]["key"] == "12x-144mhz")
+        self.assertEqual(twelve["d"], 4)
+        self.assertEqual(rounded(margins["shared_pad"]["12x-144mhz"]), 6.78)
 
     def test_exit_codes(self):
         self.assertEqual(self.run_main("--no-matrix")[0], 0)
