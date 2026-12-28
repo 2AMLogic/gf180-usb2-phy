@@ -121,14 +121,11 @@ receiver ruling).
 - **Move the `klt` pin past 0.9.2 (#538, PR #540), then re-cite `7.digital`
   with a `content_hash` (#461).** At 0.10.0 the analog layout replay gate
   fails: no block regenerates fully routed (#539), so the move as written
-  would break regeneration of every analog stream. The operator parked the
-  move on 2026-12-07 until a klayout-tools release carried the upstream
-  routing fix (klayout-tools#9174). Such releases now exist: v0.10.1 to
-  v0.10.9 are published and each contains the fix. What is missing is the
-  operator's choice of release and the lifting of the park. Only then can the
-  pin be retargeted and the five-block replay
-  (`scripts/gen_analog_layout.py --check`) be run at it; no record in this
-  repository yet shows the replay passing at any of those releases.
+  would break regeneration of every analog stream. The operator selected
+  0.10.10, which contains the upstream routing fix (klayout-tools#9174), and
+  the five-block replay (`scripts/gen_analog_layout.py --check`) passes at it
+  in PR #540. What remains is landing that PR, then the `7.digital` citation
+  (#461).
 - **Cite `7.analog`.** The measurements exist; the citation does not. Item 7
   takes a `klt pex` report per block, none is citable on the committed
   streams, and a partial list would grade the whole partition `met`, so the
@@ -149,12 +146,13 @@ receiver ruling).
   before any RTL. Gate 1 is open: the rate is selected only if the phase
   budget closes at a candidate rate with the receiver skew and synchronizer
   bounds in it. No RTL follows until all six close. Gate 1's phase-error
-  budget is now a checked script (#572). Across the 0.10.10 shared-pad and
-  receiver-only measurements, 4x misses by 8.56 ns. At 6x/72 MHz the
-  10 ns shared-pad ramp gives +0.37 ns. The receiver-only edge and crossover
-  sweep gives −1.62 ns at 20 ns and 1.3 V. Only 8x, 12x and eight ticks from
-  both edges of 48 MHz (under the proposed 45–55% duty limit) meet the
-  steady-state budget provisionally.
+  budget is now a checked script (#572). It times `RXD` from the D+/D−
+  differential crossover. Across the 0.10.10 receiver-only edge and crossover
+  sweep, 4x misses by 8.65 ns and 6x/72 MHz by 1.70 ns (4 ns, 2.0 V). The
+  loaded shared pad's contribution is unverified: its record times `RXD` from
+  D+. Only 8x, 12x and eight ticks from both edges of 48 MHz (under the
+  proposed 45–55% duty limit) meet the steady-state budget provisionally, on
+  the receiver-only stimuli.
   First-K recognition is open. The earlier check counted the SOP shift
   twice by stacking the Table 7-4 allowance on the first-bit distortion.
   Gate 1 still needs a validated acquisition rule, edge and crossover coverage
@@ -184,7 +182,7 @@ receiver ruling).
 | #339, #462 / PR #463 | redispatch on a worker that can submit batch jobs and store artifacts, to run the 45-corner PVT and Monte Carlo campaigns and finish the superseding evidence and citation re-keying in the PR; #462 closes with the PR (operator ruling, 2026-12-21) |
 | #246 (`3.analog`) | PR #463 merging |
 | #249 (`5.analog`) | ratification of DR-0009 (two key reviews, then the operator) |
-| #538 / PR #540, #461, #539 | an operator choice among the published klayout-tools releases that contain the fix (v0.10.1 to v0.10.9) and the lifting of the park on PR #540; then the five-block replay at that pin |
+| #538 / PR #540, #461 | PR #540 (klayout-tools 0.10.10, five-block replay passing) landing; then the `7.digital` citation in #461 |
 | `7.analog` citation | an owner, and `klt pex` reports on the committed streams |
 | #320, #350, #375 | closing (#320 and #350 are in the #586 tree; #375 owes its verify and DR-0008 amendment) |
 | #195 / PR #561 | PR #561 landing (open, changes requested); the executor prerequisite was lifted by the operator ruling of 2026-12-21 |
@@ -203,15 +201,11 @@ receiver ruling).
 
 ## Open direction questions
 
-1. Which published klayout-tools release should the repository pin move to
-   (#538, PR #540)? v0.10.1 to v0.10.9 each contain the fix for the replay
-   failure at 0.10.0 (#539). Will the operator lift the 2026-12-07 park on PR
-   #540 so the five-block analog replay can be checked at the chosen pin?
-2. Who owns the `7.analog` citation now that #53 is closed: should an issue
+1. Who owns the `7.analog` citation now that #53 is closed: should an issue
    be opened to mint a `klt pex` report per block on the committed streams,
    and should it wait for the receiver merge (PR #463) so it covers four
    blocks rather than five?
-3. DR-0003: which clock source (S1 or S2) does the operator choose for gate
+2. DR-0003: which clock source (S1 or S2) does the operator choose for gate
    2? Gate 1 is engineering work that no choice closes: it needs a
    phase-error budget that closes at the candidate sampling rate, with the
    receiver skew bounds and the synchronizer late-event bound in it, and the
@@ -221,9 +215,9 @@ receiver ruling).
    receiver-only case. Loaded-bus skew bounds, mismatch evidence, a
    metastability bound and SYNC acquisition validation are still needed
    before any rate can be selected. The remaining gates then precede RTL.
-4. `VPU_REG`: does the block regulate the pull-up rail itself, or does the
+3. `VPU_REG`: does the block regulate the pull-up rail itself, or does the
    spec take a narrower supply guarantee?
-5. Once every applicable T1 row is `met`, is there a next deliverable (for
+4. Once every applicable T1 row is `met`, is there a next deliverable (for
    example the test-chip wrapper RTL that
    `docs/chipalooza/challenge-5-proposal.md` lists as open), or is the block
    finished at T1?

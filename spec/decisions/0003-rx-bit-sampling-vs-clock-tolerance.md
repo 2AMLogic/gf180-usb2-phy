@@ -186,10 +186,9 @@ At 4x the modeled margin is 19.83 ns after the 1.0 ns clock allowance,
 already 0.17 ns short of the Table 7-4 consecutive-transition budget
 before acquisition drift or input skew. At 6x (72 MHz), the same model
 gives 26.78 ns before acquisition drift. The checked budget below
-("Gate 1 phase-error budget, checked") gives -6.58 ns at 4x and +0.37 ns
-at 6x for the shared-pad bench's 10 ns ramp. With the largest asymmetry
-in the receiver-only edge and crossover sweep, the margins fall to
--8.56 ns and -1.62 ns respectively.
+("Gate 1 phase-error budget, checked") times `RXD` from the differential
+crossover: across the receiver-only edge and crossover sweep the margins are
+-8.65 ns at 4x and -1.70 ns at 6x. The loaded shared pad is unverified.
 The first-bit SYNC distortion (±25 ns, five hubs) moves only
 the idle-to-K edge (§7.1.7.4.1, printed p. 151; §7.1.14.1, pp. 162–163,
 which advises synchronizing on later SYNC bits). Delaying only SOP by
@@ -307,7 +306,8 @@ The phase budget also includes these terms.
   separate and unmeasured here (gates 1 and 4). A source guaranteed for
   40-60% high time, the range accepted by the TI TUSB1210 input, cannot
   guarantee the proposed both-edges limit. At 48 MHz that wider range
-  would cost 2.08 ns per side and leave +1.11 ns on the recorded skew.
+  would cost 2.08 ns per side and leave −0.31 ns on the recorded
+  receiver-only skew, which misses the budget.
   S1 needs a pin measurement.
   [TI TUSB1210, §6.13](https://www.ti.com/document-viewer/lit/html/SLLSE09J/GUID-36088727-9851-4757-9BFF-056EEE8C0493)
 
@@ -414,7 +414,7 @@ provisional margins below use the reported worker measurements.
 
 | Quantity, same pad event, per corner | Range over 45 corners | Worst corner | Enters as |
 |---|---|---|---|
-| `RXD` rise/fall delay difference (magnitude; fall lags rise at every corner) | up to 6.41 ns (maximum) | `ss_-40c_2.97v` | bit-timing margin, late side |
+| `RXD` rise/fall delay difference, D+-referenced (magnitude; fall lags rise at every corner) | up to 6.41 ns (maximum) | `ss_-40c_2.97v` | bench comparison only; not a budget input |
 | False SE1 after J-to-K: `RXDP` fall minus `RXDM` rise | up to 13.95 ns (maximum) | `ss_-40c_2.97v` | SE0/SE1 qualification |
 | False SE1 after K-to-J: `RXDM` fall minus `RXDP` rise | up to 10.34 ns (maximum) | `ss_-40c_2.97v` | SE0/SE1 qualification |
 | False SE0 on the measured J/K transitions | 0 ns observed | — | SE0/SE1 qualification |
@@ -428,48 +428,55 @@ SE0 appears, and they do not move the data eye at the `RXD` output. A J/K
 source built on the SE pair would have to resolve the state inside the
 window of up to 13.95 ns.
 
+**Time reference.** The USB jitter limits apply at the differential
+crossover, where D+ equals D−, so the budget times `RXD` from that instant.
+The D+ VDD/2 offset from the crossover changes sign with edge polarity, so
+timing from D+ changes the width of the modeled bit cell. D+-referenced
+figures are kept for comparison with D+-timed bench measurements and do not
+enter any verdict.
+
+**The loaded shared pad is unverified.** The five-block record times `RXD`
+from D+ crossing VDD/2 and has no crossover-to-`RXD` columns, so its
+contribution to the bit budget is not known from committed evidence. A
+reviewer's single-corner replay at SS, −40 °C and 2.97 V added crossover
+probes to the generated five-block deck (`host_k_a` and `host_j_c`,
+original 10 ns ramp, open_pdks `c6d73a35`): 11.8078 ns fall and 4.3309 ns
+rise, 7.48 ns of asymmetry and −0.70 ns at 72 MHz, `d = 2`, where the
+D+ reference gives +0.37 ns. It is a diagnostic, not a record.
+[Review finding](https://github.com/2AMLogic/gf180-usb2-phy/pull/540)
+
 **Receiver-only measurements.** The three-receiver DUT omits the disabled
 driver and the pull-up. Its sweep pairs J-to-K and K-to-J at each combination
 of edge time (4 or 20 ns, 10–90%) and crossover (1.3 or 2.0 V) at each of
-the 45 corners. To compare with the shared-pad timing reference, subtract
-each transition's signed D+ VDD/2 offset from its crossover-to-RXD delay.
-Take the absolute difference of the resulting fall and rise delays at the
-same corner and stimulus. The repeated 10 ns ramp has direct D+-referenced
-columns. The script checks this record's DUT and testbench hashes too.
+the 45 corners, and repeats the 10 ns shared-pad ramp (`spb`). The budget
+takes the absolute difference of the crossover-to-`RXD` fall and rise delays
+at the same corner and stimulus. The script checks this record's DUT and
+testbench hashes, and requires each record's rows to cover its declared
+process × temperature × supply grid exactly once.
 [Receiver-skew record](../../sim/receiver-skew/records/20261227-161029-05bb446.md)
 
 At SS, −40 °C and 2.97 V, the 4 ns, 2.0 V case gives
-`(11.6339 − 0.7805) − (3.1541 − (−0.7812)) = 6.9181 ns` of
-asymmetry. At 72 MHz with `d = 2`, the Table 7-4 consecutive margin
-is −0.14 ns. The same strobe has +0.37 ns on the 10 ns shared-pad ramp
-(6.4100 ns asymmetry). The largest magnitude in the committed sweep is
-8.3939 ns at FS, −40 °C, 3.63 V for the 20 ns, 1.3 V case. It gives
-−1.62 ns even at the best 72 MHz strobe.
+`11.6339 − 3.1541 = 8.4798 ns` of asymmetry, the largest in the sweep. At
+72 MHz with `d = 2` the Table 7-4 consecutive margin is −1.70 ns. The 20 ns,
+1.3 V case, limiting when timed from D+, has +6.19 ns at FS, −40 °C, 3.63 V.
 
-A separate single-corner diagnostic on the **five-block bus** also changes
-the sign at SS, −40 °C and 2.97 V. In a copy of the shared-pad bench,
-the `host_k_a` and `host_j_c` source ramps were each 7.5 ns, with the
-rising pad leading by 1.13636 ns. Measured 10–90% edges were
-6.00–6.15 ns and crossovers were 1.927 V and 1.885 V. The 7.7835 ns
-RXD asymmetry gives −1.01 ns at 72 MHz. The table below uses the two
-committed 45-corner records. [Shared-pad diagnostic](https://github.com/2AMLogic/gf180-usb2-phy/pull/540#issuecomment-8161998779)
+**Candidates.** Each row uses one strobe delay across the receiver-only
+stimuli, chosen to maximize the smallest Table 7-4 consecutive margin. The
+table charges the largest crossover-referenced asymmetry once. The first-K
+column gives the SOP-only sensitivity described below. All margins are in ns.
 
-**Candidates.** Each row uses one strobe delay across both records, chosen
-to maximize the smallest Table 7-4 consecutive margin. The table charges
-the largest measured asymmetry once. The first-K column gives the SOP-only
-sensitivity described below. All margins are in ns.
-
-| Candidate | Reference, divider | `d` | Early | Late | Consecutive (vs 20) | Paired (vs 12) | First K (SOP-only) | Steady-state bit budget |
+| Candidate | Reference, divider | `d` | Early | Late | Consecutive (vs 20) | Paired (vs 12) | First K (SOP-only) | Steady-state bit budget (receiver-only; shared pad unverified) |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| **4x, 48 MHz (reference case)** | 48 MHz, /4 | 1 | 19.83 | 11.44 | **-8.56** | -0.56 | -13.56 | does not close |
-| 8 ticks, both edges of 48 MHz | 48 MHz, /4 | 3 | 29.21 | 20.81 | +0.81 | +8.81 | -4.19 | closes provisionally |
-| 6x, 72 MHz | 72 MHz, /6 | 2 | 26.78 | 18.38 | **-1.62** | +6.38 | -6.62 | does not close |
-| 8x, 96 MHz | 96 MHz, /8 | 3 | 30.25 | 21.86 | +1.86 | +9.86 | -3.14 | closes provisionally |
-| 12x, 144 MHz | 144 MHz, /12 | 4 | 26.78 | 32.27 | +6.78 | +14.78 | +7.27 | closes provisionally |
+| **4x, 48 MHz (reference case)** | 48 MHz, /4 | 1 | 19.83 | 11.35 | **-8.65** | -0.65 | -13.65 | does not close |
+| 8 ticks, both edges of 48 MHz | 48 MHz, /4 | 3 | 29.21 | 20.73 | +0.73 | +8.73 | -4.27 | closes provisionally |
+| 6x, 72 MHz | 72 MHz, /6 | 2 | 26.78 | 18.30 | **-1.70** | +6.30 | -6.70 | does not close |
+| 8x, 96 MHz | 96 MHz, /8 | 3 | 30.25 | 21.77 | +1.77 | +9.77 | -3.23 | closes provisionally |
+| 12x, 144 MHz | 144 MHz, /12 | 4 | 26.78 | 32.19 | +6.78 | +14.78 | +7.19 | closes provisionally |
 
 The 4x and 6x candidates each have a negative steady-state margin
-in at least one measured condition. The other three candidates have positive modeled margins on
-these stimuli. Eight ticks from both edges of 48 MHz leave 0.81 ns after
+in at least one measured condition. The other three candidates have positive
+modeled margins on the receiver-only stimuli; none is verified on the loaded
+shared pad. Eight ticks from both edges of 48 MHz leave 0.73 ns after
 the proposed 45–55% duty limit. Any additional duty distortion between
 the pin and sampling flops consumes that margin. Gate 1 remains open.
 
@@ -514,8 +521,9 @@ steady-state timing check at that edge.
 **How much the closing rows can absorb.** With the strobe re-optimized,
 the maximum RXD asymmetry that meets the steady-state budget is 9.21 ns
 for both edges of 48 MHz, 10.25 ns for 8x and 20.67 ns for 12x. The
-receiver-only sweep samples four edge/crossover pairs. The loaded bus
-still needs characterization across those input conditions and mismatch.
+receiver-only sweep samples four edge/crossover pairs and the 10 ns ramp.
+The loaded bus still needs crossover-referenced characterization across
+those input conditions, and mismatch data.
 
 **Qualification at each rate.** At nominal tick spacing, the observed
 false SE1 after J-to-K can occupy 1 sample at 4x, 2 at 6 or 8 ticks, and
@@ -555,7 +563,8 @@ not evidence for or against any candidate above.
   worst-case toggle rates; and the agreed target late-event rate. Until
   they exist `u = 2` is an assumption on every row, and no late-event rate
   or MTBF is claimed.
-- *Input conditions.* The shared-pad record covers one ramp and crossover.
+- *Input conditions.* The shared-pad record covers one ramp and crossover,
+  and lacks crossover-referenced `RXD` delays.
   The receiver-only sweep covers the endpoints of the §6 edge and crossover
   ranges. Closure on the loaded bus still needs edge and crossover coverage,
   including false SE0 and SE1, output transition durations and the
@@ -980,8 +989,9 @@ by that sign-off, with a decision record saying why.
    the proposed duty-cycle limit for a both-edges scheme; see
    "Gate 1 phase-error budget, checked" above. The 4x and 6x rows miss
    the steady-state budget across the measured conditions. At 6x the
-   shared-pad ramp gives +0.37 ns and the receiver-only sweep reaches
-   −1.62 ns. The three faster tick rates meet this budget provisionally. Eight
+   receiver-only sweep reaches −1.70 ns, and the loaded shared pad is
+   unverified. The three faster tick rates meet this budget provisionally
+   on the receiver-only stimuli. Eight
    ticks from both edges of 48 MHz leave 1.04 ns less steady-state
    margin than 8x at 96 MHz. First-K recognition awaits validation of the
    acquisition rule.
