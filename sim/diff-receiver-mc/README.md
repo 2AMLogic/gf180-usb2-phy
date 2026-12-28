@@ -12,8 +12,45 @@ The §4 differential input sensitivity is decided by MOS-pair mismatch, so the
 |---|---|---|
 | `mismatch` | `sw_stat_mismatch = 1` | measurement: N samples at each of the 45 PVT points (5 MOS process corners × 3 temperatures × 3 supplies), `vary: "mismatch"`, recorded seed |
 | `control` | `sw_stat_mismatch = 0` | deterministic control: same seeds, deck mismatch off; every sigma must be exactly 0 |
-| `degraded` | `sw_stat_mismatch = 1`, +0.25 V series offset in each receiver's D+ leg | seeded known-bad variant for `klt yield-samples --negative-control`: pushes the threshold and `lo_*` rows out of limits |
-| `degraded_neg` | `sw_stat_mismatch = 1`, -0.25 V series offset | the same for the three `hi_*` rows, which the +offset variant leaves in limits |
+| `degraded` | `sw_stat_mismatch = 1`, +0.125 V in series with D+ and -0.125 V in series with D- of every receiver (+0.25 V differential, common mode unchanged) | seeded known-bad variant for `klt yield-samples --negative-control`: pushes the threshold and `lo_*` rows out of limits |
+| `degraded_neg` | `sw_stat_mismatch = 1`, -0.125 V in series with D+ and +0.125 V in series with D- (-0.25 V differential) | the same for the three `hi_*` rows, which the +offset variant leaves in limits |
+
+### Why the injected offset is split across both input legs (#600)
+
+Until #600 the offset was a single +0.25 V source in series with D+ (and
+-0.25 V for `degraded_neg`). That also lifts the common mode by 0.125 V, and
+at the 2.5 V common-mode point next to the 2.97 V rail the receiver's
+input-referred threshold follows the absolute input voltage closely: at
+`fs/2.970V/125C` the switching point moved to where D- sits at 2.75 V, and
+`vth_cm250_mv` shifted by -0.45 V for a 0.25 V source (-0.522 V against an
+un-injected -0.073 V), past the bench's +/-0.5 V sweep. On the extracted
+N=100 campaign the `WHEN ... CROSS=1` measurement then found no crossing on
+97 of 4500 draws (96 of 100 at that point, 1 at `fs/2.970V/27C`) and errored,
+so the schema-2 `complete` and `negative_control` gates could not pass. The
+same happened on the schematic deck on 2026-11-05 (91 errored), which the
+limit-scale grader of the day accepted as a caveat.
+
+With +V/2 in the D+ leg and -V/2 in the D- leg, D+ - D- gains V and (D+ + D-)/2
+stays at the value `vcm<k>` sets. The receiver then switches at the same
+input voltages as it does un-injected, so the threshold moves by exactly the
+injected differential. Local single-point probes at `fs/2.970V/125C` (extracted
+netlist, nominal devices):
+
+| injection | `vth_cm080` | `vth_cm165` | `vth_cm250` |
+|---|---|---|---|
+| none | -0.022 | -0.030 | -0.073 |
+| +0.25 V in the D+ leg | -0.265 | -0.287 | **-0.522** (no crossing in +/-0.5 V) |
+| +0.125 V / -0.125 V | -0.273 | -0.277 | -0.338 |
+
+The split form was additive at every probed point (`ff`, `fs`, `ss` at
+2.970 V / 125 C, `fs` at 2.970 V / 27 C), with `lo_*` at -0.2 V reading 1.0
+(out of limits) on all of them, and `degraded_neg` keeps its `hi_*` failure
+(`hi_*` at +0.2 V reads 0.0 wherever the un-injected threshold is above
+-0.05 V, as before). Lowering the shared constant to 0.20 V was rejected:
+at `tt/2.970V/-40C`, whose -0.016 V threshold is the closest to the limit,
+`degraded_neg` then switches at +0.18 V and `hi_*` at +0.2 V reads 1.0, in
+limits, so the three `hi_*` rows would no longer be detected. The limits in
+`tb.json`, the bench's sweep and the grader's zero-error rule are unchanged.
 
 Limits on each measurement are copied from the ratified-spec `checks` in
 `sim/diff-receiver-sensitivity/testbench/tb.json`; nothing is widened. `klt sim`
@@ -46,7 +83,10 @@ The sidecar must agree, but it is not the source of the expected value.
 
 The summarizer also runs `klt sim --backend batch --dry-run` on the builder's
 request, which submits nothing, for the planned seed schedule and the staged
-model files. Grade with the PDK installed and klt 0.9.2 on `PATH`. If either
+model files. Grade with the PDK installed and the same `klt` on `PATH` that
+submitted the campaign (the grader's worker-request shape was written against
+0.9.2 and also accepts 0.10.0's shard requests; the fleet runner image has run
+0.10.0 since before 2026-12-28 and refuses a 0.9.2 client). If either
 derivation fails, the gates that need it stay open and record the error.
 
 The current schema-2 grader,
@@ -123,26 +163,22 @@ against the sidecar. Schema 2 additionally binds the executed worker deck
 to the repository-derived expected deck. The schema-1 completeness and
 sigma gates used report rollups and a point count. Schema 2 requires the
 exact grid and individual draws. Read the recorded results in that
-historical scope. The full four-variant N=100 campaign still needs to
-satisfy schema 2 before it can be cited for #579. Reports from jobs run
-without model staging still yield per-point diagnostics and leave the
-model gate open.
+historical scope. Reports from jobs run without model staging still yield
+per-point diagnostics and leave the model gate open.
 
-The 2026-12-28 campaign (`results/20261228-extracted-n100/`) is the first
-extracted run graded with schema 2 against the collected worker requests and
-reports, so all seventeen gate families carry a verdict there. Fifteen pass
-on every variant they apply to; `complete` and `negative_control` are open
-for `degraded` only, because 97 of its draws errored at the sweep edge (#600).
-The committed summary therefore records `all_gates_pass: false`, and it is
-not `6.analog` evidence until #600 is resolved and the campaign is re-graded.
+Both December 28 campaigns used the selected extraction and recorded verdicts
+for all seventeen schema-2 gate families. In the first campaign
+(`results/20261228-extracted-n100/`), 97 single-leg `degraded` draws errored
+at the sweep edge. Its `complete` and `negative_control` gates failed for
+that variant. The repeat with split offsets
+(`results/20261228-extracted-n100-controls/`) recorded 4,500 measured
+limit failures and zero errors for `degraded`. All seventeen gates passed.
 
 ## Run (fleet only)
 
-The client must be a klt 0.10.x build: the fleet runner image is klt 0.10.x
-and refuses a job from a client whose major.minor differs. Grading uses the
-0.9.2 pin below; its batch dry run plans the same seed schedule and stages
-the same model files as a 0.10 client (checked 2026-12-28), so the two do
-not disagree.
+The fleet runner checks the submitting client's klt major.minor version.
+The split-offset campaign used klt 0.10.0 for both submission and grading.
+Use that version of `klt` on `PATH` to reproduce the run.
 
 ```bash
 set -e
@@ -155,9 +191,8 @@ for variant in mismatch control degraded degraded_neg; do
     --max-concurrent-jobs 5 --wait-for-capacity 1500 \
     -o "$dir/out" "$dir/request.json" > "$dir/report.json" || {
       rc=$?
-      # Exit 3 is a measured limit failure and 4 is an errored unit, both
-      # expected only from the injections (+offset errors at the sweep edge,
-      # #600). Collect everything and let summarize.py grade it.
+      # Injected controls should exit 3 (measured limit failure). Collect
+      # exit 4 (errored unit) for diagnosis too. It fails the completeness gate.
       if [[ $rc != [34] || $variant != degraded* ]]; then exit "$rc"; fi
     }
 done
@@ -190,7 +225,7 @@ for variant in mismatch control degraded degraded_neg; do
     done
   done
 done
-uv run --no-project --with "klayout-tools[yield]==0.9.2" \
+uv run --no-project --with "klayout-tools[yield]==0.10.0" \
   python sim/diff-receiver-mc/summarize.py "$WORK" --expected-n 100 -o "$WORK/summary.json"
 ```
 
@@ -198,38 +233,31 @@ The final command supplies the native yield extension in a throwaway
 environment. After a fleet run stops early, the same block collects the
 available artifacts and writes a summary of the measured points and open gates.
 
-## Status: `6.analog` met for the differential receiver on the schematic netlist (issue #189; 2026-11-05 regrade, 4500 units per variant)
+## Differential receiver evidence for `6.analog`
 
-The 2026-11-05 regrade below is the current *cited* result. It supersedes the
-`unmet` grading of the first 2026-11-05 row (kept, append-only): that run
-compared volts with +/-200 (mV) limits, so the threshold rows could not fail,
-and its negative control was better than nominal. The re-run uses corrected
-limits and known-bad controls; `klt signoff` (klt 0.8.0, the CI pin, and
-0.9.0) renders `6.analog` `met`. **Scope: the differential-receiver rows only.**
-Pull-up and single-ended rows are not covered (DR-0011; #212). No local grid.
+The manifest grades `6.analog` as `met` using the 2026-11-05 schematic
+regrade for the differential receiver (#189). That run corrected the threshold
+limits to match the measured units (volts) and used known-bad controls.
+DR-0011 classifies the pull-up and single-ended rows separately (#212).
 
-The 2026-12-28 row below is the **post-layout** repeat: all four variants at
-N=100 on the selected extraction, graded with schema 2. Its `mismatch` and
-`control` evidence is complete (4500 / 4500 units each, 45 / 45 points) and
-matches the schematic distribution; `degraded_neg` is detected. It is **not
-cited** for `6.analog`: the `degraded` control has 97 errored draws at the
-bench's sweep edge (#600), so `complete[degraded]` and
-`negative_control[degraded]` stay open. Until that is resolved, the post-layout
-status of each piece of receiver evidence is:
+The latest post-layout Monte Carlo result is the December 28 split-offset
+campaign in `results/20261228-extracted-n100-controls/` (#600). Each of
+its four variants covers all 45 PVT points at N=100.
 
-| evidence | post-layout? |
+| Evidence | Source or result |
 |---|---|
-| 45-corner sensitivity, `sim/diff-receiver-sensitivity/` | yes (#51) |
-| mismatch and control Monte Carlo, 45 points at N=100 | yes, `results/20261228-extracted-n100/` (#579) |
-| pooled mismatch vs schematic, nine rows | yes, same summary |
-| negative control on `hi_*` (`degraded_neg`) | yes, `detected` on 3 / 3 |
-| negative control on `vth_*` / `lo_*` (`degraded`) | **no**: schema-2 gate open (#600); the schematic regrade covers it |
-| `6.analog` citation in `manifests/gf180-usb2-phy.json` | no: still the schematic regrade |
+| Post-layout sensitivity at 45 corners | `sim/diff-receiver-sensitivity/` (#51) |
+| Post-layout mismatch and deterministic control | 4,500 passing draws each |
+| Pooled mismatch comparison with the schematic | All nine rows in the split-offset campaign summary |
+| Post-layout negative control on `hi_*` | `degraded_neg` detected on all three rows |
+| Post-layout negative control on `vth_*` and `lo_*` | `degraded` detected on all six rows |
+| Current `6.analog` citation in `manifests/gf180-usb2-phy.json` | `results/20261105-n100-regrade/` |
 
 Attempts, newest first (append-only; N=100, 4500 units per variant unless noted):
 
 | date | submission | outcome |
 |---|---|---|
+| 2026-12-28 (extracted, four variants) | **Extracted netlist** (sha256 `d308795d...1fd74d`), `build_requests.py --n 100 --timeout-s 75 --dut …` with the split +/-0.125 V control offset of #600. Client klt 0.10.0 (`uvx --from "klayout-tools[yield]==0.10.0"`): the fleet runner image runs 0.10.0 and its job harness refuses a 0.9.2 client (`batch_runner_version_mismatch`, exit 87; one `m6i.4xlarge` launch spent before the client was switched). `klt sim --backend batch --max-units-per-job 900 --max-concurrent-jobs 5 --wait-for-capacity 1500`, one variant at a time in the order `degraded`, `mismatch`, `degraded_neg`, `control`, no `--resume`, no `lost_shard`, every shard admitted within 2 min of submission. Jobs, 29 to 51 s each for 900 units: `degraded` `klt-sim-dcbda8f6f224`, `-efc5a0afe0cd`, `-01b58bb9952c`, `-366581687fff`, `-d830f56b84d5` (all `m6i.4xlarge`); `mismatch` `klt-sim-d3eac789710f`, `-6b678f276d29`, `-3a7a1003143d`, `-dbfddca26ca1`, `-eb98cee18bed` (all `m6i.4xlarge`); `degraded_neg` `klt-sim-59996166d82a`, `-41e7914d948c`, `-833dd3e10f27`, `-430390fbb962` (`m6i.4xlarge`), `-17a58d22b556` (`c7i.4xlarge`); `control` `klt-sim-635db6edc243`, `-d9f48b559a0d`, `-f0636d112d71`, `-223a7bbf3052`, `-143071dd207a` (all `c7i.4xlarge`). Graded with klt 0.10.0 on `PATH` (same version as the submission, so the planned seed schedule is the one run). Report sha256 `377456fc…` for `mismatch`, `b56ae97c…` for `control`, `868301aa…` for `degraded`, `54197067…` for `degraded_neg`. Committed in `results/20261228-extracted-n100-controls/` (`deck-provenance.json` per variant, `summary.json`, `yield-degraded-pos.json`, `yield-degraded-neg.json`; raw reports not committed). | **Campaign complete, every schema-2 gate `ok`, `all_gates_pass: true`, summarizer exit 0.** `mismatch` 4500 / 4500 pass at all 45 points, `vth_*` sample sigma 0.0045 to 0.0076 V above 0 at 45 / 45; pooled against the schematic n = 4500 the means agree within 0.2 mV on all nine rows (`vth_cm080_mv` −0.0224 / 0.0065 vs −0.0224 / 0.0066, `vth_cm165_mv` −0.0251 / 0.0068 vs −0.0251 / 0.0068, `vth_cm250_mv` −0.0305 / 0.0118 vs −0.0303 / 0.0113), and the 18 points of the partial run reproduce its committed means and sigmas exactly. `control` 4500 / 4500 pass, sigma exactly 0.0 on all 9 measurements at all 45 points. `degraded` **4500 fail / 0 errored / 0 inconclusive** (4403 / 97 with the single-leg offset): every `vth_*` and `lo_*` draw out of limits, the closest `vth_*` draw −0.2494 V, `lo_*` 1.0; `vth_cm250_mv` at `fs/2.970V/125C` −0.3522 to −0.3129 V (mean −0.3352, sigma 0.0076), inside the ±0.5 V sweep where the single-leg offset left it at −0.456 V or beyond. `degraded_neg` 4500 fail / 0 errored: `hi_cm080` 4500 and `hi_cm165` 4499 draws out of limits, `hi_cm250` 4353 (the rest at `fs/2.970V/125C` (99), `fs/2.970V/27C` (47) and `fs/3.630V/125C` (1), where the un-injected threshold is below −0.05 V, as with the single-leg offset). `klt yield`: `detected` on all six `vth_*` / `lo_*` rows for `degraded` and all three `hi_*` rows for `degraded_neg`, `sample_size.verdict` `sufficient`, n = 4500 per row. `complete`, `fleet_provenance`, `deck_provenance_tied`, `process_sections`, `measurement_definitions`, `analysis`, `model_library`, `seed_schedule` and `negative_control` ok for every variant; `control_sigma_zero`, `mismatch_vth_sigma_positive`, `same_dut` / `same_n` / `same_seed` / `same_draw_seeds_all_variants`, `reports_readable` and `schematic_comparison` ok. Unit timing: ngspice `runtime_s` 0.165 to 0.368 s. |
 | 2026-12-28 (extracted, N = 100, schema 2) | **Extracted netlist**, `--dut layout/analog/extracted/differential_receiver_parasitic_reordered.spice` (sha256 `d308795d...1fd74d`), `build_requests.py --n 100 --timeout-s 75`, all four variants one at a time (`mismatch`, `control`, `degraded`, `degraded_neg`), each `klt sim --backend batch --format json --max-units-per-job 900 --max-concurrent-jobs 5 --wait-for-capacity 1500`, no `--resume`. Client klt `0.10.15.dev183+ge5995b9c21b3` (the fleet runner is klt 0.10.0; a 0.9.x client is refused by the runner's major.minor gate), ngspice 47. 20 shards, all `m6i.4xlarge` on Spot, 8 workers, **29 to 67 s each for 900 units**; every launch admitted on the first attempt (`capacity_wait.waited_s` 0), the whole campaign ran 07:12 to 07:24 UTC. `mismatch` `klt-sim-88714d5f5161`, `-7aebc49c4ec8`, `-30299b526c73`, `-2aa1572b0b20`, `-e309b43804b3`; `control` `klt-sim-d5f77fcd5139`, `-73620df79604`, `-1392d970b057`, `-abf50fac0fcd`, `-cd93732b4aff`; `degraded` `klt-sim-5a6f1ea22a0d`, `-655e5e102a69`, `-2604b163e6d7`, `-8f05016a9af3`, `-ac3408b10192`; `degraded_neg` `klt-sim-8221c588c5e1`, `-faafd71a901d`, `-a77763bffbfc`, `-c5cfb896a67b`, `-97b489631599`. The staged request and worker report of each job were collected from the jobs prefix. Graded with `summarize.py WORKDIR --expected-n 100` under `uv run --no-project --with "klayout-tools[yield]==0.9.2"`: exit 1. Committed in `results/20261228-extracted-n100/` (`deck-provenance.json` per variant, schema-2 `summary.json`; raw reports not committed). Report sha256 `c5ef9a78...a1b55` `mismatch`, `9b90eb59...d59fb` `control`, `1c6d440d...9db8` `degraded`, `4efdf881...d7b5` `degraded_neg`; deck sha256 `3ba30e80...7e907` `mismatch`, `a4cb230d...` `control`, `3e584958...` `degraded`, `d38cc59c...` `degraded_neg`; seed-schedule sha256 `9b2e72ee...c2dd` in all four variants. | **Campaign complete; one gate open, not cited (#600).** 4500 / 4500 units per variant, and the 5 worker reports of each variant cover every draw exactly once with no checkpoint copy. Every worker deck digest equals the deck rebuilt from the testbench, the selected extraction and the variant settings; all 20 jobs hashed the three model files klt stages from this PDK; the seeds at all 4500 (point, sample) pairs equal klt's planned schedule in every variant; every executed request carries the builder's nine measurement cards and limits, its process-section bundle and its `dc vsw -0.5 0.5 0.001` analysis. `mismatch`: 4500 pass, 0 errored; `vth_cm080_mv`, `vth_cm165_mv`, `vth_cm250_mv` sample sigma 0.0045 to 0.0064, 0.0046 to 0.0061 and 0.0045 to 0.0076 V over the 45 points, above 0 at 45 / 45; `hi_*` sigma 0 at 121 of 135 point-rows, `lo_*` up to 2.6e-6 V, rail noise as on the schematic deck. `control`: 4500 pass, sigma exactly 0.0 on all 9 measurements at **45 / 45 points** (the four `ss` points missing from the December runs are now measured). Pooled over 4500 draws against the schematic n = 4500: `vth_cm080_mv` mean -0.0224 / sigma 0.0065 (schematic -0.0224 / 0.0066), `vth_cm165_mv` -0.0251 / 0.0068 (-0.0251 / 0.0068), `vth_cm250_mv` -0.0305 / 0.0118 (-0.0303 / 0.0113): mean shifts at most 0.23 mV, sigma ratios 0.99 to 1.04, rail rows at 1.0 / 0.0 V in both. `degraded_neg`: 4500 measured limit failures, 0 errored, `klt yield` `detected` on all three `hi_*` rows. `degraded`: 4403 measured limit failures and **97 errored** draws, all `vth_cm250_mv` `out of interval` at `fs/2.970V/125C` (96) and `fs/2.970V/27C` (1): the +0.25 V offset moves that point's crossing past the bench's -0.5 V sweep edge (91 errored on the schematic regrade too). `complete[degraded]` and `negative_control[degraded]` are therefore open and `all_gates_pass` is false; every other gate passes on every variant. Run directly as a diagnostic, `klt yield` reports `detected` on all six `vth_*` / `lo_*` rows with `vth_cm250_mv` at n = 4403; that is not a gate verdict. No limit was changed and no draw was dropped. |
 | 2026-12-26 (extracted, partial) | **Extracted netlist**, same DUT and `build_requests.py --n 100 --timeout-s 75 --dut …` as the pilot below. `--max-units-per-job 900` (5 shards per variant), `--max-concurrent-jobs 5` (`control`) / `3` (`mismatch`), `--wait-for-capacity 1500`; `control` resumed once for its unlaunched shards. Six shards ran, all `m6i.4xlarge`, 8 workers, **30 to 32 s each for 900 units**: `control` `klt-sim-6466d0cf414a`, `-7316020ad2bd`, `-e9a0fcc0a3a8`, `-77a048ebaf3f` (4 of 5; `-5fa871cfa6f1` cancelled unlaunched); `mismatch` `klt-sim-9fa6260c4986`, `-d5b7e785a2d9` (2 of 5; three cancelled unlaunched). Committed in `results/20261226-extracted-n100-partial/` (`deck-provenance.json` per variant, `summary.json`; report sha256 `d224e085…` for `control`, `da22dad8…` for `mismatch`). | **Incomplete, not cited.** `control` 3600 / 4500 units, **36 of 45 points at N = 100** (tt, ff, fs, sf): sigma exactly 0.0 on all 9 measurements at every one of them. `mismatch` 1800 / 4500 units, **18 of 45 points at N = 100** (tt, fs): `vth_*` sample sigma 0.0045 to 0.0076 V, above 0 at all 18; `hi_cm080` non-zero at 1 of 18 (3.6e-7 V), `lo_cm250` up to 2.6e-6 V, rail noise as before. Pooled over the 18 points (n = 1800) against the schematic n = 4500: `vth_cm080_mv` mean −0.0233 / sigma 0.0060 (schematic −0.0224 / 0.0066), `vth_cm165_mv` −0.0263 / 0.0062 (−0.0251 / 0.0068), `vth_cm250_mv` −0.0351 / 0.0151 (−0.0303 / 0.0113) -- a partial, 18-point comparison, not the pooled one the issue asks for. The schema-1 summary records `complete` false for both and `all_gates_pass` false. Admission: 0 of 10 shards in the first 70 min, then 6 in the next 35; the remaining 4 were cancelled at the end of the session so none outlives it. `degraded` / `degraded_neg` not submitted. |
 | 2026-12-25/26 (extracted pilot) | **Extracted netlist**, `--dut layout/analog/extracted/differential_receiver_parasitic_reordered.spice` (sha256 `d308795d...1fd74d`). `mismatch`: `--n 2 --timeout-s 75 --max-units-per-job 15`, 6 shards (`klt-sim-393b62c1dda8`, `-e598cce19d0c`, `-43a3eb5855fc`, `-4a682cd50b6b`, `-93268c7f2586`, `-a5a7f4b49821`), all `done` on `m6i.4xlarge` in 2 m 24 s. `control`: `--n 4 --timeout-s 75 --max-units-per-job 46`, 4 shards; 1 admitted (`klt-sim-70635e7a8931`, `c7i.4xlarge`, 13 s), the other 3 refused `batch_no_capacity` for 25 min and were cancelled. Committed in `results/20261226-extracted-pilot/` (`deck-provenance.json` per variant, `summary.json` with report sha256 `f641b211...cd327` for `mismatch` and `ee7838e6...025e` for `control`; raw reports not committed). | **Pilot incomplete. The 45-point control gate remains open.** `mismatch` 90 / 90 units pass at 45 / 45 points; `vth_cm080_mv`, `vth_cm165_mv`, `vth_cm250_mv` sample sigma above 0 at 45 / 45 points (largest 0.0134 V at n = 2); `hi_*` sigma 0 at 43 / 45, `lo_*` 1e-13 to 1.1e-6 V, numerical noise at the rail as on the schematic deck. `control` 45 / 180 units (12 of 45 points, n = 2 to 4): sigma exactly 0.0 on all 9 measurements at all 12 points with data. The partial N=100 run covers 36/45 control points. Seven overlap with the pilot, giving 41/45 distinct control points across the two runs. Both schema-1 client netlist digests equal their sidecars' `body_spice_sha256`. **Unit timing on the extracted deck, measured on the fleet:** ngspice `runtime_s` 0.165 to 0.329 s per unit (110 units); a 15-unit shard 10 to 32 s, a 45-unit shard 13 s, with 8 workers per instance. Launch admission, not unit time, is the whole cost: 1 of 4 pilot shards admitted in 25 min, while `klt sim --list-jobs` showed nine other clients' jobs launching between 07:08 and 07:42 UTC the same morning. |
