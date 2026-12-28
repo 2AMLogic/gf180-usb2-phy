@@ -59,7 +59,10 @@ so a report carrying fewer rows cannot pass by its own account:
   tuple per PVT point and sample index, and the sorted tuples have the same
   digest.
 
-Grading needs the PDK and ``klt`` 0.9.2 on PATH.
+Grading needs the PDK and the ``klt`` that submitted the campaign on ``PATH``:
+the seed schedule and staged model files come from its dry run. The worker
+request shape checked here is klt 0.9.2's; 0.10.0's shard requests carry a
+subset of the same keys.
 
 Exit status is 0 only for all four variants at N=100 with every gate passing.
 Smaller pilots can be evaluated at their own N and always exit 1.

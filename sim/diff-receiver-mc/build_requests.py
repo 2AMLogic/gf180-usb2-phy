@@ -16,15 +16,28 @@ and injected input offset:
 * ``control``  -- ``sw_stat_mismatch = 0``: the deterministic control.
   gf180mcu draws mismatch from ngspice's own RNG, so the control klt documents
   for such decks is the deck's own switch off; every sigma must be exactly 0.
-* ``degraded`` -- ``sw_stat_mismatch = 1`` plus a series DC offset of
-  ``DEGRADED_OFFSET_V`` in the D+ leg of every receiver: the seeded known-bad
-  variant `klt yield-samples --negative-control` needs. ``control`` is better
-  than nominal, so its yield cannot degrade; this one pushes the input-referred
-  threshold outside the ratified +/-200 mV limit, so a detector that works must
-  see the yield fall. The limits are not touched. ``degraded`` (+offset) breaks
-  the threshold and ``lo_*`` rows; the three ``hi_*`` rows (output high at
-  +200 mV) stay in limits for it, so ``degraded_neg`` (-offset) is the known-bad
-  variant for those.
+* ``degraded`` -- ``sw_stat_mismatch = 1`` plus a differential input offset of
+  ``DEGRADED_OFFSET_V`` in every receiver, +V/2 in series with D+ and -V/2 in
+  series with D-: the seeded known-bad variant `klt yield-samples
+  --negative-control` needs. ``control`` is better than nominal, so its yield
+  cannot degrade; this one pushes the input-referred threshold outside the
+  ratified +/-200 mV limit, so a detector that works must see the yield fall.
+  The limits are not touched. ``degraded`` (+offset) breaks the threshold and
+  ``lo_*`` rows; the three ``hi_*`` rows (output high at +200 mV) stay in
+  limits for it, so ``degraded_neg`` (-offset) is the known-bad variant for
+  those.
+
+The offset is split across both legs rather than put in series with D+ alone.
+A single-leg offset also lifts the common mode by V/2, and at the 2.5 V
+common-mode point next to the 2.97 V rail the receiver's input-referred
+threshold depends strongly on the absolute input voltage: a +0.25 V D+ leg
+offset moved ``vth_cm250_mv`` at ``fs/2.970V/125C`` by -0.45 V, past the
+bench's +/-0.5 V sweep, so the ``WHEN`` measurement errored instead of
+failing the limit (#600). With the common mode held at the section 4 value the
+receiver switches at the same input voltages as it does un-injected and the
+threshold moves by the injected differential: -0.338 V at that point, inside
+the sweep. Lowering a shared single-leg constant instead would not do: at
+0.20 V the ``hi_*`` rows no longer leave their limits for ``degraded_neg``.
 
 Process corners are the harness's five MOS corners crossed with the §8.1
 temperature and supply axes (the same 45 points as
@@ -60,7 +73,7 @@ from harness import testbench as tb_mod  # noqa: E402
 from harness.pdk import find_pdk  # noqa: E402
 
 SOURCE_TB = SIM / "diff-receiver-sensitivity"
-# variant -> (sw_stat_mismatch, series offset in the D+ leg, volts)
+# variant -> (sw_stat_mismatch, differential input offset D+ - D-, volts)
 DEGRADED_OFFSET_V = 0.25
 VARIANTS = {
     "mismatch": (1, 0.0),
@@ -69,21 +82,30 @@ VARIANTS = {
     "degraded_neg": (1, -DEGRADED_OFFSET_V),
 }
 
+LEG = re.compile(r"^(ed[pm](\d+))\s+(D[PM])\d+\s+(CM\d+)\s+(.*)$", re.IGNORECASE)
+
 
 def inject_offset(fragment: str, offset_v: float) -> str:
-    """Insert a series DC source into each receiver's D+ leg (edp<k> VCVS)."""
-    out, n = [], 0
+    """Insert a series DC source of +/-``offset_v``/2 into each receiver's D+ and D- legs.
+
+    ``offset_v`` is the differential offset D+ - D- gains; the common mode
+    (D+ + D-)/2 is what the bench's ``vcm<k>`` sets, as it is un-injected.
+    """
+    half = offset_v / 2
+    out, legs = [], set()
     for line in fragment.splitlines():
-        m = re.match(r"^(edp(\d+))\s+DP\d+\s+(CM\d+)\s+(.*)$", line, re.IGNORECASE)
+        m = LEG.match(line)
         if m:
-            name, k, cm, rest = m.groups()
-            out.append(f"{name} DPI{k} {cm} {rest}")
-            out.append(f"vos{k} DP{k} DPI{k} dc {offset_v!r}")
-            n += 1
+            name, k, leg, cm, rest = m.groups()
+            leg = leg.upper()
+            out.append(f"{name} {leg}I{k} {cm} {rest}")
+            out.append(f"vos{leg[-1].lower()}{k} {leg}{k} {leg}I{k} dc {half if leg[-1] == 'P' else -half!r}")
+            legs.add((k, leg[-1]))
         else:
             out.append(line)
-    if n == 0:
-        raise SystemExit("inject_offset: no edp<k> D+ source found in the testbench fragment")
+    receivers = sorted({k for k, _ in legs})
+    if not receivers or legs != {(k, side) for k in receivers for side in "PM"}:
+        raise SystemExit("inject_offset: every receiver needs both its edp<k> and edm<k> source")
     return "\n".join(out)
 
 

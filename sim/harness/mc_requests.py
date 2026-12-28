@@ -18,8 +18,8 @@ a hyphenated directory no longer has to be reached by file path.
 
 What stays per-campaign, deliberately: each builder's own `inject_offset()`,
 `build_deck()`, `VARIANTS` and `DEGRADED_OFFSET_V`. Those differ on purpose
-(0.25 V differential vs 0.9 V single-ended; a VCVS D+ leg vs a single input
-node) and must not be unified here.
+(0.25 V differential, split +V/2 / -V/2 across the two VCVS input legs, vs
+0.9 V single-ended on one input node) and must not be unified here.
 
 These builders only WRITE requests; nothing in this module dispatches or runs
 ngspice.
