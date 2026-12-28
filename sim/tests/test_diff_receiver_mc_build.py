@@ -39,7 +39,9 @@ class BuildRequestsDutTest(unittest.TestCase):
         self.tmp = Path(tmp.name)
         design = self.tmp / "design.ngspice"
         design.write_text(".param sw_stat_mismatch = 0\n")
-        pdk = SimpleNamespace(design_include=design, variant="gf180mcuD")
+        self.model_lib = self.tmp / "sm141064.ngspice"
+        self.model_lib.write_text("* expected gf180 model library\n")
+        pdk = SimpleNamespace(design_include=design, variant="gf180mcuD", model_lib=self.model_lib)
         patcher = mock.patch.object(build, "find_pdk", return_value=pdk)
         patcher.start()
         self.addCleanup(patcher.stop)

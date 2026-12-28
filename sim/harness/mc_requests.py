@@ -75,12 +75,8 @@ def assemble_deck(header: str, tb, pdk, sw_stat_mismatch: int, fragment: str) ->
     ])
 
 
-def build_request(tb, pdk, manifest: dict, n: int, seed: int,
-                  timeout_s: int = DEFAULT_TIMEOUT_S) -> dict:
-    cl = corners_mod.resolve_corners(list(tb.corners))
-    supplies = corners_mod.supply_points(tb.nominal_supply_v, tb.supply_tolerance)
-    process = [{"name": c.name, "sections": list(c.sections)} for c in cl]
-    analysis = tb.analyses[0].split(None, 1)
+def measurement_definitions(manifest: dict) -> list[dict]:
+    """The SPICE cards and raw-value limits emitted in a Monte Carlo request."""
     checks = manifest.get("checks", {})
     # One implementation of the `klt_measure` entry -> `measurements[]` mapping,
     # shared with the PVT-corner path. It carries the `limits` division by
@@ -94,6 +90,15 @@ def build_request(tb, pdk, manifest: dict, n: int, seed: int,
         if isinstance(entry, dict) and "mc_spice" in entry:
             entry = dict(entry, spice=entry["mc_spice"])
         measurements.append(klt_backend.measurement(name, entry, checks.get(name)))
+    return measurements
+
+
+def build_request(tb, pdk, manifest: dict, n: int, seed: int,
+                  timeout_s: int = DEFAULT_TIMEOUT_S) -> dict:
+    cl = corners_mod.resolve_corners(list(tb.corners))
+    supplies = corners_mod.supply_points(tb.nominal_supply_v, tb.supply_tolerance)
+    process = [{"name": c.name, "sections": list(c.sections)} for c in cl]
+    analysis = tb.analyses[0].split(None, 1)
     return {
         "netlist": "body.spice",
         "engine": "ngspice",
@@ -104,7 +109,7 @@ def build_request(tb, pdk, manifest: dict, n: int, seed: int,
             "temperature_c": list(tb.temperatures_c),
         },
         "analysis": {"kind": analysis[0], "args": analysis[1] if len(analysis) > 1 else ""},
-        "measurements": measurements,
+        "measurements": measurement_definitions(manifest),
         "monte_carlo": {"n": n, "seed": seed, "vary": VARY},
         "options": {"timeout_s": timeout_s, "keep_artifacts": False},
     }

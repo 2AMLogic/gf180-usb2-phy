@@ -9,10 +9,11 @@ alone cannot validate it. This script expresses the Monte Carlo campaign as
 `KLT_SIM_BACKEND=batch` sends to the Spot fleet. It only WRITES requests; it
 never dispatches and never runs ngspice.
 
-Two variants of the same request, differing only in the deck's mismatch switch:
+Four variants of the same request, differing in the deck's mismatch switch
+and injected input offset:
 
 * ``mismatch`` -- ``sw_stat_mismatch = 1``: the measurement campaign.
-* ``control``  -- ``sw_stat_mismatch = 0``: the deterministic negative control.
+* ``control``  -- ``sw_stat_mismatch = 0``: the deterministic control.
   gf180mcu draws mismatch from ngspice's own RNG, so the control klt documents
   for such decks is the deck's own switch off; every sigma must be exactly 0.
 * ``degraded`` -- ``sw_stat_mismatch = 1`` plus a series DC offset of
@@ -37,6 +38,8 @@ editing the testbench; without it the bench's own schematic netlist is used.
 Each variant directory also gets ``deck-provenance.json``, which ties the DUT's
 path and sha256 to the sha256 of the generated ``body.spice``: the DUT is
 inlined, so a `klt` report alone does not say which netlist was simulated.
+The requests set ``options.stage_model_inputs`` so each fleet job receives the
+PDK model library and every file it loads, and hashes what it read.
 """
 from __future__ import annotations
 
@@ -95,6 +98,15 @@ def build_deck(tb, pdk, sw_stat_mismatch: int, offset_v: float = 0.0) -> str:
     )
 
 
+def build_inputs(tb, pdk, variant: str, n: int, seed: int, timeout_s: int) -> tuple[str, dict]:
+    """The deck and request of one variant; ``summarize.py`` rebuilds them to grade."""
+    switch, offset_v = VARIANTS[variant]
+    manifest = json.loads((SOURCE_TB / "testbench" / "tb.json").read_text())
+    request = mc_requests.build_request(tb, pdk, manifest, n, seed, timeout_s)
+    request["options"]["stage_model_inputs"] = True
+    return build_deck(tb, pdk, switch, offset_v), request
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("workdir", type=Path)
@@ -110,13 +122,12 @@ def main(argv=None) -> int:
 
     tb = tb_mod.load(SOURCE_TB, dut=args.dut)
     pdk = find_pdk()
-    manifest = json.loads((SOURCE_TB / "testbench" / "tb.json").read_text())
     for variant, (switch, offset_v) in VARIANTS.items():
         if args.variant and variant not in args.variant:
             continue
         d = args.workdir / variant
         d.mkdir(parents=True, exist_ok=True)
-        deck = build_deck(tb, pdk, switch, offset_v)
+        deck, request = build_inputs(tb, pdk, variant, args.n, args.seed, args.timeout_s)
         (d / "body.spice").write_bytes(deck.encode())
         provenance = {
             "variant": variant,
@@ -126,9 +137,7 @@ def main(argv=None) -> int:
             "body_spice_sha256": hashlib.sha256(deck.encode()).hexdigest(),
         }
         (d / "deck-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
-        (d / "request.json").write_text(
-            json.dumps(mc_requests.build_request(tb, pdk, manifest, args.n, args.seed, args.timeout_s), indent=2) + "\n"
-        )
+        (d / "request.json").write_text(json.dumps(request, indent=2) + "\n")
         print(f"wrote {d}/request.json (sw_stat_mismatch={switch}, offset={offset_v} V, n={args.n}, seed={args.seed})")
     return 0
 
