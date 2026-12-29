@@ -102,9 +102,10 @@ def score_phase(levels, edges, apertures, n, d, valid):
 def sweep_word(word, windows, source_ui, tick, d, n, jitter, distortion, fall_shift=0):
     """Cover continuous SOP placement, bounded delays and sampler phase at one PVT."""
     levels = [(level, len(list(bits))) for level, bits in groupby(word)]
-    # Pad K-to-J closing edge is t=0. Only the opening moves. All later
-    # boundaries use the source clock; the opposite first payload bit closes
-    # the last run. Use an affine tick grid through a clock near mid-SYNC:
+    # Pad K-to-J closing edge is t=0. The first pad bit is nominal UI
+    # +/- distortion at every endpoint. All later boundaries use the source
+    # clock. The opposite first payload bit closes the last run.
+    # Use an affine tick grid through a clock near mid-SYNC:
     # every tested tick is within the S1 seven-UI interval-error horizon.
     pad = [(-UI - distortion, -UI + distortion)]
     # Shift only subsequent J-to-K crossings. The K-to-J at t=0 and

@@ -1,8 +1,9 @@
 # DR-0003 gate 1 — receiver timing and SYNC acquisition
 
-**Gate 1 is open.** The extracted receivers resolve differential J/K. Three
-tick schemes have positive steady-state margins. The tested acquisition rule
-can nevertheless insert an extra strobe before a late SYNC transition.
+**Gate 1 is open.** The extracted receivers resolve differential J/K. At
+96 MHz, one allowed late capture produces two J strobes for one alternating
+payload bit. The same slip can break SYNC. All five tested delay/rate
+combinations miss the steady-state strobe-count budget.
 The joint receiver timing distribution and the system late-event bound are
 also open. No rate or S1 divider is selected. This is engineering evidence for
 [#609](https://github.com/2AMLogic/gf180-usb2-phy/issues/609).
@@ -62,41 +63,74 @@ engineering stress with both clocks at ±2500 ppm. With up to seven UI
 between resets, the signed source-period minus receiver-period drift in
 physical ns is −1.754, +1.747, −2.917 and +2.917 respectively.
 
-The table shows consecutive / paired **Table 7-4** margins in ns, using the
-actual S1 period at each endpoint. Each column shares the receiver frequency
-with the indicated stress case. The last two columns give the additional
-**split-clock** margins for the two stress cases. The executable table also
-reports the split-clock and **Table 7-9 line-envelope** checks for all four
-ratios.
+The table gives payload strobe-count margins in ns. Within each cell the
+consecutive and paired checks give the same minimum, as derived below.
+H+ and S+ share a receiver frequency, as do H− and S−. The executable
+report gives all three clock accountings at all four endpoints.
 
-| S1 reference and tick scheme | UTMI divider | Strobe delay `d` (ticks) | H+ and S+ | H− and S− | S+ split | S− split | Clock-pin activity / 12 MHz baseline |
+| S1 reference and tick scheme | UTMI divider | Strobe delay `d` (ticks) | H+ and S+ Table 7-4 | H− and S− Table 7-4 | S+ split | S− split | Clock-pin activity / 12 MHz baseline |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 48 MHz rising | 4 | 1 | −8.87 / −0.87 | −8.97 / −0.97 | −8.79 / +2.21 | −5.97 / +5.03 | 2.94× |
-| 48 MHz both edges | 4 | 3 | +0.48 / +8.48 | +0.33 / +8.33 | +0.56 / +11.56 | +3.33 / +14.33 | 2.94× plus any extra falling-edge bank |
-| 72 MHz rising | 6 | 2 | −1.91 / +6.09 | −2.05 / +5.95 | −1.83 / +9.17 | +0.95 / +11.95 | 3.99× |
-| 96 MHz rising | 8 | 3 | +1.57 / +9.57 | +1.42 / +9.42 | +1.66 / +12.66 | +4.42 / +15.42 | 5.03× |
-| 144 MHz rising | 12 | 4 | +6.85 / +14.85 | +6.71 / +14.71 | +9.85 / +20.85 | +6.79 / +17.79 | 7.12× |
+| 48 MHz rising | 4 | 1 | −29.76 | −29.76 | −26.34 | −29.67 | 2.94× |
+| 48 MHz both edges | 4 | 3 | −12.06 | −12.15 | −7.64 | −12.07 | 2.94× plus any extra falling-edge bank |
+| 72 MHz rising | 6 | 2 | −16.83 | −16.90 | −12.42 | −16.82 | 3.99× |
+| 96 MHz rising | 8 | 3 | −9.87 | −9.97 | −5.45 | −9.89 | 5.03× |
+| 144 MHz rising | 12 | 4 | −9.87 | −9.97 | −5.45 | −9.89 | 7.12× |
 
-With `N` ticks/UI, tick period `T` and a one-tick late capture allowed
-(`u=2`), the two eye margins start at `dT` and `(N−d−2)T − |fall−rise|`.
-Table 7-4 charges 20 / 12 ns once. These totals include host source jitter
-(§7.1.13.1.1, ±2 / ±1 ns), hub/channel jitter and both frequency shares.
-The line-envelope check charges 18.5 / 9 ns at the pad, plus the signed
-destination drift since the last reset. In the split check 17 / 6 ns
-remains after removing the 1.5 / 3 ns source-frequency allocation from
-18.5 / 9. It adds the actual signed relative drift. A later boundary costs
-early margin and an earlier one costs late margin. Each check covers zero
-through seven UI since reset, including paired edges across successive
-runs. [USB clock accounting and chapter 7 references](../spec/decisions/0003-rx-bit-sampling-vs-clock-tolerance.md#phase-error-budget-hand-analysis-not-simulated-or-measured)
+**Strobe count.** The tested delays `d` maximize the nominal clearance of
+the intended strobe. At 96 MHz that strobe clears the Table 7-4 envelope
+by +1.57 ns at H+ and +1.42 ns at H−. The receiver must also cancel the
+next repeat. If captures at ticks `a` and `b` enclose `m` payload bits,
+the old level is strobed at `a+d`, then every `N` ticks strictly before
+`b`. To emit exactly `m` strobes, the captures must satisfy
+`d+(m−1)N < b−a ≤ d+mN`. The closing edge wins a tie.
+
+Each analog RXD crossing rounds up to the next clock tick (including a
+coincidence), then may independently slip by up to `u−1` ticks. On a
+uniform clock of period `T`, the inclusive interval of RXD spacings that
+guarantees the required count at every phase is
+`[d+(m−1)N+u, d+mN−(u−1)] × T`.
+The lower limit leaves room for a late opening capture and an on-time
+close. The upper limit lets a late close cancel the repeat even with an
+on-time opening. A receiver delay difference can shorten or lengthen a
+pad interval by up to 8.7559 ns. The budget deducts that bound from the
+clearance at both limits and checks every run length from one to seven bits.
+
+**Three crossings.** For successive runs of `m` and `n` bits at reference
+period `U`, place the pad crossings at `0`, `mU+x`, and
+`(m+n)U+x+y`. Both `|x|` and `|y|` must obey the consecutive limit
+`C`, and `|x+y|` must obey the paired limit `P`. The middle capture
+starts a new strobe schedule. The code evaluates both run clearances at
+the vertices of this region, where their linear timing limits reach their
+extrema. The pair `x=+C, y=−C` keeps the outer crossings exactly spaced
+and gives the middle crossing the full displacement. Reversing the signs
+gives the other extreme. This accounts for the equal minima in the table.
+
+Table 7-4 uses the receiver UI with `C/P = 20/12 ns`, including host
+source jitter (§7.1.13.1.1, ±2/±1 ns), hub/channel jitter and both
+frequency shares. Table 7-9 uses nominal UI and 18.5/9 ns at the pad.
+The split check uses the actual source UI and 17/6 ns after removing the
+1.5/3 ns source-frequency allocation. All three checks use the actual
+receiver clock for strobe and capture timing.
+[USB clock accounting and chapter 7 references](../spec/decisions/0003-rx-bit-sampling-vs-clock-tolerance.md#phase-error-budget-hand-analysis-not-simulated-or-measured)
 
 S1 proposes ±2500 ppm at the pin, ≤1 ns peak change between adjacent
-periods and ≤1 ns interval error relative to the mean over windows up to
-seven UI. The interval bound costs 1 ns per strobe budget. Both pin limits
-need measurement. With 45–55% high time, a falling edge can move another
-5% of the longest reference period. At nominal 48 MHz that is 1.09 ns
-including period error. The both-edges row's limiting spans (`d=3` and
-`d+2=5`) each have one falling end. A span between two falling ends can pay
-twice when duty varies between cycles. Clock-tree duty distortion is unmeasured.
+periods and ≤1 ns interval error per window of up to seven UI. The latter
+bound narrows each side of the spacing window by 1 ns. A cancellation span
+longer than seven UI requires two windows and costs 2 ns. Both pin limits
+need measurement. For both-edge sampling the 45–55% high-time limit allows
+a fall to move by 5% of the longest reference period, or 1.09 ns at nominal
+48 MHz including period error. An odd tick span has one falling end. An
+even span can have two. Clock-tree duty distortion is unmeasured.
+
+**Payload witness.** At H+, use the measured 4 ns / 2.0 V transitions at
+ss/−40°C/2.97 V, 96 MHz, zero S1 jitter and phase 0.22 tick. With source
+period `U`, put three alternating payload crossings at `4U, 5U+18 ns, 6U`.
+The consecutive pad errors from nominal are +17.958 and −18.042 ns. The
+paired error is −0.083 ns. All three satisfy Table 7-9. The on-time RXD
+captures at 32, 43 and 48 give J at 35 and K at 46. Delaying only the
+middle capture to 44 gives J at **35 and 43** and K at 47. The wire
+carried one J. This failure occurs after acquisition.
+[Executable payload and SYNC regressions](../scripts/test_rx_gate1.py)
 
 Every S1 option needs an integrator-supplied fast clock and a related 12 MHz
 divide. A 48 MHz source alone needs multiplication or replacement for 72,
@@ -116,7 +150,8 @@ a hold. An edge cancels a coincident or pending strobe. Require the wire
 pattern `KJKJKJKK` exactly. The eighth bit has no opening transition.
 A two-sample both-low qualifier can veto data. SE1 supplies no J/K veto.
 
-The pad closing rise stays at zero. The opening fall ranges continuously
+The pad closing rise stays at zero. At every endpoint the first-bit sweep
+is centered on the **nominal** 83⅓ ns UI. The opening fall ranges continuously
 from −108⅓ to −58⅓ ns (the ±25 ns first-bit distortion of §7.1.14.1).
 Each edge independently takes any RXD delay between its measured directional
 extrema **at the same PVT**, then the first possible capture tick or one
@@ -127,9 +162,11 @@ window change tick. This covers placements between tabulated endpoints.
 The S1 interval allowance widens the observation windows and tightens the
 strobe oracle. For both-edge sampling, allowing falling-edge error on
 either parity includes both possible initial clock edges. These independent
-choices form a conservative envelope. At the measured RXD output the
-first K can span 49.58–111.32 ns. With H+ the one-tick confirmation can
-land up to `3T + 1 ns` after the opening RXD edge, 63.66 ns at 48 MHz
+choices form a conservative envelope. With that nominal first bit the
+measured RXD delays give a first K of 49.58–111.32 ns. Subsequent bits use
+the actual source UI, which differs from nominal by up to 0.21 ns on the
+stress grid. At H+ the one-tick confirmation can land up to `3T + 1 ns`
+after the opening RXD edge, 63.66 ns at 48 MHz
 rising or 32.33 ns at 96 MHz. Waiting for the closing rise prevents a
 second first-K credit on a lengthened bit.
 
@@ -166,8 +203,8 @@ A reproducer uses a single measured stimulus (ss/−40°C/2.97 V, 4 ns,
 and sampler phase 0.22 tick. The first K lasts 65⅓ ns. The on-time RXD
 capture ticks are −5, 1, 11, 17, 27, 32, 43 and 56. If the fall at 43
 arrives one tick late, the counter strobes J at 35 **and 43** before it
-re-centers at 44. That inserts a J and breaks the match despite positive
-steady-state margin. The regression replays both capture outcomes.
+re-centers at 44. That inserts a J and breaks the match. The regression
+replays both capture outcomes.
 [Executable witness](../scripts/test_rx_gate1.py)
 
 ### Single-ended qualification

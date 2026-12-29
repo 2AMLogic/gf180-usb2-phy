@@ -6,7 +6,7 @@ left out. This script computes the budget from a committed skew record so
 gate 1 has a number that can be re-run when the characterization changes
 (#573).
 
-Model (DR-0003, "Phase-error budget"). The receiver re-centers its phase
+Intended strobe (DR-0003, "Phase-error budget"). The receiver re-centers its phase
 counter on every J/K transition and samples `d` fast ticks after the tick
 that first sees the transition. With `u` ticks of detection uncertainty the
 data sample lands in `(d, d + u]` ticks after the transition as the input
@@ -22,6 +22,12 @@ next transition closes it sooner or later by the difference between the two
 polarities' receiver delays. Whichever polarity has the shorter bit cell loses
 that difference, so for a J/K source of RXD the term is the magnitude
 `abs(fall - rise)`, never the signed value.
+
+The #573 budget also checks that each captured run produces exactly as many
+strobes as wire bits. A long RXD interval can delay the next reset past a
+repeat strobe. Receiver asymmetry can therefore cost margin on either side
+of the strobe-count check. Paired crossings constrain two consecutive
+intervals jointly, and the middle crossing starts a fresh strobe schedule.
 
 Clock accountings:
 
@@ -43,7 +49,8 @@ Clock accountings:
 
 How each skew term enters, for a J/K source of RXD (DR-0003's proposal):
 
-    abs(rxd fall - rise)       bit-timing margin, late side
+    abs(rxd fall - rise)       intended-strobe late margin and both
+                               limits on spacing for the payload count
     dp_dm skew                SE0/SE1 qualification: how long the
                                single-ended outputs overlap low or high
     rxd_to_se skew             qualification only: how long the SE pair stays
@@ -76,7 +83,7 @@ import re
 import sys
 from dataclasses import dataclass
 from fractions import Fraction
-from math import isfinite
+from math import ceil, isfinite
 from pathlib import Path
 
 from rx_receiver_sweep import BudgetInputError, ReceiverSweep, reduce_sweep
@@ -576,7 +583,7 @@ class Budget:
         return self.bit_budget_margin_ns >= 0
 
 
-def sweep_duty_ns(cand, d, reference_mhz, t, override):
+def span_duty_ns(cand, ticks, reference_mhz, t, override):
     if not cand.needs_duty_cycle_limit:
         return 0.0
     if override is not None:
@@ -587,8 +594,8 @@ def sweep_duty_ns(cand, d, reference_mhz, t, override):
     duty_fraction = duty_allowance_from_limit_ns(reference_mhz, t) * reference_mhz / 1000
     longest_period = 1000 / reference_mhz + t["s1_jitter_interval_ns"].value
     # For odd spans one endpoint is a rising edge. For even spans both
-    # endpoints can fall. Bound the shortest and longest strobe spans.
-    moved_ends = max(1 if span % 2 else 2 for span in (d, d + cand.u))
+    # endpoints can fall.
+    moved_ends = 1 if ticks % 2 else 2
     return moved_ends * duty_fraction * longest_period
 
 
@@ -600,43 +607,107 @@ def clock_endpoints():
             yield grid, source, receiver
 
 
-def endpoint_budgets(budget, t, duty_override=None):
-    """Opposing endpoints in physical ns. Reset at each edge (at most 7 UI)."""
-    cand = budget.candidate
+def intended_strobe_clearance(cand, d, skew, receiver, t, duty_override):
+    """Early and late clearance of the intended strobe, plus its duty allowance."""
+    tick = t["ui_ns"].value / (float(receiver) * cand.ticks)
+    reference_mhz = cand.reference_mhz * float(receiver)
+    if skew.sweep:
+        duty = max(span_duty_ns(cand, span, reference_mhz, t, duty_override)
+                   for span in (d, d + cand.u))
+    elif not cand.needs_duty_cycle_limit:
+        duty = 0.0
+    elif duty_override is None:
+        duty = duty_allowance_from_limit_ns(reference_mhz, t)
+    else:
+        duty = duty_override
+    allowance = clock_allowance_ns(t) + duty
+    return (d * tick - allowance,
+            (cand.ticks - d - cand.u) * tick - allowance - skew.rxd_asymmetry_max, duty)
+
+
+def rxd_run_windows(cand, d, receiver, t, duty_override):
+    """Inclusive RXD crossing spacings (ns) guaranteeing m strobes for m bits."""
+    n = cand.ticks
+    tick = t["ui_ns"].value / (float(receiver) * n)
+    reference_mhz = cand.reference_mhz * float(receiver)
+    max_bits = int(t["free_run_ui"].value)
+
+    def clock_error(ticks):
+        # The cancellation deadline can lie beyond seven UI for a seven-bit
+        # run. Split that span into windows covered by the S1 interval limit.
+        interval_count = ceil(ticks / (max_bits * n))
+        return (interval_count * clock_allowance_ns(t)
+                + span_duty_ns(cand, ticks, reference_mhz, t, duty_override))
+
+    windows = []
+    for bits in range(1, max_bits + 1):
+        # Edge wins ties. For capture indices a,b, exactly m strobes means
+        # d+(m-1)N < b-a <= d+mN. Captures may slip independently by u-1.
+        # Rounding crossings up on the common clock gives inclusive bounds
+        # on physical spacing (see verification/rx-gate1.md).
+        shortest = d + (bits - 1) * n + cand.u
+        longest = d + bits * n - (cand.u - 1)
+        windows.append((shortest * tick + clock_error(shortest),
+                        longest * tick - clock_error(longest)))
+    return windows
+
+
+def paired_interval_errors(consecutive, paired):
+    """Vertices for errors x,y with |x|, |y| <= consecutive and |x+y| <= paired."""
+    for x in (-consecutive, consecutive):
+        for y in (max(-consecutive, -paired - x), min(consecutive, paired - x)):
+            yield x, y
+            yield y, x  # the other two sides have |y| = consecutive
+
+
+def payload_margins(pad_windows, reference_ui, consecutive, paired):
+    # The middle edge resets the schedule, so each of the two runs has its
+    # own 1..7 bit length and delay difference. We need the worst clearance
+    # of either run. Minimize over lengths and both polarities first.
+    short = min(m * reference_ui - lo for m, (lo, _) in enumerate(pad_windows, 1))
+    long = min(hi - m * reference_ui for m, (_, hi) in enumerate(pad_windows, 1))
+
+    def clearance(error):
+        return min(short + error, long - error)
+
+    # Each side is affine in its interval error, so their minimum on the
+    # joint polygon is attained at a vertex. In particular (+C,-C) obeys
+    # even a zero paired allowance, while fully displacing the middle edge.
+    single = min(short, long) - consecutive
+    joint = min(min(clearance(x), clearance(y))
+                for x, y in paired_interval_errors(consecutive, paired))
+    return single, joint
+
+
+def endpoint_budget(cand, d, skew, source, receiver, t, duty_override, extra_late_skew_ns=0.0):
+    """Intended-strobe clearance and payload count for each clock accounting, in ns."""
     ui = t["ui_ns"].value
-    result = []
-
-    def window(early, late, drift):
-        # Worst over zero through horizon from the last reset: a later
-        # boundary costs early margin, an earlier one costs late.
-        return min(early - max(0, drift), late + min(0, drift))
-
-    for grid, source, receiver in clock_endpoints():
-        source_ui, receiver_ui = ui / float(source), ui / float(receiver)
-        tick = receiver_ui / cand.ticks
-        duty = sweep_duty_ns(cand, budget.d, cand.reference_mhz * float(receiver), t, duty_override)
-        early = budget.d * tick - budget.clock_allowance_ns - duty
-        late = ((cand.ticks - budget.d - cand.u) * tick - budget.clock_allowance_ns
-                - duty - budget.asymmetry_ns)
-        horizon = t["free_run_ui"].value
-        dest_drift = horizon * (ui - receiver_ui)
-        relative_drift = horizon * (source_ui - receiver_ui)
-
-        row = {"grid": grid, "source_over_receiver": str(source / receiver),
-               "signed_drift_7ui_ns": relative_drift, "duty_ns": duty}
-        for pattern in ("consecutive", "paired"):
-            total = t[f"t74_{pattern}_ns"].value
-            line = t[f"tjr_{pattern}_ns"].value
-            # Table 7-4 allocates equal source and destination frequency
-            # contributions. Remove the source share from Table 7-9
-            # before inserting both actual clocks in the split check.
-            source_share = t[f"t74_dest_{pattern}_ns"].value
-            row[pattern] = {
-                "table74_ns": window(early, late, 0) - total,
-                "line_envelope_ns": window(early, late, dest_drift) - line,
-                "split_clock_ns": window(early, late, relative_drift) - (line - source_share)}
-        result.append(row)
-    return result
+    receiver_ui, source_ui = ui / float(receiver), ui / float(source)
+    early, late, duty = intended_strobe_clearance(cand, d, skew, receiver, t, duty_override)
+    late -= extra_late_skew_ns
+    # A delay difference of either sign can shrink or stretch a pad run.
+    asym = skew.rxd_asymmetry_max
+    pad_windows = [(lo + asym + extra_late_skew_ns, hi - asym)
+                   for lo, hi in rxd_run_windows(cand, d, receiver, t, duty_override)]
+    line_c, line_p = t["tjr_consecutive_ns"].value, t["tjr_paired_ns"].value
+    # Table 7-4 is relative to the receiver clock. Table 7-9 is relative to
+    # nominal UI. The split check replaces its source-frequency allocation
+    # (equal to the destination share) with the actual source period.
+    accountings = (
+        ("table74_ns", receiver_ui, t["t74_consecutive_ns"].value, t["t74_paired_ns"].value),
+        ("line_envelope_ns", ui, line_c, line_p),
+        ("split_clock_ns", source_ui, line_c - t["t74_dest_consecutive_ns"].value,
+         line_p - t["t74_dest_paired_ns"].value),
+    )
+    intended, consecutive, paired = {}, {}, {}
+    for name, period, c, p in accountings:
+        drift = len(pad_windows) * (period - receiver_ui)
+        intended[name] = min(early - max(0, drift), late + min(0, drift)) - c
+        consecutive[name], paired[name] = payload_margins(pad_windows, period, c, p)
+    return {"source_over_receiver": str(source / receiver),
+            "signed_drift_7ui_ns": t["free_run_ui"].value * (source_ui - receiver_ui),
+            "duty_ns": duty, "intended_strobe": intended,
+            "consecutive": consecutive, "paired": paired}
 
 
 def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
@@ -647,36 +718,32 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
     tf = ui / cand.ticks
     if not 1 <= d or d + cand.u > cand.ticks:
         raise BudgetInputError(f"{cand.key}: d = {d} is outside 1..{cand.ticks - cand.u}")
-    # Only a both-edges scheme samples on the edge whose position the duty
-    # cycle moves. `duty_allowance_ns` overrides the proposed S1 limit.
-    if skew.sweep:
-        duty = sweep_duty_ns(cand, d, cand.reference_mhz, t, duty_allowance_ns)
-    elif not cand.needs_duty_cycle_limit:
-        duty = 0.0
-    elif duty_allowance_ns is None:
-        duty = duty_allowance_from_limit_ns(cand.reference_mhz, t)
-    else:
-        duty = float(duty_allowance_ns)
-    clock = clock_allowance_ns(t)
-    asym = skew.rxd_asymmetry_max
     early = d * tf
     late = (cand.ticks - d - cand.u) * tf
-    early_net = early - clock - duty
-    late_net = late - clock - asym - extra_late_skew_ns - duty
+    early_net, late_net, duty = intended_strobe_clearance(cand, d, skew, 1, t, duty_allowance_ns)
+    late_net -= extra_late_skew_ns
     worst = min(early_net, late_net)
     side = "both" if early_net == late_net else ("early" if early_net < late_net else "late")
     drift_ui = t["free_run_ui"].value * ui
+    if skew.sweep:
+        nominal = endpoint_budget(cand, d, skew, 1, 1, t, duty_allowance_ns, extra_late_skew_ns)
+        consecutive, paired = nominal["consecutive"], nominal["paired"]
+        table_c, table_p = consecutive["table74_ns"], paired["table74_ns"]
+        line_c, line_p = consecutive["line_envelope_ns"], paired["line_envelope_ns"]
+    else:
+        # Explicit reproduction of the #572 single-strobe comparisons.
+        table_c = worst - t["t74_consecutive_ns"].value
+        table_p = worst - t["t74_paired_ns"].value
+        drift = drift_ui * t["device_ppm"].value * 1e-6
+        line_c = worst - t["tjr_consecutive_ns"].value - drift
+        line_p = worst - t["tjr_paired_ns"].value - drift
     return Budget(
         candidate=cand, d=d, fast_period_ns=tf, early_ns=early, late_ns=late,
-        clock_allowance_ns=clock, asymmetry_ns=asym,
+        clock_allowance_ns=clock_allowance_ns(t), asymmetry_ns=skew.rxd_asymmetry_max,
         duty_allowance_ns=duty,
         early_net_ns=early_net, late_net_ns=late_net, binding_side=side,
-        table74_consecutive_ns=worst - t["t74_consecutive_ns"].value,
-        table74_paired_ns=worst - t["t74_paired_ns"].value,
-        clock_explicit_consecutive_ns=(worst - t["tjr_consecutive_ns"].value
-                                       - drift_ui * t["device_ppm"].value * 1e-6),
-        clock_explicit_paired_ns=(worst - t["tjr_paired_ns"].value
-                                  - drift_ui * t["device_ppm"].value * 1e-6),
+        table74_consecutive_ns=table_c, table74_paired_ns=table_p,
+        clock_explicit_consecutive_ns=line_c, clock_explicit_paired_ns=line_p,
         stress_residual_ns=(worst - drift_ui * abs(_rel_ppm(STRESS_RATIOS[0])) * 1e-6),
         endpoint_residual_ns=(worst - drift_ui * abs(_rel_ppm(HOST_ENDPOINT_RATIOS[0])) * 1e-6),
         first_k_margin_ns=late_net - t["first_bit_distortion_ns"].value,
@@ -704,15 +771,15 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
 
 def choose_d(cand: Candidate, skew: Skew, t: dict[str, Term],
              duty_allowance_ns: float | None = None) -> int:
-    """The `d` that maximizes the Table 7-4 consecutive margin.
+    """The tested rule chooses `d` for the intended strobe's nominal eye clearance.
 
     Ties go to the earlier strobe, which leaves the most room for the
     first-K check and matches the hand table's choices.
     """
     best_d, best_key = None, None
     for d in range(1, cand.ticks - cand.u + 1):
-        b = budget_for(cand, d, skew, t, duty_allowance_ns)
-        key = (min(b.table74_consecutive_ns, b.table74_paired_ns), -b.early_net_ns)
+        early, late, _ = intended_strobe_clearance(cand, d, skew, 1, t, duty_allowance_ns)
+        key = (min(early, late), -d)
         if best_key is None or key > best_key:
             best_d, best_key = d, key
     assert best_d is not None
@@ -946,10 +1013,13 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             comparison_closes = comparison.bit_budget_closes()
         closes = budget.bit_budget_closes()
         if skew.sweep:
-            endpoints = endpoint_budgets(budget, t, duty_allowance_ns)
+            endpoints = [
+                {"grid": grid, **endpoint_budget(cand, d, skew, source,
+                                                 receiver, t, duty_allowance_ns)}
+                for grid, source, receiver in clock_endpoints()]
             all_endpoints[cand.key] = endpoints
             closes = closes and all(value >= 0 for row in endpoints
-                                    for pattern in ("consecutive", "paired")
+                                    for pattern in ("intended_strobe", "consecutive", "paired")
                                     for value in row[pattern].values())
         if closes:
             bit_closing.append(cand.key)
@@ -978,6 +1048,8 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
         })
     return {
         "reproduction_mode": skew.record_id == "zero-skew",
+        "budget_scope": ("intended strobe and payload strobe count" if skew.sweep else
+                         "historical single-strobe comparison (#572)"),
         "skew": {
             "record_id": skew.record_id, "source": skew.source,
             "netlist_kind": skew.netlist_kind, "dut_path": skew.dut_path,
@@ -1064,8 +1136,10 @@ def render_markdown(report: dict) -> str:
         out.append("")
         out.append("| quantity | worst value | corner | enters as |")
         out.append("|---|---:|---|---|")
+        skew_use = ("late side of the intended strobe and both payload spacing limits"
+                    if s["sweep_bounds"] else "bit-timing margin, late side")
         out.append(f"| RXD rise/fall delay difference (magnitude) | {s['rxd_asymmetry_max_ns']:.2f} | "
-                   f"`{s['rxd_asymmetry_corner']}` | bit-timing margin, late side |")
+                   f"`{s['rxd_asymmetry_corner']}` | {skew_use} |")
         out.append(f"| false SE1 run after J-to-K (RXDP fall minus RXDM rise) | "
                    f"{s['false_se1_jk_max_ns']:.2f} | `{s['false_se1_jk_corner']}` | SE0/SE1 qualification |")
         out.append(f"| false SE1 run after K-to-J (RXDM fall minus RXDP rise) | "
@@ -1098,12 +1172,22 @@ def render_markdown(report: dict) -> str:
                f"{t['t74_consecutive_ns']['value']:g} / {t['t74_paired_ns']['value']:g} ns limits; in "
                "the clock-explicit accounting the source terms are inside the Table 7-9 "
                "limits and only the receiver clock's drift is modeled, over 7 UI "
-               "for both patterns because a rule that re-centers on every "
-               "transition never free-runs 14 UI. The two S1 "
-               "jitter limits require separate checks. The interval limit bounds "
-               "strobe displacement directly, so only 1.0 ns is deducted.")
+               "per run because a rule that re-centers on every transition never "
+               "free-runs 14 UI. The adjacent-period and interval jitter limits "
+               "require separate checks. The interval limit bounds strobe displacement.")
+    if s["sweep_bounds"]:
+        out.append("A cancellation span extending beyond the seven-UI interval limit "
+                   "uses two bounded windows. Both-edge duty error depends on the "
+                   "parity of each span.")
+    else:
+        out.append("These historical single-strobe comparisons reproduce #572.")
     out.append("")
     out.append("## Candidates (ns of margin)")
+    if s["sweep_bounds"]:
+        out.extend(["", "At nominal clocks, E and L describe the intended strobe and determine "
+                    "the tested delay d. The consecutive and paired columns give the clearance "
+                    "for exactly one payload strobe per bit. The verdict also checks all "
+                    "four clock endpoints."])
     out.append("")
     out.append("| candidate | d | duty allowance | early E | late L | binding side | Table 7-4 consecutive | Table 7-4 paired | clock-explicit consecutive / paired | first K (SOP-only) | bit-budget verdict |")
     out.append("|---|---:|---:|---:|---:|---|---:|---:|---|---:|---|")
@@ -1137,20 +1221,23 @@ def render_markdown(report: dict) -> str:
     out.append("")
     if report["endpoint_budgets"]:
         out.extend(["## Opposing clock endpoints", "",
-                    ("Each cell gives consecutive / paired margin in ns. Drift is signed over "
+                    ("Each pair gives consecutive / paired payload strobe-count margins in ns. "
+                    "The middle crossing resets the counter. Opposite interval errors can "
+                    "exhaust both consecutive limits with zero paired error. Drift is signed over "
                     "seven UI. Table 7-4 includes both clocks. The line-envelope check "
                     "charges Table 7-9 plus destination drift. The split check replaces the "
                     "source frequency share (1.5 / 3 ns) with explicit source and receiver "
                     "clocks, retaining 17 / 6 ns of non-frequency input jitter. It resets "
                     "at every transition. Stress uses ±2500 ppm on both clocks."), "",
-                    "| candidate | grid | source / receiver | drift (ns) | Table 7-4 | line envelope | split |",
-                    "|---|---|---|---:|---:|---:|---:|"])
+                    "| candidate | grid | source / receiver | drift (ns) | intended strobe (Table 7-4) | Table 7-4 | line envelope | split |",
+                    "|---|---|---|---:|---:|---:|---:|---:|"])
         for key, rows in report["endpoint_budgets"].items():
             for row in rows:
                 pairs = [f"{row['consecutive'][k]:+.2f} / {row['paired'][k]:+.2f}"
                          for k in ("table74_ns", "line_envelope_ns", "split_clock_ns")]
                 out.append(f"| {key} | {row['grid']} | {row['source_over_receiver']} | "
-                           f"{row['signed_drift_7ui_ns']:+.3f} | " + " | ".join(pairs) + " |")
+                           f"{row['signed_drift_7ui_ns']:+.3f} | "
+                           f"{row['intended_strobe']['table74_ns']:+.2f} | " + " | ".join(pairs) + " |")
         out.append("")
     out.append("## Clock generation and distribution cost")
     out.append("")

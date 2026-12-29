@@ -153,10 +153,9 @@ reviews and merge) and then on the jitter-bench re-run. The path to
   before any RTL. Gate 1 is open: the rate is selected only if the phase
   budget closes at a candidate rate with the receiver skew and synchronizer
   bounds in it. No RTL follows until all six close. The [gate 1 evidence](../verification/rx-gate1.md)
-  uses the extracted #573 receiver sweep. Rising-edge 48 and 72 MHz miss
-  the steady-state consecutive budget. The three faster tick schemes have
-  positive steady-state margins, but the tested SYNC rule admits missed
-  acquisitions on displaced later edges. Joint receiver timing under
+  uses the extracted #573 receiver sweep. All five tested configurations
+  miss the payload strobe-count budget. At 96 MHz one allowed late capture
+  can duplicate a payload bit or break SYNC. Joint receiver timing under
   mismatch and the three-chain synchronizer late-event bound are open.
 - **Close the folds the #586 regeneration carried.** #320 (one P&R request)
   and #350 (the `txoe` tests in the main suite) are done in the tree and wait
@@ -213,8 +212,8 @@ reviews and merge) and then on the jitter-bench re-run. The path to
    phase-error budget that closes at the candidate sampling rate, with the
    receiver skew bounds and the synchronizer late-event bound in it, and the
    rate is selected only if that budget closes. See the [#609 comparison](../verification/rx-gate1.md)
-   for the remaining recovery, mismatch and synchronizer evidence. The
-   remaining gates then precede RTL.
+   for the payload and SYNC failures and the remaining mismatch and synchronizer
+   evidence. The remaining gates then precede RTL.
 4. `VPU_REG`: does the block regulate the pull-up rail itself, or does the
    spec take a narrower supply guarantee?
 5. Once every applicable T1 row is `met`, is there a next deliverable (for

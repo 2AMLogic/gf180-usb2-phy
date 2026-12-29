@@ -189,8 +189,10 @@ At 4x the modeled margin is 19.83 ns after the 1.0 ns clock allowance,
 already 0.17 ns short of the Table 7-4 consecutive-transition budget
 before acquisition drift or input skew. At 6x (72 MHz), the same model
 gives 26.78 ns before acquisition drift. The #573 crossover sweep gives an 8.76 ns RXD delay
-asymmetry. Both 4x and 6x miss Table 7-4's consecutive-edge margin at the
-opposing host/device endpoints. See the [gate 1 results](../../verification/rx-gate1.md).
+asymmetry. Both 4x and 6x miss Table 7-4's clearance for the intended
+strobe at the opposing host/device endpoints. All five tested configurations
+miss the budget for exactly one payload strobe per bit.
+See the [gate 1 results](../../verification/rx-gate1.md).
 The first-bit SYNC distortion (±25 ns, five hubs) moves only
 the idle-to-K edge (§7.1.7.4.1, printed p. 151; §7.1.14.1, pp. 162–163,
 which advises synchronizing on later SYNC bits). Delaying only SOP by
@@ -362,8 +364,10 @@ and [TI SPRAAT5A, FS15/FS17/FS18](https://www.ti.com/lit/an/spraat5a/spraat5a.pd
 ## Gate 1 phase-error budget, checked (issue #572)
 
 This section records the December 7 shared-pad measurement and its historical
-budget. The [#609 comparison and acquisition sweep](../../verification/rx-gate1.md)
-uses #573 as the default input and gives the current gate 1 result.
+single-strobe budget. Its paired columns apply a same-polarity allowance to a
+single run. The [#609 comparison and acquisition sweep](../../verification/rx-gate1.md)
+uses #573 as the default input, models repeat cancellation and the intervening
+phase reset, and gives the current gate 1 result.
 
 [`scripts/rx_phase_budget.py`](../../scripts/rx_phase_budget.py) computes the
 budget above with the receiver skew read from a committed record, and
@@ -960,9 +964,10 @@ by that sign-off, with a decision record saying why.
    limits. Select the rate and S1 divider only if the combined budget
    closes for the relevant transition patterns. The [gate 1 evidence](../../verification/rx-gate1.md) gives
    the four endpoint comparisons, tested SYNC rule, receiver input and
-   mismatch coverage, and evidence for DR-0004 review. The checked
-   rule admits recovery failures even at rates with positive steady-state
-   margin. The rate and divider remain open.
+   mismatch coverage, and evidence for DR-0004 review. All five tested
+   configurations miss the strobe-count budget. At 96 MHz a legal three-edge
+   payload trace gives a duplicate J strobe, and a SYNC trace misses
+   acquisition. The rate and divider remain open.
 
    Set an acceptable system rate (events per operating hour) for any of the
    three input chains (`rxd`, `rxdp`, `rxdm`) to deliver a transition later

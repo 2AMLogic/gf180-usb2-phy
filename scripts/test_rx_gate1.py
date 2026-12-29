@@ -4,7 +4,9 @@ import contextlib
 import io
 import json
 import unittest
+from dataclasses import replace
 from fractions import Fraction
+from itertools import product
 from math import ceil
 
 import rx_phase_budget as b
@@ -54,24 +56,89 @@ class ReceiverSweepTests(unittest.TestCase):
                          [*b.HOST_ENDPOINT_RATIOS, *b.STRESS_RATIOS])
         self.assertEqual([r["grid"] for r in rows], ["host", "host", "stress", "stress"])
         for row in rows:
-            for pattern in ("consecutive", "paired"):
-                self.assertEqual(set(row[pattern]), {"table74_ns", "line_envelope_ns", "split_clock_ns"})
-                self.assertGreater(min(row[pattern].values()), 0)
-        self.assertAlmostEqual(rows[0]["consecutive"]["table74_ns"], 1.57242, places=3)
-        self.assertAlmostEqual(rows[1]["paired"]["table74_ns"], 9.41617, places=3)
+            self.assertEqual(set(row["paired"]), {"table74_ns", "line_envelope_ns", "split_clock_ns"})
+            self.assertEqual(row["consecutive"], row["paired"])
+            self.assertLess(max(row["paired"].values()), 0)
+        self.assertAlmostEqual(rows[0]["intended_strobe"]["table74_ns"], 1.57242, places=3)
+        self.assertAlmostEqual(rows[0]["consecutive"]["table74_ns"], -9.87035, places=3)
         self.assertAlmostEqual(rows[0]["signed_drift_7ui_ns"], -1.75351, places=3)
         # Same receiver frequency, different source. The line envelope already
         # includes source drift. Only the split-clock check can change.
         self.assertEqual(rows[0]["paired"]["line_envelope_ns"], rows[2]["paired"]["line_envelope_ns"])
-        self.assertLess(rows[2]["paired"]["split_clock_ns"], rows[0]["paired"]["split_clock_ns"])
-        self.assertEqual(report["not_closing"], ["4x-48mhz", "6x-72mhz"])
+        self.assertGreater(rows[2]["paired"]["split_clock_ns"], rows[0]["paired"]["split_clock_ns"])
+        self.assertEqual(report["closing_bit_budget"], [])
+        self.assertEqual(report["not_closing"], [c.key for c in b.CANDIDATES])
         self.assertIn("Opposing clock endpoints", b.render_markdown(report))
+
+    def test_one_late_payload_fall_inserts_a_j_strobe_with_legal_paired_spacing(self):
+        # Replay the ordinary data path after lock. Take both receiver delays
+        # from one measured 4 ns / 2.0 V stimulus at SS/-40 C/2.97 V.
+        row = next(r for r in self.rows if r[0] == "ss_-40c_2.97v")
+        cells = dict(zip(self.columns, row))
+        rise = Fraction(cells["dly_rxd_rise_e4_x20_kj_ns"])
+        fall = Fraction(cells["dly_rxd_fall_e4_x20_jk_ns"])
+        _, source, receiver = next(b.clock_endpoints())  # H+
+        source_ui = sync.UI / source
+        tick = sync.UI / (8 * receiver)
+        pad = [4 * source_ui, 5 * source_ui + 18, 6 * source_ui]
+        x, y = [pad[i + 1] - pad[i] - sync.UI for i in (0, 1)]
+        self.assertLessEqual(max(abs(x), abs(y)), b.terms()["tjr_consecutive_ns"].value)
+        self.assertLessEqual(abs(x + y), b.terms()["tjr_paired_ns"].value)
+
+        captures = []
+        for crossing, delay in zip(pad, (rise, fall, rise)):
+            t = (crossing + delay) / tick
+            captures.append(sync.observed_ticks((t, t), Fraction("0.22")))
+        start, middle, end = (c[0] for c in captures)
+        self.assertEqual((start, middle, end), (32, 43, 48))
+        for reset, j_strobes, k_strobes in ((middle, [35], [46]), (captures[1][1], [35, 43], [47])):
+            self.assertEqual(list(sync.run_strobes(start, reset, False, 3, 8)), j_strobes)
+            self.assertEqual(list(sync.run_strobes(reset, end, False, 3, 8)), k_strobes)
 
     def test_duty_error_tracks_strobe_parity_and_the_longest_allowed_period(self):
         ddr = next(c for c in b.CANDIDATES if c.needs_duty_cycle_limit)
         one_fall = 0.05 * (1000 / 48 + 1)
         for delay, cost in ((3, one_fall), (2, 2 * one_fall)):
-            self.assertAlmostEqual(b.sweep_duty_ns(ddr, delay, 48, b.terms(), None), cost)
+            self.assertAlmostEqual(b.span_duty_ns(ddr, delay, 48, b.terms(), None), cost)
+
+    def test_run_window_boundaries_against_captured_strobes(self):
+        # One ns/tick and a uniform clock. Check both sides of every
+        # bound, including exact coincidence, for both independent slips.
+        t = b.terms()
+        t["ui_ns"] = replace(t["ui_ns"], value=8)
+        t["s1_jitter_interval_ns"] = replace(t["s1_jitter_interval_ns"], value=0)
+        cand = next(c for c in b.CANDIDATES if c.key == "8x-96mhz")
+        windows = b.rxd_run_windows(cand, 3, 1, t, None)
+        self.assertEqual(len(windows), 7)
+        for bits, (lo, hi) in enumerate(windows, 1):
+            for bound, epsilon in product((lo, hi), (Fraction(-1, 4), 0, Fraction(1, 4))):
+                spacing = Fraction(bound) + epsilon
+                counts = set()
+                for phase in sync.phase_classes([0, spacing]):
+                    starts = sync.observed_ticks((0, 0), phase)
+                    ends = sync.observed_ticks((spacing, spacing), phase)
+                    counts.update(len(sync.run_strobes(a, z, False, 3, 8))
+                                  for a, z in product(starts, ends))
+                self.assertEqual(counts == {bits}, lo <= spacing <= hi, (bits, spacing, counts))
+
+        # A perfectly spaced outer pair can have either sign at the middle
+        # crossing. Two ticks of displacement ties the repeat and cancels it.
+        self.assertEqual(b.payload_margins(windows, 8, 1, 0), (1, 1))
+        self.assertEqual(b.payload_margins(windows, 8, 2, 0), (0, 0))
+        self.assertEqual(b.payload_margins(windows, 8, 3, 0), (-1, -1))
+
+    def test_three_crossings_obey_both_consecutive_limits_and_the_paired_limit(self):
+        self.assertEqual(set(b.paired_interval_errors(20, 12)),
+                         {(-20, 20), (-20, 8), (8, -20), (20, -20), (20, -8), (-8, 20)})
+
+    def test_seven_bit_cancellation_extends_beyond_one_jitter_window(self):
+        t = b.terms()
+        cand = next(c for c in b.CANDIDATES if c.key == "8x-96mhz")
+        tick = t["ui_ns"].value / 8
+        first, *_, last = b.rxd_run_windows(cand, 3, 1, t, None)
+        for actual, expected in zip(first + last, (5*tick + 1, 10*tick - 1,
+                                                    53*tick + 1, 58*tick - 2)):
+            self.assertAlmostEqual(actual, expected)
 
 
 class AcquisitionTests(unittest.TestCase):
