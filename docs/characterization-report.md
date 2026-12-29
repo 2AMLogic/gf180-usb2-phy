@@ -288,3 +288,13 @@ so the current manifest retains the jitter gap.
 | Evidence record | sha256 |
 |---|---|
 | `sim/driver-jitter/records/20261229-134323-735cb87.md` | `f08c01c272669bb44896aea9b09504fcafe2a08400cfe8f13bb5f6b2cfb14365` |
+
+## Addendum (2026-12-29, PR #540) — full-speed signal quality
+
+The August table's monotonicity claim is withdrawn. The crossover check
+passed at 45/45 corners, and the §6 numeric failures stand. The driver
+bench checks the last differential crossover against the first falling
+crossover and measures the D+ extrema. A reversal within the rails can
+escape these checks. Monotonicity remains unverified for the schematic
+and both extractions. The [coverage index](../sim/spec-coverage.md#the-table)
+and the T1 manifest now record this gap.

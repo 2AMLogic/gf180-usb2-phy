@@ -268,6 +268,66 @@ class SkewRecordInputTests(unittest.TestCase):
         self.assertEqual(doc["receiver_sweep"]["worker_pdk"][:8], "f6eeac7d")
         self.assertEqual(doc["closing_bit_budget"], [])
 
+    def sweep_with_workers(self, remote, submitter):
+        path = Path(rpb.DEFAULT_RECEIVER_SKEW_RECORD)
+        text = (ROOT / path).read_text()
+        text = re.sub(r"(?m)(^- klt sim: .*?, remote ).+$", rf"\g<1>`{remote}`", text)
+        text = re.sub(r"(?m)(^- Submitter PDK: gf180mcuD @ open_pdks `)[0-9a-f]+",
+                      rf"\g<1>{submitter}", text)
+        (self.root / path).write_text(text)
+        return rpb.load_receiver_sweep(path, self.root)
+
+    def test_five_cell_library_on_the_three_receiver_bench_is_diagnostic(self):
+        loaded_hash = self.load().dut_sha256
+        sweep = rpb.load_receiver_sweep(Path(rpb.DEFAULT_RECEIVER_SKEW_RECORD))
+        self.sweep_with_workers(self.pinned_job(sweep.pdk_pin), sweep.pdk_pin)
+        doc = self.partial_report(lambda text: text.replace(sweep.dut_path, rpb.LOADED_DUT)
+                                  .replace(sweep.dut_sha256, loaded_hash))
+        self.assertEqual(doc["receiver_sweep"]["dut_path"], rpb.LOADED_DUT)
+        self.assertEqual(doc["receiver_sweep"]["pvt_points"], 45)
+        self.assertEqual(doc["receiver_sweep"]["model_comparison"], "match")
+        self.assertEqual(doc["shared_pad_crossover_asymmetry"], "unverified")
+        self.assertEqual(doc["closing_bit_budget"], [])
+        self.assertEqual(doc["diagnostic"], ["8t-48mhz-ddr", "8x-96mhz", "12x-144mhz"])
+
+    @staticmethod
+    def pinned_job(pin):
+        return {
+            "worker_environment": {
+                "pdk": {"variant": "gf180mcuD", "stamp_scope": "executed",
+                        "stamp_text": f"open_pdks {pin}"},
+                "pdk_stamp_comparison": {"status": "match"},
+            },
+            "models_lib_comparison": {"status": "match"},
+        }
+
+    def test_model_verification_requires_pinned_submitter_and_all_workers(self):
+        path = Path(rpb.DEFAULT_RECEIVER_SKEW_RECORD)
+        pin = rpb.load_receiver_sweep(path).pdk_pin
+        job = self.pinned_job(pin)
+        for remote in (job, {"fleet": [job, job]}):
+            sweep = self.sweep_with_workers(remote, pin)
+            self.assertEqual(sweep.model_comparison, "match")
+            self.assertTrue(sweep.verified_models)
+
+        for second, expected in (
+            (dict(job, models_lib_comparison={"status": "mismatch"}), "mismatch"),
+            ({"worker_environment": job["worker_environment"]}, "unavailable"),
+            (None, "unavailable"),
+        ):
+            sweep = self.sweep_with_workers({"fleet": [job, second]}, pin)
+            self.assertEqual(sweep.model_comparison, expected)
+            self.assertFalse(sweep.verified_models)
+
+        other = "f" * 40
+        mixed = self.sweep_with_workers({"fleet": [job, self.pinned_job(other)]}, pin)
+        self.assertFalse(mixed.verified_models)
+        self.assertFalse(self.sweep_with_workers(job, other).verified_models)
+        self.assertFalse(self.sweep_with_workers(job, "").verified_models)
+        job["worker_environment"]["pdk_stamp_comparison"] = {"status": "mismatch"}
+        for submitter in (other, pin):
+            self.assertFalse(self.sweep_with_workers(job, submitter).verified_models)
+
     def test_cli_on_the_copied_tree_succeeds(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -471,11 +531,13 @@ class BudgetModelTests(unittest.TestCase):
                                7 * self.ui * 2500e-6, places=PLACES)
         self.assertEqual(after.first_k_margin_ns, base.first_k_margin_ns)
 
-    def test_both_s1_jitter_limits_are_one_deduction(self):
+    def test_only_s1_interval_error_is_deducted(self):
         self.assertEqual(rpb.clock_allowance_ns(self.t), 1.0)
-        doubled = dict(self.t)
-        doubled["s1_jitter_cycle_ns"] = replace(self.t["s1_jitter_cycle_ns"], value=0.4)
-        self.assertEqual(rpb.clock_allowance_ns(doubled), 1.0)
+        changed = dict(self.t)
+        changed["s1_jitter_cycle_ns"] = replace(self.t["s1_jitter_cycle_ns"], value=2.0)
+        self.assertEqual(rpb.clock_allowance_ns(changed), 1.0)
+        changed["s1_jitter_interval_ns"] = replace(self.t["s1_jitter_interval_ns"], value=0.5)
+        self.assertEqual(rpb.clock_allowance_ns(changed), 0.5)
 
     def test_sop_only_first_k_sweep_includes_clock_and_skew(self):
         for c in rpb.CANDIDATES:
@@ -561,21 +623,13 @@ class CandidateTests(unittest.TestCase):
         for key in self.report["diagnostic"]:
             self.assertIn("shared-pad unverified", self.report["budget_verdicts"][key])
 
-    def test_only_a_complete_loaded_sweep_at_the_pin_can_close(self):
-        # Exercise the gate with synthetic provenance, leaving the measured
-        # margins intact. A complete grid alone is insufficient.
-        loaded = replace(self.sweep, dut_path=self.skew.dut_path, dut_sha256=self.skew.dut_sha256)
-        pinned = replace(self.sweep, worker_pdk=self.sweep.pdk_pin, model_comparison="match")
-        for sweep in (loaded, pinned, replace(loaded, worker_pdk=loaded.pdk_pin)):
-            report = rpb.build_report(self.skew, self.t, None, None, "", sweep)
-            self.assertEqual(report["closing_bit_budget"], [])
-        complete = replace(loaded, worker_pdk=loaded.pdk_pin, model_comparison="match")
-        report = rpb.build_report(self.skew, self.t, None, None, "", complete)
-        self.assertEqual(report["closing_bit_budget"], self.report["diagnostic"])
-        self.assertEqual(report["shared_pad_crossover_asymmetry"], "measured")
-        self.assertNotIn("crossover delays are unverified", rpb.render_markdown(report))
-        partial = replace(complete, missing_stimuli=("e4_x20",))
-        report = rpb.build_report(self.skew, self.t, None, None, "", partial)
+    def test_shared_pad_bench_times_from_d_plus_and_cannot_close(self):
+        sweep = replace(self.sweep, dut_path=self.skew.dut_path, dut_sha256=self.skew.dut_sha256,
+                        testbench_path=self.skew.testbench_path,
+                        testbench_sha256=self.skew.testbench_sha256,
+                        worker_pdk=self.sweep.pdk_pin, model_comparison="match")
+        report = rpb.build_report(self.skew, self.t, None, None, "", sweep)
+        self.assertEqual(report["shared_pad_crossover_asymmetry"], "unverified")
         self.assertEqual(report["closing_bit_budget"], [])
 
     def test_a_budget_without_crossover_delays_is_refused(self):

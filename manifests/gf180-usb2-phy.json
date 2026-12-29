@@ -71,8 +71,7 @@
         "file": "sim/driver-signal-quality/corners/20261015-104027-d109790/klt-sim-report.json",
         "rows": [
           "rise-fall-time",
-          "crossover-voltage",
-          "full-speed-signal-quality"
+          "crossover-voltage"
         ]
       },
       {
@@ -141,11 +140,11 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:797c138387d81f4c31af11da3eb29cf7a8dd0141c3d8f03c73d03e37d61c26f5"
+      "content_hash": "sha256:ee8cd30ae7dc2c0a24bc37dd792cd0a5fa20abcb110f6b1547d8bb83561d20ca"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:be03b994524cb5189bd3b105c485d1c84f555eafab8aea03800f247ea9d7d6d7"
+      "content_hash": "sha256:11cad75322912087581934ea789b44cbaebefef0882f8bb562320e58c7d2a896"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
@@ -184,7 +183,8 @@
         "id": "crossover-voltage"
       },
       {
-        "id": "full-speed-signal-quality"
+        "id": "full-speed-signal-quality",
+        "gap": "PR #540: the driver bench measures crossover timing and D+ rail excursions. Verify monotonicity of both transitions over the 45-corner grid to close the full \u00a78.2 row."
       },
       {
         "id": "dplus-pullup-tolerance"

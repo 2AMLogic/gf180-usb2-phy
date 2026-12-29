@@ -14,8 +14,8 @@ synchronizer sees it. With `T_f` the fast-clock period:
     early margin  E = d * T_f              strobe after the reference edge
     late margin   L = (N - d - u) * T_f    strobe before the next boundary
 
-The S1 clock allowance (1.0 ns, once: the interval-error limit's one-tick
-window is the cycle-to-cycle limit) comes off both sides. Receiver skew comes
+The S1 interval-error allowance (1.0 ns) comes off both sides once. The
+adjacent-period change has a separate pin limit. Receiver skew comes
 off the late side only, because the reference edge opens the eye and the
 next transition closes it sooner or later by the difference between the two
 polarities' receiver delays. Whichever polarity has the shorter bit cell loses
@@ -82,9 +82,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "sim"))
-from harness.report import worker_pdk  # noqa: E402
+from harness.report import worker_pdk, worker_reports  # noqa: E402
 
 LOADED_DUT = "layout/analog/extracted/shared_pad_dut_extracted.spice"
+# Only a reviewed (path, SHA-256) pair can establish that the bench connects
+# all five cells and times RXD from crossover. Neither current bench does both.
+LOADED_CROSSOVER_BENCHES: frozenset[tuple[str, str]] = frozenset()
 TESTBENCH_INVENTORY = "signoff/evidence/inventory-testbenches.json"
 DEFAULT_SKEW_RECORD = "sim/shared-pad-bus/records/20261229-180628-39ca034.md"
 DEFAULT_RECEIVER_SKEW_RECORD = "sim/receiver-skew/records/20261229-180628-39ca034.md"
@@ -198,10 +201,10 @@ def clock_allowance_ns(t: dict[str, Term]) -> float:
     """The S1 allowance, deducted once.
 
     DR-0003 requires `abs(t[i+k] - t[i] - k*T_fast) <= 1.0 ns` for every
-    window of 1 to 7*N ticks; the one-tick window is the cycle-to-cycle
-    limit, so the interval limit already contains it.
+    window of 1 to 7*N ticks. This bounds accumulated phase error directly.
+    The separate cycle-to-cycle limit constrains adjacent period differences.
     """
-    return max(t["s1_jitter_cycle_ns"].value, t["s1_jitter_interval_ns"].value)
+    return t["s1_jitter_interval_ns"].value
 
 
 def duty_allowance_from_limit_ns(reference_mhz: float, t: dict[str, Term]) -> float:
@@ -526,8 +529,10 @@ class ReceiverSweep(RecordSource):
     missing_stimuli: tuple[str, ...]
     missing_corners: tuple[str, ...]
     worker_pdk: str | None
+    submitter_pdk: str | None
     pdk_pin: str
     model_comparison: str
+    stamp_conflict: bool
 
     @property
     def complete(self) -> bool:
@@ -535,27 +540,43 @@ class ReceiverSweep(RecordSource):
 
     @property
     def loaded(self) -> bool:
-        return self.netlist_kind == "extracted" and self.dut_path == LOADED_DUT
+        return (self.netlist_kind == "extracted" and self.dut_path == LOADED_DUT
+                and (self.testbench_path, self.testbench_sha256) in LOADED_CROSSOVER_BENCHES)
 
     @property
     def verified_models(self) -> bool:
-        return self.worker_pdk == self.pdk_pin and self.model_comparison == "match"
+        return (self.worker_pdk is not None and self.worker_pdk == self.submitter_pdk == self.pdk_pin
+                and not self.stamp_conflict and self.model_comparison == "match")
 
 
-def _execution_provenance(text: str, path: Path) -> tuple[str | None, str]:
-    """Use the worker's executed stamp, never the local installation line."""
+def _execution_provenance(text: str, path: Path) -> tuple[str | None, str, bool]:
+    """Require a library match from every job and preserve unavailable reasons."""
     match = re.search(r"^- klt sim: .*?, remote `(.+)`$", text, re.M)
     if not match:
-        return None, "unavailable"
+        return None, "unavailable", False
     try:
         remote = ast.literal_eval(match[1]) or {}
         identity = worker_pdk(remote)
-        comparison = remote.get("models_lib_comparison") or {}
-        status = comparison.get("reason") or comparison.get("status", "unavailable")
+        statuses = set()
+        reason = "unavailable"
+        stamp_conflict = False
+        for job, environment in worker_reports(remote):
+            stamp = environment.get("pdk_stamp_comparison")
+            if stamp is not None and stamp.get("status") != "match":
+                stamp_conflict = True
+            comparison = job.get("models_lib_comparison") or {}
+            status = comparison.get("status")
+            statuses.add(status)
+            if status == "not_comparable":
+                reason = comparison.get("reason") or "unavailable"
     except (ValueError, SyntaxError, TypeError, AttributeError) as exc:
         raise BudgetInputError(f"{path}: malformed worker provenance") from exc
     revision = identity[1] if identity and identity[0] == "gf180mcuD" else None
-    return revision, status
+    if "mismatch" in statuses:
+        return revision, "mismatch", stamp_conflict
+    if statuses == {"match"}:
+        return revision, "match", stamp_conflict
+    return revision, reason, stamp_conflict
 
 
 def load_receiver_sweep(record_path: Path, root: Path = ROOT) -> ReceiverSweep:
@@ -571,7 +592,8 @@ def load_receiver_sweep(record_path: Path, root: Path = ROOT) -> ReceiverSweep:
     diagnostic margins, and names what it lacks.
     """
     source, text, rows = _read_skew_record(record_path, root)
-    revision, comparison = _execution_provenance(text, record_path)
+    revision, comparison, stamp_conflict = _execution_provenance(text, record_path)
+    submitter = re.search(r"^- Submitter PDK: gf180mcuD @ open_pdks `([0-9a-f]{40})`$", text, re.M)
     try:
         pin = json.loads((root / TESTBENCH_INVENTORY).read_text())["pins"]["gf180mcu_open_pdks"]
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -611,7 +633,8 @@ def load_receiver_sweep(record_path: Path, root: Path = ROOT) -> ReceiverSweep:
     present = {row["corner-id"] for row in rows}
     return ReceiverSweep(**dataclasses.asdict(source), pvt_points=len(rows), cases=cases,
                          d_plus_referenced_cases=d_plus_cases,
-                         worker_pdk=revision, pdk_pin=pin, model_comparison=comparison,
+                         worker_pdk=revision, submitter_pdk=submitter[1] if submitter else None,
+                         pdk_pin=pin, model_comparison=comparison, stamp_conflict=stamp_conflict,
                          missing_stimuli=missing_stimuli,
                          missing_corners=tuple(c for c in REQUIRED_CORNERS if c not in present))
 
@@ -1154,9 +1177,10 @@ def render_markdown(report: dict) -> str:
                "the clock-explicit accounting the source terms are inside the Table 7-9 "
                "limits and only the receiver clock's drift is modeled, over 7 UI "
                "for both patterns because a rule that re-centers on every "
-               "transition never free-runs 14 UI. The two S1 "
-               "jitter limits are one 1.0 ns deduction, because the interval limit's "
-               "one-tick window is the cycle-to-cycle limit.")
+               "transition never free-runs 14 UI. The S1 interval-error bound "
+               "costs 1.0 ns once. A one-tick window measures period error "
+               "relative to the mean. Cycle-to-cycle jitter measures the change "
+               "between adjacent periods and needs a separate pin check.")
     out.append("")
     loaded = report["shared_pad_crossover_asymmetry"] == "measured"
     scope = "loaded shared pad" if loaded else "receiver-only stimuli"
@@ -1168,9 +1192,12 @@ def render_markdown(report: dict) -> str:
     sweep = report["receiver_sweep"]
     if sweep:
         out.append(f"Sweep worker open_pdks `{sweep['worker_pdk'] or 'unknown'}`, "
+                   f"submitter `{sweep['submitter_pdk'] or 'unknown'}`, "
                    f"repository pin `{sweep['pdk_pin']}`, model library comparison "
-                   f"`{sweep['model_comparison']}`. Closure requires the loaded five-block "
-                   "DUT and verified models at the pin.")
+                   f"`{sweep['model_comparison']}`. Closure requires a verified loaded "
+                   "crossover bench and matching models at the pin.")
+        if sweep["stamp_conflict"]:
+            out.append("A worker reported a conflicting or unverified PDK stamp comparison.")
         out.append("")
     if sweep and (sweep["missing_stimuli"] or sweep["missing_corners"]):
         out.append("**Incomplete receiver sweep: the margins below are diagnostic and "

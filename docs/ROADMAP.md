@@ -37,7 +37,7 @@ four unmet rows are all analog:
 | T1 item (analog) | Report says | What is missing | Issue |
 |---|---|---|---|
 | 3 DRC clean | `unmet`, `no_evidence` | a cited `klt drc` envelope per block, for the post-merge block set | #246 |
-| 5 Full corner verification | `unmet`, `partial_coverage` | the DR-0009 jitter run on the delivered driver with exact crossover count at the PDK pin | #249 |
+| 5 Full corner verification | `unmet`, `partial_coverage` | monotonicity checks on both driver transitions and the DR-0009 jitter run on the delivered driver with exact crossover count at the PDK pin | #540, #249 |
 | 6 Statistical evidence | `unmet`, `no_evidence` | receiver mismatch on the delivered extraction and a pull-up mismatch model | DR-0011 |
 | 7 Post-layout verification | `unmet`, `no_evidence` | a citable `klt pex` report per block | none open |
 
@@ -92,8 +92,8 @@ and its citation carries no `content_hash` (`manifests/README.md`).
 
 Little is dispatchable. The path to `3.analog` no longer waits on a ruling:
 the operator ruled on the receiver merge on 2026-12-21, and its next step is
-a fleet run. The path to `5.analog` needs the jitter-bench rerun with
-the exact crossover-count check. The path to
+a fleet run. The path to `5.analog` needs waveform checks for monotonicity
+and the jitter-bench rerun with the exact crossover-count check. The path to
 `7.analog` still waits on a ruling (see Blocked and waiting; the
 2026-12-15 Guide note on #3 predates the receiver ruling).
 
@@ -139,8 +139,9 @@ the exact crossover-count check. The path to
 
 ## Later
 
-- **Close `5.analog` (#249).** The only declared gap is the driver-output
-  timing jitter row. The December 29 DR-0009 repeat (#608) passed
+- **Close `5.analog`.** Check both driver transitions for monotonicity
+  over the 45-corner grid and exercise an in-rail reversal as a control.
+  For the driver-output timing jitter row (#249), the December 29 DR-0009 repeat (#608) passed
   the exact crossover-count check and both jitter limits on the earlier
   driver. Run `sim/driver-jitter` on the delivered driver at the PDK pin
   before citing the envelope.
@@ -189,7 +190,7 @@ the exact crossover-count check. The path to
 | #3 tracker | every applicable T1 row `met` (21 `met`, `6.digital` `not_applicable`); stays parked by design |
 | #339, #462 / PR #463 | redispatch on a worker that can submit batch jobs and store artifacts, to run the 45-corner PVT and Monte Carlo campaigns and finish the superseding evidence and citation re-keying in the PR; #462 closes with the PR (operator ruling, 2026-12-21) |
 | #246 (`3.analog`) | PR #463 merging |
-| #249 (`5.analog`) | Exact crossover-count rerun and report regeneration |
+| `5.analog` | Monotonicity checks, exact crossover-count rerun (#249) and report regeneration |
 | `6.analog` | Receiver mismatch on the delivered extraction and the resistor mismatch model described in DR-0011 |
 | #538 / PR #540, #461 | PR #540 (klayout-tools 0.10.10, five-block replay passing) landing; then the `7.digital` citation in #461 |
 | `7.analog` citation | an owner, and `klt pex` reports on the committed streams |

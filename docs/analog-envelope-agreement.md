@@ -47,7 +47,8 @@ bench:
 - **`diff-receiver-sensitivity`, `driver-signal-quality`**: identical to the
   record to printed precision (relative delta at the level of floating-point
   rounding). The driver envelope *is* the run the record transcribes, so that
-  comparison checks the transcription only.
+  comparison checks the transcription only. The crossover and rail measurements
+  leave monotonicity unverified for the full-speed signal-quality row.
 - **`se-receiver-dp-thresholds`, `se-receiver-dm-thresholds`**:
   `vth_v` and `out_at_vih` identical. `out_at_vil` differs by ~9e-4 relative
   at the worst corner, but the quantity is ~2e-9 of the rail (leakage level,

@@ -268,6 +268,16 @@ class CoverageIndexTests(unittest.TestCase):
                         f"{row} has no pinned worker measurement",
                     )
 
+    def test_crossovers_and_rail_extrema_do_not_grade_monotonicity(self):
+        _, _, verdict = self.rows["Full-speed signal quality"]
+        self.assertIn("monotonicity unverified", verdict.lower())
+        manifest = json.loads((REPO_ROOT / "manifests/gf180-usb2-phy.json").read_text())
+        row = "full-speed-signal-quality"
+        for citation in manifest["evidence"]["5.analog"]:
+            self.assertNotIn(row, citation["rows"])
+        gaps = {r["id"]: r.get("gap") for r in manifest["spec_rows"]["5.analog"]}
+        self.assertIn("monotonicity", gaps[row])
+
     def test_differential_mismatch_claim_uses_the_measured_extraction(self):
         _, record, verdict = self.rows["Receiver thresholds — differential"]
         # The sensitivity bench sweeps PVT. Only a mismatch campaign exercises offset variation.

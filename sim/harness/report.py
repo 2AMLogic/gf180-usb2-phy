@@ -27,6 +27,7 @@ import re
 import socket
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 from . import HARNESS_VERSION
@@ -506,11 +507,28 @@ def _result_lines(record: dict) -> list[str]:
     return lines
 
 
+def worker_reports(remote: dict) -> Iterator[tuple[dict, dict]]:
+    """Pair each job with its worker environment, including split deck summaries."""
+    if "shards" in remote:
+        for shard in remote["shards"]:
+            shard = shard or {}
+            yield shard, {
+                "pdk": shard.get("worker_pdk"),
+                "pdk_stamp_comparison": shard.get("pdk_stamp_comparison"),
+            }
+    else:
+        for job in remote.get("fleet", [remote]):
+            job = job or {}
+            yield job, job.get("worker_environment") or {}
+
+
 def worker_pdk(remote: dict) -> tuple[str, str] | None:
     """Return the executed identity only when all workers report the same PDK."""
+    if "shard_count" in remote and remote["shard_count"] != len(remote.get("shards", [])):
+        return None
     identities = set()
-    for job in remote.get("fleet", [remote]):
-        worker = ((job or {}).get("worker_environment") or {}).get("pdk") or {}
+    for _, environment in worker_reports(remote):
+        worker = environment.get("pdk") or {}
         stamp = re.fullmatch(r"open_pdks ([0-9a-f]{40})", worker.get("stamp_text") or "")
         if worker.get("stamp_scope") != "executed" or not stamp or not worker.get("variant"):
             return None
@@ -596,8 +614,8 @@ def render_record(record: dict, experiment: str) -> str:
         ks = env["klt_sim"]
         # Preserve execution metadata without publishing worker installation paths.
         remote = copy.deepcopy(ks.get("remote"))
-        for job in (remote or {}).get("fleet", [remote]):
-            worker = ((job or {}).get("worker_environment") or {}).get("pdk") or {}
+        for _, environment in worker_reports(remote or {}):
+            worker = environment.get("pdk") or {}
             worker.pop("root", None)
             worker.pop("install", None)
         lines.append(

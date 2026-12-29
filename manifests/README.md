@@ -250,7 +250,7 @@ partitions:
   12 RTL functional responses, covering the named suite. These envelopes
   record no `provenance` and cannot be freshness-pinned. The SDF gate-level
   verification is cited separately as item 7.digital (see item 7 below).
-  **Item 5.analog renders `unmet` pending the jitter rerun** (see the 5.analog bullet
+  **Item 5.analog renders `unmet` pending monotonicity checks and the jitter rerun** (see the 5.analog bullet
   below). **Item 5.digital renders `met`** at the current
   pin with the regenerated STA and RTL functional citations.
 - **Item 11.digital, power delivery (structural) — cited, `met`** — the
@@ -383,10 +383,11 @@ repo's rule that an envelope must actually support the item to be cited:
   `limits` so a corner's `pass` means "inside the bound":
   `diff-receiver-sensitivity`, `se-receiver-dp-thresholds`,
   `se-receiver-dm-thresholds` (row `receiver-thresholds`),
-  `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`,
-  `full-speed-signal-quality`) and `dplus-pullup-tolerance` (row
+  `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`)
+  and `dplus-pullup-tolerance` (row
   `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
-  grader lists no failed and no uncovered row. The remaining declared gap is
+  grader lists two declared gaps. For `full-speed-signal-quality`, the
+  crossover and rail checks leave monotonicity unverified. The other gap is
   `driver-output-timing-jitter`. Record `20261229-111010-57f1618` measured
   both DR-0009 jitter maxima within their limits on the earlier driver
   (`46b1247c…`). The current extraction hashes to `9d547064…`.
@@ -409,7 +410,7 @@ repo's rule that an envelope must actually support the item to be cited:
   **Update, issue #260 (2026-10-28, klt 0.8.0).** The side effect above is
   retired. klayout-tools#3768 shipped partition-qualified `spec_rows` keys
   in 0.8.0, and the manifest now declares the rows under `"5.analog"`
-  (rows and the `driver-output-timing-jitter` gap unchanged). **No
+  (at the time, with only the `driver-output-timing-jitter` gap). **No
   `5.digital` rows are declared**: spec §8.2 lists only analog quantities,
   so a digital row set would be invented. `5.digital` is therefore no longer
   charged with analog rows (`uncovered_rows` is gone). It then rendered
@@ -629,7 +630,8 @@ Exit `0` means every T1 item met. The current report returns exit `3` and
 `tier: null`, with 17 met rows, one `not_applicable` row (`6.digital`) and
 four unmet analog rows (`3.analog`, `5.analog`, `6.analog`, `7.analog`). The
 count on main reached `19/22` with #249's jitter citation. The 0.10.10
-delivery requires fresh jitter and mismatch evidence. The count was
+delivery requires fresh jitter and mismatch evidence, and the full-speed
+signal-quality row needs monotonicity checks. The count was
 `18/22` before #249,
 `17/22` before issue #248 added the 11.analog citation,
 `16/22` before issue #247 added the 4.analog citation, `6/22` before issue

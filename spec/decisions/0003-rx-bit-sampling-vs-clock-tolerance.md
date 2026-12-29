@@ -270,11 +270,10 @@ The phase budget also includes these terms.
   the supported PVT and input conditions, then account for its effect on
   J/K detection and false SE0/SE1. #119's analog transient characterization
   supplies no such bound.
-- **Host driver jitter and duty distortion.** DR-0009 (itself Proposed)
-  quotes the USB 2.0 §7.1.13.1.1 full-speed source-jitter limits, +/-2.0 ns
-  consecutive and +/-1.0 ns paired, about 0.024 UI and 0.012 UI. Gate 1
-  also needs the receive requirements, including the source and channel
-  contributions they already cover.
+- **Host driver jitter and duty distortion.** Ratified DR-0009 sets the
+  PHY's §8.2 TX limits from USB 2.0 §7.1.13.1.1: ±2.0 ns consecutive
+  and ±1.0 ns paired, about 0.024 UI and 0.012 UI. Gate 1 uses the receive
+  limits, which already include source and channel contributions.
 - **Fast-clock frequency error.** A fast clock that is not locked to the 12 MHz
   reference adds about `7e` UI per free run (e = the clock's relative
   error), so e must stay below roughly 1 % to leave margin. An unlocked
@@ -374,8 +373,12 @@ rate, closes gate 1, or changes the RTL or the ratified spec.
 The steady-state bit budget can close only on the loaded five-block
 composite, `layout/analog/extracted/shared_pad_dut_extracted.spice`.
 Measure both polarities from D+ = D− to `RXD` for all five stimuli at all
-45 corners of spec §8.1. The worker must report the repository PDK revision
-and a model-library match to the pinned submitter. A negative margin rules
+45 corners of spec §8.1. The replay requires a reviewed testbench path and
+hash for that configuration. The receiver-skew bench instantiates only the
+three receivers even with the five-cell library. The shared-pad bench
+instantiates all five but times from D+. Neither qualifies. The submitter
+and every worker must report the repository PDK revision, with a model-library
+match for each worker and no conflicting stamp comparison. A negative margin rules
 out a candidate under the measured conditions. Positive margins from the
 receiver-only sweep, an incomplete grid or unverified models are diagnostic.
 
@@ -385,9 +388,12 @@ ticks, the data sample lands in `(d, d + u]` ticks after the transition as
 the input synchronizer sees it. The early margin is `d` ticks after the
 reference edge and the late margin is `N - d - u` ticks before the next bit
 boundary. A both-edges scheme also loses the duty-cycle allowance from both
-sides. The 1.0 ns S1 allowance comes off both sides once: the interval
-limit's one-tick window is the cycle-to-cycle limit, so the two limits are
-not added. Receiver skew comes off the late side only, because the
+sides. The S1 interval bound costs 1.0 ns on each side once. For period
+`P[i] = t[i+1] - t[i]`, the one-tick interval error is `P[i] - T_fast`.
+Cycle-to-cycle jitter is `P[i] - P[i-1]`. Alternating periods of
+`T_fast + 1 ns` and `T_fast - 1 ns` meet the interval bound for every
+window but differ by 2 ns on adjacent cycles. Check both limits at the pin.
+Receiver skew comes off the late side only, because the
 reference edge opens the eye and the next transition closes it sooner or
 later by the difference between the two polarities' receiver delays. The
 shorter cell loses that difference whichever polarity it is, so the term is
@@ -553,8 +559,10 @@ delay difference between consecutive `RXD` edges on the shared bus. The
 disabled driver, pull-up and routing load both pads and can shift those
 edges unequally, so the budget requires the extracted composite. The
 gf180 sweep tests the §6 crossover endpoints to expose sensitivity to
-edge rate and polarity. It omits the 1.65 V midpoint. The endpoint data
-alone cannot exclude a larger offset in the interior or establish a
+edge rate and polarity. The receiver-only `spb` stimulus crosses near
+1.65 V in both directions at an 8 ns edge time. The 4 ns and 20 ns edges
+at 1.65 V and crossover-to-`RXD` delays on the loaded bus remain unmeasured.
+The endpoint data alone cannot exclude a larger offset in the interior or establish a
 qualification window. The sky130 schematic's largest SE offsets and both-high
 interval grew from 4 ns / 1.3 V to 20 ns / 2.0 V. Here the measured
 quantity is differential `RXD` rise/fall delay asymmetry. It peaks at
