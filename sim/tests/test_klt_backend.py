@@ -342,6 +342,16 @@ class KltRequestTests(_KltFixture):
                 with self.assertRaisesRegex(klt_backend.KltError, "klt_measure"):
                     self._request(manifest=manifest)
 
+    def test_shared_card_may_use_m_prefix_until_it_collides_with_an_alias(self):
+        cards = {"m_edge": {"spice": ".meas dc m_edge FIND v(out) AT=0.2"}}
+        self._write_manifest(measure=None, klt_measure=cards, checks={})
+        self.assertEqual(self.tb.measure, {"m_edge": "m_edge"})
+
+        # ngspice treats the alias for Edge and the existing m_edge as one name.
+        cards["Edge"] = {"spice": ".meas dc Edge FIND v(out) AT=0.1"}
+        with self.assertRaisesRegex(ValueError, "collides with an m_ output"):
+            self._write_manifest(measure=None, klt_measure=cards, checks={})
+
     def test_more_than_one_analysis_is_refused(self):
         manifest = self._write_manifest(analyses=["op", "dc vsw 0 1 0.1"])
         with self.assertRaisesRegex(klt_backend.KltError, "exactly one analysis"):
@@ -1409,6 +1419,7 @@ class RepoManifestContractTests(unittest.TestCase):
             "diff-receiver-sensitivity": "request",
             "se-receiver-thresholds": "request",
             "dplus-pullup-tolerance": "decks",
+            "driver-jitter": "request",
         }
         for path in self.manifests():
             manifest = json.loads(path.read_text())
@@ -1421,7 +1432,7 @@ class RepoManifestContractTests(unittest.TestCase):
         for path in self.manifests():
             manifest = json.loads(path.read_text())
             if "klt_measure" in manifest:
-                self.assertEqual(set(manifest["klt_measure"]), set(manifest["measure"]))
+                self.assertEqual(set(manifest["klt_measure"]), set(testbench.load(path).measure))
 
     def test_decks_transport_covers_every_bench_without_nested_includes(self):
         for path in self.manifests():
@@ -1439,6 +1450,10 @@ class RepoManifestContractTests(unittest.TestCase):
             tb = testbench.load(path.parent)
             with self.subTest(bench=tb.experiment):
                 text = runner.compose_deck(tb, pdk, point, refs)
+                if tb.measure_cards:
+                    for card in tb.measure_cards:
+                        self.assertIn(f"\n{card}\n", text)
+                    continue
                 for statement in tb.derive:
                     self.assertIn(f"  {statement}\n", text)
                 for name, expr in tb.measure.items():
