@@ -97,6 +97,17 @@ HOST_ENDPOINT_RATIOS = (
 )
 STRESS_RATIOS = (Fraction(401, 399), Fraction(399, 401))
 
+# Coverage a receiver-only sweep needs before it can close a candidate. Held
+# here, not read from the record: a subset record declares a subset grid.
+# Stimuli: sim/receiver-skew/testbench (edge time x crossover, plus the repeated
+# shared-pad case). Grid: spec/usb2-device-phy.md §8.1.
+REQUIRED_STIMULI = ("e4_x13", "e4_x20", "e20_x13", "e20_x20", "spb")
+REQUIRED_CORNERS = tuple(
+    f"{process}_{temp}c_{supply}v"
+    for process in ("tt", "ss", "ff", "fs", "sf")
+    for temp in ("-40", "27", "125")
+    for supply in ("2.97", "3.30", "3.63"))
+
 
 class BudgetInputError(Exception):
     """An input is missing, unreadable or inconsistent; never a fallback."""
@@ -507,6 +518,12 @@ class ReceiverSweep(RecordSource):
     pvt_points: int
     cases: dict[str, Asymmetry]
     d_plus_referenced_cases: dict[str, Asymmetry]
+    missing_stimuli: tuple[str, ...]
+    missing_corners: tuple[str, ...]
+
+    @property
+    def complete(self) -> bool:
+        return not (self.missing_stimuli or self.missing_corners)
 
 
 def load_receiver_sweep(record_path: Path, root: Path = ROOT) -> ReceiverSweep:
@@ -517,12 +534,18 @@ def load_receiver_sweep(record_path: Path, root: Path = ROOT) -> ReceiverSweep:
     changes sign with edge polarity, so referring to D+ changes the width of
     the modeled bit cell: `d_plus_referenced_cases` are for comparison with
     D+-timed bench measurements only.
+
+    A sweep short of `REQUIRED_STIMULI` or `REQUIRED_CORNERS` still loads, for
+    diagnostic margins, and names what it lacks.
     """
     source, _, rows = _read_skew_record(record_path, root)
-    # Either polarity identifies a stimulus. A missing partner then fails the
-    # measurement read instead of dropping a case.
-    stimuli = dict.fromkeys(match[1] for name in rows[0]
-                            if (match := re.fullmatch(r"sw_(.+)_(?:jk|kj)", name)))
+    # Either polarity, from its switching check or its RXD delay, identifies a
+    # stimulus. A missing partner then fails the measurement read instead of
+    # dropping a case.
+    stimuli = dict.fromkeys(
+        match[1] or match[2] for name in rows[0]
+        if (match := re.fullmatch(
+            r"sw_(.+)_(?:jk|kj)|dly_rxd_(?:fall|rise)_(.+)_(?:jk|kj)_ns", name)))
     if not stimuli:
         raise BudgetInputError(f"{record_path}: no receiver-skew transition cases")
     cases, d_plus_cases = {}, {}
@@ -542,8 +565,15 @@ def load_receiver_sweep(record_path: Path, root: Path = ROOT) -> ReceiverSweep:
             d_plus.append(Asymmetry(row["corner-id"], abs(fall - rise)))
         cases[case] = max(differences, key=lambda entry: entry.asymmetry_ns)
         d_plus_cases[case] = max(d_plus, key=lambda entry: entry.asymmetry_ns)
+    # A stimulus counts only with the switching check of both polarities.
+    missing_stimuli = tuple(
+        case for case in REQUIRED_STIMULI
+        if not {f"sw_{case}_jk", f"sw_{case}_kj"} <= rows[0].keys())
+    present = {row["corner-id"] for row in rows}
     return ReceiverSweep(**dataclasses.asdict(source), pvt_points=len(rows), cases=cases,
-                         d_plus_referenced_cases=d_plus_cases)
+                         d_plus_referenced_cases=d_plus_cases,
+                         missing_stimuli=missing_stimuli,
+                         missing_corners=tuple(c for c in REQUIRED_CORNERS if c not in present))
 
 
 # ------------------------------------------------------------------ candidates
@@ -911,7 +941,7 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
                  receiver_sweep: ReceiverSweep | None = None) -> dict:
     budgets = []
     verdicts = {}
-    bit_closing, not_closing = [], []
+    bit_closing, not_closing, incomplete = [], [], []
     zero = skew.record_id == "zero-skew"
     if zero:
         stimuli, closes = {"zero_skew": skew}, "closes the bit budget (provisional)"
@@ -934,7 +964,12 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
                 cand, d, stimulus, t, duty_allowance_ns).table74_consecutive_ns
         budget = budget_for(cand, d, stimuli[worst_case], t, duty_allowance_ns)
         budgets.append(budget)
-        if budget.bit_budget_closes():
+        # A negative margin stands on partial coverage: more stimuli or corners
+        # can only raise the worst asymmetry. A passing one does not.
+        if budget.bit_budget_closes() and not (zero or receiver_sweep.complete):
+            incomplete.append(cand.key)
+            verdicts[cand.key] = "incomplete coverage (diagnostic margin, no verdict)"
+        elif budget.bit_budget_closes():
             bit_closing.append(cand.key)
             verdicts[cand.key] = closes
         else:
@@ -992,6 +1027,7 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
         "shared_pad_crossover_asymmetry": "unverified",
         "closing_bit_budget": bit_closing,
         "not_closing": not_closing,
+        "incomplete": incomplete,
         "first_k_rule": budgets[0].first_k_rule,
         "metastability": METASTABILITY_OPEN,
         "matrix": ({**matrix_result, "path": matrix_path}
@@ -1075,6 +1111,13 @@ def render_markdown(report: dict) -> str:
         scope = "zero skew"
     out.append(f"## Candidates ({scope}, ns of margin)")
     out.append("")
+    sweep = report["receiver_sweep"]
+    if sweep and (sweep["missing_stimuli"] or sweep["missing_corners"]):
+        out.append("**Incomplete receiver sweep: the margins below are diagnostic and "
+                   "no candidate closes on them.** Missing stimuli: "
+                   f"{', '.join(sweep['missing_stimuli']) or 'none'}. Missing §8.1 "
+                   f"corners: {len(sweep['missing_corners'])} of {len(REQUIRED_CORNERS)}.")
+        out.append("")
     out.append("| candidate | d | duty allowance | early E | late L | binding side | Table 7-4 consecutive | Table 7-4 paired | clock-explicit consecutive / paired | first K (SOP-only) | bit-budget verdict |")
     out.append("|---|---:|---:|---:|---:|---|---:|---:|---|---:|---|")
     for b in budgets:
@@ -1087,7 +1130,8 @@ def render_markdown(report: dict) -> str:
     out.append("")
     out.append(f"Closes the bit budget: {', '.join(report['closing_bit_budget']) or 'none'}. "
                f"Does not close: "
-               f"{', '.join(report['not_closing']) or 'none'}. No candidate is selected.")
+               f"{', '.join(report['not_closing']) or 'none'}. Incomplete coverage: "
+               f"{', '.join(report['incomplete']) or 'none'}. No candidate is selected.")
     out.append("")
     out.append("Early E is `d` ticks after the reference edge less the clock allowance; "
                "late L is the ticks before the next boundary less the clock allowance "
@@ -1095,7 +1139,6 @@ def render_markdown(report: dict) -> str:
                "duty-cycle allowance from both. First K: "
                f"{report['first_k_rule']}")
     out.append("")
-    sweep = report["receiver_sweep"]
     if sweep:
         out.append("## Table 7-4 consecutive margin by stimulus (ns)")
         out.append("")

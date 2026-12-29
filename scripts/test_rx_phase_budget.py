@@ -194,6 +194,59 @@ class SkewRecordInputTests(unittest.TestCase):
         with self.assertRaisesRegex(rpb.BudgetInputError, "ref_dp_e4_x20_kj_ns"):
             rpb.load_receiver_sweep(record)
 
+    def partial_report(self, edit):
+        """Rewrite the copied receiver sweep, then budget it through the CLI."""
+        record = self.root / rpb.DEFAULT_RECEIVER_SKEW_RECORD
+        record.write_text(edit(record.read_text(encoding="utf-8")), encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(rpb.main(["--root", str(self.root), "--no-matrix", "--json"]), 0)
+        return json.loads(out.getvalue())
+
+    def assert_no_candidate_closes(self, doc):
+        self.assertEqual(doc["closing_bit_budget"], [])
+        self.assertTrue(doc["incomplete"])
+        for key in doc["incomplete"]:
+            self.assertIn("incomplete", doc["budget_verdicts"][key])
+        text = rpb.render_markdown(doc)
+        self.assertIn("Incomplete receiver sweep", text)
+        self.assertIn("Closes the bit budget: none.", text)
+
+    def test_a_stimulus_without_switching_checks_cannot_close(self):
+        doc = self.partial_report(
+            lambda s: s.replace("sw_e4_x20_jk", "x_jk").replace("sw_e4_x20_kj", "x_kj"))
+        self.assertEqual(doc["receiver_sweep"]["missing_stimuli"], ["e4_x20"])
+        # The delays are still there, so the negative margin still counts.
+        self.assertIn("6x-72mhz", doc["not_closing"])
+        self.assert_no_candidate_closes(doc)
+
+    def test_an_absent_stimulus_cannot_close(self):
+        doc = self.partial_report(
+            lambda s: re.sub(r"(sw|dly_rxd_fall|dly_rxd_rise)_e4_x20_", r"gone_\1_", s))
+        self.assertEqual(doc["receiver_sweep"]["missing_stimuli"], ["e4_x20"])
+        # Without the limiting case 72 MHz looks positive; it must not close.
+        self.assertIn("6x-72mhz", doc["incomplete"])
+        self.assertNotIn("e4_x20", doc["receiver_sweep"]["cases"])
+        self.assert_no_candidate_closes(doc)
+
+    def test_a_self_declared_nominal_only_grid_cannot_close(self):
+        def nominal_only(text):
+            for key, value in (("Process", "tt"), ("Temperature", "27 °C"),
+                               ("Supply", "3.30 V")):
+                text = re.sub(rf"(?m)^(\s*- {key}: ).+$", rf"\g<1>{value}", text)
+            return "".join(
+                line for line in text.splitlines(keepends=True)
+                if not line.lstrip().startswith("| `") or "`tt_27c_3.30v`" in line)
+
+        doc = self.partial_report(nominal_only)
+        self.assertEqual(doc["receiver_sweep"]["pvt_points"], 1)
+        self.assertEqual(len(doc["receiver_sweep"]["missing_corners"]), 44)
+        self.assert_no_candidate_closes(doc)
+
+    def test_the_committed_sweep_is_complete(self):
+        sweep = rpb.load_receiver_sweep(Path(rpb.DEFAULT_RECEIVER_SKEW_RECORD))
+        self.assertEqual((sweep.missing_stimuli, sweep.missing_corners), ((), ()))
+
     def test_cli_on_the_copied_tree_succeeds(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

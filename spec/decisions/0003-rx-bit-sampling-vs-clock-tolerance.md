@@ -371,6 +371,9 @@ record's 19.83 ns and 26.78 ns and its whole hand table. With the skew read
 from a record the result differs, and **every verdict in this section is
 provisional** for the reasons listed at its end. Nothing here selects a
 rate, closes gate 1, or changes the RTL or the ratified spec.
+A candidate can close only on a receiver sweep holding all five stimuli in
+both polarities at all 45 corners of spec §8.1. A partial sweep gives
+diagnostic margins: a negative one still fails, any other is incomplete.
 
 **Model.** The hand model, restated so the skew has a place to enter. With
 `N` fast ticks per bit, strobe delay `d` and detection uncertainty `u` in
