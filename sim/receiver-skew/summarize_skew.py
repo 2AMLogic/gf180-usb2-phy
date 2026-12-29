@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_SHARED_PAD_BUS = REPO / "sim" / "shared-pad-bus" / "records" / "20261227-161030-05bb446.md"
+DEFAULT_SHARED_PAD_BUS = REPO / "sim" / "shared-pad-bus" / "records" / "20261229-180628-39ca034.md"
 ANCHOR = "## Environment"
 NOMINAL_CORNER = "tt_27c_3.30v"
 

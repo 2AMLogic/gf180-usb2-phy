@@ -436,3 +436,12 @@ future bump appends the next move here and changes the table there.
     on the new extraction (`20261228-174900-662bffd`, `20261228-174901-662bffd`).
     Host and workers both reported open_pdks `f6eeac7d`. The electrical
     verdicts at the repository pin `c6d73a35` remain unconfirmed.
+
+    **2026-12-29.** The nine provenance corrections (`20261229-180628-39ca034`
+    in each experiment) identify the executed PDK separately from the
+    submitter. The frozen report now grades 17 of 22 T1 rows met. Item
+    `6.analog` is unmet because the November schematic campaigns and the
+    December mismatch runs on `d308795d…` do not establish mismatch on the
+    delivered receiver `7e3e3bc5…`. Issue #249's graded jitter measurements
+    used the earlier driver and allowed a 1 ps crossover-count tolerance.
+    The `5.analog` gap remains open.

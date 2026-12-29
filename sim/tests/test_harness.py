@@ -428,6 +428,29 @@ class RecordRenderingTests(unittest.TestCase):
         self.assertIn(str(provenance["open_pdks_version"]), text)
         self.assertIn(provenance["variant"], text)
         self.assertNotIn("open_pdks `None`", text)
+        self.assertNotIn(str(self.pdk.path), text)
+
+    def test_batch_record_uses_executed_pdk_and_identifies_submitter(self):
+        worker = {"variant": "gf180mcuD", "stamp_text": "open_pdks " + "b" * 40,
+                  "stamp_scope": "executed", "root": "/opt/pdk"}
+        remote = {"worker_environment": {"pdk": worker}}
+        self.record["environment"]["klt_sim"] = {"backend": "batch", "remote": remote}
+        text = report.render_record(self.record, "smoke-cell")
+        self.assertIn(f"- PDK: gf180mcuD @ open_pdks `{'b' * 40}` (worker)", text)
+        self.assertIn(f"- Submitter PDK: gf180mcuD @ open_pdks `{self.pdk.version}`", text)
+        self.assertNotIn(worker["root"], text)
+        self.assertNotIn(str(self.pdk.path), text)
+
+    def test_unknown_worker_pdk_never_inherits_the_submitter_revision(self):
+        worker = {"variant": "gf180mcuD", "stamp_text": "open_pdks " + "b" * 40,
+                  "stamp_scope": "installed"}
+        remote = {"worker_environment": {"pdk": worker}}
+        self.record["environment"]["klt_sim"] = {"backend": "remote", "remote": remote}
+        for missing in (remote, None):
+            self.record["environment"]["klt_sim"]["remote"] = missing
+            text = report.render_record(self.record, "smoke-cell")
+            self.assertIn("- PDK: worker revision unavailable", text)
+            self.assertIn("- Submitter PDK:", text)
 
     def test_netlist_snapshot_is_frozen_and_append_only(self):
         experiment = self.tb.experiment_dir

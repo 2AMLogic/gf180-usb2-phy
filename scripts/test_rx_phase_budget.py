@@ -65,7 +65,8 @@ class SkewRecordInputTests(unittest.TestCase):
         for rel in ("layout/analog/extracted/shared_pad_dut_extracted.spice",
                     "sim/shared-pad-bus/testbench/shared_pad_tb.spice",
                     "layout/analog/extracted/receivers_dut_extracted.spice",
-                    "sim/receiver-skew/testbench/receiver_skew_tb.spice"):
+                    "sim/receiver-skew/testbench/receiver_skew_tb.spice",
+                    "signoff/evidence/inventory-testbenches.json"):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
 
@@ -83,7 +84,7 @@ class SkewRecordInputTests(unittest.TestCase):
 
     def test_committed_record_loads(self):
         skew = self.load()
-        self.assertEqual(skew.record_id, "20261227-161030-05bb446")
+        self.assertEqual(skew.record_id, "20261229-180628-39ca034")
         self.assertEqual(skew.netlist_kind, "extracted")
         self.assertEqual(skew.n_corners, 45)
         self.assertEqual(skew.rxd_asymmetry_corner, "ss_-40c_2.97v")
@@ -220,6 +221,21 @@ class SkewRecordInputTests(unittest.TestCase):
         self.assertIn("6x-72mhz", doc["not_closing"])
         self.assert_no_candidate_closes(doc)
 
+    def test_an_unswitched_output_is_not_complete_coverage(self):
+        def unswitched(text):
+            lines = text.splitlines(keepends=True)
+            header = next(i for i, line in enumerate(lines) if line.startswith("  | corner-id"))
+            column = lines[header].split("|").index(" sw_e4_x20_kj ")
+            cells = lines[header + 2].split("|")
+            self.assertEqual(cells[column].strip(), "7")
+            cells[column] = " 3 "
+            lines[header + 2] = "|".join(cells)
+            return "".join(lines)
+
+        doc = self.partial_report(unswitched)
+        self.assertEqual(doc["receiver_sweep"]["missing_stimuli"], ["e4_x20"])
+        self.assert_no_candidate_closes(doc)
+
     def test_an_absent_stimulus_cannot_close(self):
         doc = self.partial_report(
             lambda s: re.sub(r"(sw|dly_rxd_fall|dly_rxd_rise)_e4_x20_", r"gone_\1_", s))
@@ -246,6 +262,11 @@ class SkewRecordInputTests(unittest.TestCase):
     def test_the_committed_sweep_is_complete(self):
         sweep = rpb.load_receiver_sweep(Path(rpb.DEFAULT_RECEIVER_SKEW_RECORD))
         self.assertEqual((sweep.missing_stimuli, sweep.missing_corners), ((), ()))
+
+    def test_submitter_pin_cannot_override_the_worker_stamp(self):
+        doc = self.partial_report(lambda s: s.replace("f6eeac7d", "c6d73a35", 1))
+        self.assertEqual(doc["receiver_sweep"]["worker_pdk"][:8], "f6eeac7d")
+        self.assertEqual(doc["closing_bit_budget"], [])
 
     def test_cli_on_the_copied_tree_succeeds(self):
         out = io.StringIO()
@@ -524,7 +545,8 @@ class CandidateTests(unittest.TestCase):
 
     def test_verdicts_come_from_crossover_referenced_delays(self):
         r = self.report
-        self.assertEqual(r["closing_bit_budget"], ["8t-48mhz-ddr", "8x-96mhz", "12x-144mhz"])
+        self.assertEqual(r["closing_bit_budget"], [])
+        self.assertEqual(r["diagnostic"], ["8t-48mhz-ddr", "8x-96mhz", "12x-144mhz"])
         self.assertEqual(r["not_closing"], ["4x-48mhz", "6x-72mhz"])
         margins = {k: rounded(b["table74_consecutive_ns"]) for k, b in self.by_key.items()}
         self.assertEqual(margins, {"4x-48mhz": -8.65, "8t-48mhz-ddr": 0.73,
@@ -536,22 +558,39 @@ class CandidateTests(unittest.TestCase):
         changed = rpb.build_report(worse, self.t, None, None, "", self.sweep)
         self.assertEqual(changed["budgets"], self.report["budgets"])
         self.assertEqual(self.report["shared_pad_crossover_asymmetry"], "unverified")
-        for key in self.report["closing_bit_budget"]:
+        for key in self.report["diagnostic"]:
             self.assertIn("shared-pad unverified", self.report["budget_verdicts"][key])
+
+    def test_only_a_complete_loaded_sweep_at_the_pin_can_close(self):
+        # Exercise the gate with synthetic provenance, leaving the measured
+        # margins intact. A complete grid alone is insufficient.
+        loaded = replace(self.sweep, dut_path=self.skew.dut_path, dut_sha256=self.skew.dut_sha256)
+        pinned = replace(self.sweep, worker_pdk=self.sweep.pdk_pin, model_comparison="match")
+        for sweep in (loaded, pinned, replace(loaded, worker_pdk=loaded.pdk_pin)):
+            report = rpb.build_report(self.skew, self.t, None, None, "", sweep)
+            self.assertEqual(report["closing_bit_budget"], [])
+        complete = replace(loaded, worker_pdk=loaded.pdk_pin, model_comparison="match")
+        report = rpb.build_report(self.skew, self.t, None, None, "", complete)
+        self.assertEqual(report["closing_bit_budget"], self.report["diagnostic"])
+        self.assertEqual(report["shared_pad_crossover_asymmetry"], "measured")
+        self.assertNotIn("crossover delays are unverified", rpb.render_markdown(report))
+        partial = replace(complete, missing_stimuli=("e4_x20",))
+        report = rpb.build_report(self.skew, self.t, None, None, "", partial)
+        self.assertEqual(report["closing_bit_budget"], [])
 
     def test_a_budget_without_crossover_delays_is_refused(self):
         with self.assertRaisesRegex(rpb.BudgetInputError, "crossover"):
             rpb.build_report(self.skew, self.t, None, None, "")
 
-    def test_no_candidate_is_selected_and_closing_verdicts_are_provisional(self):
+    def test_no_candidate_is_selected_and_diagnostic_verdicts_are_provisional(self):
         text = rpb.render_markdown(self.report)
         self.assertIn("No candidate is selected", text)
         self.assertNotIn("Reproduction mode", text)
-        for key, verdict in self.report["budget_verdicts"].items():
-            if verdict.startswith("closes"):
-                self.assertIn("provisional", verdict, key)
-            else:
-                self.assertNotIn("provisional", verdict, key)
+        self.assertIn("f6eeac7d", text)
+        self.assertIn("c6d73a35", text)
+        self.assertIn("runner_hash_unavailable", text)
+        for key in self.report["diagnostic"]:
+            self.assertIn("provisional", self.report["budget_verdicts"][key])
 
     def test_verdicts_state_their_narrow_input_conditions(self):
         reasons = " ".join(self.report["skew"]["provisional_reasons"])
@@ -585,7 +624,7 @@ class CandidateTests(unittest.TestCase):
             return rpb.build_report(self.skew, self.t, duty, None, "", self.sweep)
 
         inside = build(1.5)
-        self.assertTrue(inside["budget_verdicts"]["8t-48mhz-ddr"].startswith("closes"))
+        self.assertIn("8t-48mhz-ddr", inside["diagnostic"])
         # 40-60 % high time at 48 MHz, the DR-0003 example.
         wide = build(0.10 * 1000.0 / 48.0)
         ddr = [b for b in wide["budgets"] if b["candidate"]["key"] == "8t-48mhz-ddr"][0]
@@ -599,6 +638,7 @@ class CandidateTests(unittest.TestCase):
     def test_reproduction_mode_is_labeled_and_is_not_a_budget(self):
         zero = rpb.build_report(rpb.zero_skew(), self.t, None, None, "")
         self.assertTrue(zero["reproduction_mode"])
+        self.assertEqual(zero["closing_bit_budget"], [])
         self.assertFalse(self.report["reproduction_mode"])
         text = rpb.render_markdown(zero)
         self.assertIn("Reproduction mode (`--zero-skew`)", text)

@@ -286,7 +286,7 @@
       "files": [
         {
           "path": "sim/dplus-pullup-tolerance/README.md",
-          "sha256": "sha256:53f263ddc9a131882cd98dd15a0412aa1fc05609a7b5e122ea523041f46ac298"
+          "sha256": "sha256:b00597fe673d63ddbb16c966ac7575abc85b5976feccc2a552fc7a73d9d81313"
         },
         {
           "path": "sim/dplus-pullup-tolerance/analyze_fixed_trim.py",
@@ -324,11 +324,11 @@
       "files": [
         {
           "path": "sim/driver-jitter/testbench/driver_jitter_tb.spice",
-          "sha256": "sha256:33ecff4d9452dd90dcc489c765a8e23fb83df03b1e390e5177292555abd6e13f"
+          "sha256": "sha256:af068dc29b964a24cc8845fde1f6fffd6707bfd833395793d0fdc0f94572e708"
         },
         {
           "path": "sim/driver-jitter/testbench/tb.json",
-          "sha256": "sha256:e6a6f4e71f43ce9fba495e653795a461f2d163afe4ed9c5a6b14fe6ce7ee7038"
+          "sha256": "sha256:ba194118d82e5e823d011bd03944332b22524720f3ca905e91061fd64e828ea5"
         }
       ]
     },
@@ -354,7 +354,7 @@
       "files": [
         {
           "path": "sim/receiver-skew/summarize_skew.py",
-          "sha256": "sha256:695b3fab3a90dd9d22f9525a08a061a7fe287d7e28a9207dbd4d412466150662"
+          "sha256": "sha256:08de3a7d922a1363fec67725ce394960d04ac2dca938e96f1d86cdb195e59da8"
         },
         {
           "path": "sim/receiver-skew/testbench/receiver_skew_tb.spice",
@@ -438,7 +438,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:e759dde38692d2f52a36a5e6362717b50349e0ee2fcc2e068e2c52d7d6616069"
+      "sha256": "sha256:e71f4b51ea215588a228d14f6948b8bc2344dd3b7d861ffd29b3c1d0802fda3d"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -478,15 +478,15 @@
     },
     {
       "path": "sim/harness/report.py",
-      "sha256": "sha256:70105e6dddfc872a7023fdb2327da7dd02a82730e77e97f4582ad265bbb827cb"
+      "sha256": "sha256:a3fa9f27afc22fc694112176d664890b7d169c2cacd95a020d7c731ae3be6ebb"
     },
     {
       "path": "sim/harness/runner.py",
-      "sha256": "sha256:b1bc9d96ee50cf3e80e409485ad6f91afe8e818d051f79e7022096f060e8ebf6"
+      "sha256": "sha256:d4b0eace652a9605be4a3c471748cb5fa8273109b9af3bb14de1b086f4c946a3"
     },
     {
       "path": "sim/harness/testbench.py",
-      "sha256": "sha256:952049fa74dfebfdba8a0e0e055d12a06dd0943d6377c9dc2c1f30e7d42d436f"
+      "sha256": "sha256:13dcd842efc6c56de3bedc67e01cf27e451eeacde60bc74bb5d48fcfa79fe411"
     },
     {
       "path": "sim/pdk.json",
@@ -502,7 +502,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:77967bd5e4b2c55bdd588d42464c5817f1d618242e881b4f834a9382beda62e3"
+      "sha256": "sha256:c231c9c3548efb93ca13715e105fcc68f9268cecea807671266dc8fc810f172e"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
@@ -513,8 +513,12 @@
       "sha256": "sha256:f78fdc887d3a3fea5bf7bfe4573a459239e9e0fc387a40f4b5900cea05f75fb7"
     },
     {
+      "path": "sim/tests/test_driver_jitter.py",
+      "sha256": "sha256:8df4e71e1f9cc8e6455f95f066cbf3ff97aac5a5e084640c44877efcce2ba608"
+    },
+    {
       "path": "sim/tests/test_evidence_lint.py",
-      "sha256": "sha256:03c841f611488d1407338f54f5dedacf0397a625d6784c83730b658ed7134c1c"
+      "sha256": "sha256:59c07def85e337bfffb5709f5f2212e623bf7bf421a83df0903b1faa4adcc217"
     },
     {
       "path": "sim/tests/test_evidence_store.py",
@@ -526,11 +530,11 @@
     },
     {
       "path": "sim/tests/test_harness.py",
-      "sha256": "sha256:fe1e9cd9ec50afd3c2756a27e8864fb5508436d872f81d0afabe2166b054540d"
+      "sha256": "sha256:7b610d8e10bb2eea46b8ff788d9b985540040d43945b807278022aa6007d0c89"
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:75defe45291650c4f61c6a848d906379423ea2cd84badd589615745ef12aa3fb"
+      "sha256": "sha256:c3f57dfe8a04e858a43c44444c4cc6193f3842a574a3e60ae21990cafd9eadc0"
     },
     {
       "path": "sim/tests/test_port_lint.py",

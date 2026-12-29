@@ -62,7 +62,7 @@ draws it exactly.
 ## Citations — what is cited, and why
 
 The #586 regeneration restores the digital T1 citations on the #582 RTL.
-The pinned report grades **18 of 22 rows met**, including `3.digital`. The
+The pinned report grades **17 of 22 rows met**, including `3.digital`. The
 Metal3 split had requested 0.260 µm via cuts on a 0.128 µm pitch. Removing
 the split clears all 2,624 findings in a paired reroute with the same tools,
 netlist and 14 µm tap pitch. The `4.digital` and `11.digital` LVS citations
@@ -78,7 +78,7 @@ by the grader at freeze time (`input_verified: true` in the frozen
 report), while 7.digital and item 8 read `null`: 7.digital carries no
 `content_hash` for the grader to re-hash, and item 8's pin is a `role:
 "document"` hash with no path it can resolve. The list-form ones (items
-4.analog, 5.analog, 5.digital, 6.analog, 11.analog and 11.digital) are
+4.analog, 5.analog, 5.digital, 11.analog and 11.digital) are
 the compound citing sets those items' own text requires. Items 3 and 7 are
 keyed to the **digital partition only** (`"3.digital"`, `"7.digital"`),
 and item 5 is keyed in both; item 4 became partition-complete when
@@ -250,8 +250,8 @@ partitions:
   12 RTL functional responses, covering the named suite. These envelopes
   record no `provenance` and cannot be freshness-pinned. The SDF gate-level
   verification is cited separately as item 7.digital (see item 7 below).
-  **Item 5.analog is cited, and renders `unmet`/`partial_coverage`** (see
-  the 5.analog bullet below). **Item 5.digital renders `met`** at the current
+  **Item 5.analog renders `unmet` pending the jitter rerun** (see the 5.analog bullet
+  below). **Item 5.digital renders `met`** at the current
   pin with the regenerated STA and RTL functional citations.
 - **Item 11.digital, power delivery (structural) — cited, `met`** — the
   first T1 item no single artifact proves, so its manifest entry is a
@@ -386,18 +386,17 @@ repo's rule that an envelope must actually support the item to be cited:
   `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`,
   `full-speed-signal-quality`) and `dplus-pullup-tolerance` (row
   `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
-  grader lists no failed and no uncovered row. **The one reason the item is
-  not `met`** is the declared gap `driver-output-timing-jitter`: spec §8.2
-  limits the row (DR-0009), but the `sim/driver-jitter` records predate the
-  limit and carry none, and the graded run is pending (DR-0009 Decision 5,
-  #249). Its `klt sim`
-  envelope is committed but deliberately **not** cited: it has no limited
-  measurement, and an envelope with none grades `pass` vacuously
-  (klayout-tools#3769). The rows are the §8.2 table's, in the manifest's
-  `spec_rows` block. The per-row agreement between the envelopes and the
-  older Markdown records is `docs/analog-envelope-agreement.md` (every
-  comparison in the `.csv` beside it).
-  **Side effect on 5.digital.** `spec_rows` is keyed by item id, not by
+  grader lists no failed and no uncovered row. The remaining declared gap is
+  `driver-output-timing-jitter`. Record `20261229-111010-57f1618` measured
+  both DR-0009 jitter maxima within their limits on the earlier driver
+  (`46b1247c…`). The current extraction hashes to `9d547064…`.
+  Its last and twelfth crossover coincided in all 45 corners, but the
+  request allowed a ±1 ps difference. A 0.4 ps recrossing passes that
+  check. Issue #249 requires a zero difference at every corner. The
+  delivered driver needs that run at the repository PDK pin. The five
+  cited envelopes cover the schematic benches and are
+  compared with their Markdown records in `docs/analog-envelope-agreement.md`.
+  **Historical side effect on 5.digital.** Before klt 0.8.0, `spec_rows` was keyed by item id, not by
   partition (klayout-tools#3768), so declaring the analog rows also asks
   the digital partition's item 5 to cover them, and `5.digital` (one passing
   `klt sta` envelope, unchanged) drops from `met` to `unmet`/`partial_coverage`
@@ -437,14 +436,16 @@ repo's rule that an envelope must actually support the item to be cited:
   the differential and single-ended receiver thresholds (input-referred
   offset is a MOS matching quantity) and the D+ pull-up tolerance (resistor
   ladder matching; not measurable with the gf180mcuD resistor model, whose
-  mismatch hook ships disabled). A corner matrix cannot validate those, so
-  `6.analog` is cited and renders `met` from `klt yield` reports of the
-  differential-receiver Monte Carlo campaign
-  (`sim/diff-receiver-mc/results/20261105-n100-regrade/`) and of the
-  single-ended D+/D- receiver campaigns
-  (`sim/se-receiver-mc/results/20261105-n100/{dp,dm}/`); seed, N=4500 and the
-  known-bad controls are in each campaign's README. The D+ pull-up row has no
-  Monte Carlo evidence yet (PDK-blocked), so `6.analog` is not a claim about it.
+  mismatch hook ships disabled).
+  **`6.analog` renders `unmet` / `no_evidence`.** The 0.10.10 delivery changed
+  all receiver extractions. The November `klt yield` reports cover the
+  [differential schematic](../sim/diff-receiver-mc/results/20261105-n100-regrade/)
+  and [single-ended schematics](../sim/se-receiver-mc/results/20261105-n100/).
+  The December 28 [split-offset campaign](../sim/diff-receiver-mc/results/20261228-extracted-n100-controls/summary.json)
+  passed all seventeen gates on the earlier `d308795d…` differential DUT.
+  The delivered `7e3e3bc5…` DUT has a deterministic corner sweep only.
+  The manifest omits the historical citations until mismatch evidence
+  covers the delivered receivers. The pull-up model gap remains open.
 - **Item 7.digital, post-layout verification — cited, `met`.** The
   slow-corner `ss_125C_1v62` replay passes 116/116 with
   `environment.sdf.annotated: true`. Klt reports partial annotation. It
@@ -624,8 +625,10 @@ diff /tmp/fresh.json manifests/t1-signoff-report.json   # regeneration = update 
 ```
 
 Exit `0` means every T1 item met. The current report returns exit `3` and
-`tier: null`, with 18 met rows, one `not_applicable` row (`6.digital`) and
-three unmet analog rows (`3.analog`, `5.analog`, `7.analog`). The count was
+`tier: null`, with 17 met rows, one `not_applicable` row (`6.digital`) and
+four unmet analog rows (`3.analog`, `5.analog`, `6.analog`, `7.analog`). The
+count was `18/22` before the 0.10.10 delivery withdrew the schematic
+yield citations,
 `17/22` before issue #248 added the 11.analog citation,
 `16/22` before issue #247 added the 4.analog citation, `6/22` before issue
 #187, `7/22` before issue #188 (when 5.digital was also met, see the

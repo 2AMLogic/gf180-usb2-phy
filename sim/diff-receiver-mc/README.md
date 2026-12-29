@@ -238,8 +238,9 @@ available artifacts and writes a summary of the measured points and open gates.
 
 ## Differential receiver evidence for `6.analog`
 
-The differential receiver contributes to the `met` verdict for `6.analog`
-through its [2026-11-05 schematic regrade](results/20261105-n100-regrade/) (#189).
+The [2026-11-05 schematic regrade](results/20261105-n100-regrade/) (#189)
+previously contributed to the `6.analog` verdict. The 0.10.10 delivery
+withdraws the schematic citations and grades the item `unmet` / `no_evidence`.
 That run corrected the threshold limits to match the measured units (volts)
 and used known-bad controls.
 DR-0011 classifies the pull-up and single-ended rows separately (#212).
@@ -247,7 +248,7 @@ DR-0011 classifies the pull-up and single-ended rows separately (#212).
 **Post-layout mismatch coverage is pending for the klt 0.10.10 delivery.**
 The current `differential_receiver_parasitic_reordered.spice` has SHA-256
 `7e3e3bc5eff6a7097e58a83421284997183f93eb3c56928f99f5129964da6536`.
-Its [differential sensitivity record](../diff-receiver-sensitivity/records/20261227-161246-05bb446.md)
+Its [differential sensitivity record](../diff-receiver-sensitivity/records/20261229-180628-39ca034.md)
 covers the 45 deterministic PVT corners.
 
 The two December 28 Monte Carlo campaigns measured the earlier extraction

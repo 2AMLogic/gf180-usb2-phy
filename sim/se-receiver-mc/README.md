@@ -46,7 +46,11 @@ batch submit fails, report the error; do not run a local grid. The two reports
 per receiver each cover a subset of rows because `klt signoff` requires every
 measurement in a cited report to detect its control.
 
-## Status: `6.analog` met for the single-ended receivers (issue #212; 2026-11-05, 4500 units per variant)
+## Schematic results for the single-ended receivers (issue #212; 2026-11-05, 4500 units per variant)
+
+The 0.10.10 delivery changed both extracted receivers. These reports cover
+the schematics. The manifest now leaves `6.analog` open pending mismatch
+evidence for the delivered DUTs and a model for pull-up resistor mismatch.
 
 | date | submission | outcome |
 |---|---|---|

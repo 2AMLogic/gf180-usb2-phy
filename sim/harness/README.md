@@ -114,10 +114,17 @@ The default `auto` transport selects `request` when the bench declares
 logs to evaluate a fixed trim code. Explicit `--klt-transport request` is
 refused for benches with printed derived output.
 
+A single-analysis bench can omit `measure` and `derive` when each
+`klt_measure` entry supplies a native `.meas` card. The request and the
+generated ngspice deck then use the same cards in declaration order.
+The deck emits the usual `m_<name>` results, applying any declared scale.
+This lets dependent `PARAM` measurements use the full-precision crossing
+times inside ngspice.
+
 | transport | what ships | measurement semantics |
 |---|---|---|
 | `request` | a `klt sim` corners request built from `klt_measure` | re-expressed as `.meas` cards (e.g. `diff-receiver-sensitivity`) |
-| `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | **identical**: the same `.control` block, `derive`, `measure`, `print m_<name>` and the same stdout parser/`checks` as a local run |
+| `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | The same control block or native measurement cards, `m_<name>` output, stdout parser and checks as a local run |
 
 The `request` transport includes the manifest's simulator `options` as
 `.options` cards and sets `vdd_val` and `temp_c` to the selected point's
@@ -360,6 +367,12 @@ writes, under `sim/<experiment-slug>/`:
 | `records/<record-id>.md` | the append-only summary record (the nine fields from `sim/README.md`, plus an Environment section with PDK / ngspice / harness / git provenance and the per-corner model sections) |
 | `netlist-snapshots/<record-id>.spice` | verbatim frozen copy of the testbench fragment, with its sha256 |
 | `corners/<record-id>/<corner-id>.log` | raw ngspice output, one file per PVT point |
+
+For batch and remote jobs, the Environment section identifies the PDK
+revision executed by the workers and lists the submitter's revision
+separately. Missing or conflicting execution stamps leave the worker
+revision unavailable. The record identifies the PDK by variant and
+open_pdks revision without publishing its installation directory.
 
 Nothing is ever overwritten: the runner refuses to write over an existing
 record or snapshot, and mints a later record-id if one is somehow already

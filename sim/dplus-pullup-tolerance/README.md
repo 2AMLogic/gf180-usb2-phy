@@ -5,7 +5,7 @@ tolerance across the full PVT envelope) and the §8.2 row "D+ pull-up
 tolerance". See `sim/spec-coverage.md` for how this fits the rest of §8.2.
 
 On the delivered 0.10.10 extraction, tolerance with one code held per die
-is **unconfirmed**. The [December 28 worker sweep](records/20261228-174901-662bffd.md)
+is **unconfirmed**. The [December 28 worker sweep](records/20261229-180628-39ca034.md)
 measured a best-code error of up to 2.84 % with the code chosen separately
 at each corner, using open_pdks `f6eeac7d`. Confirmation requires a
 fixed-code analysis on the delivered DUT at the repository pin `c6d73a35`.

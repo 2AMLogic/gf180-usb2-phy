@@ -5,16 +5,16 @@ gf180mcu PDK, ending at the UTMI boundary, built to be finished and verified
 with the open flow and to surface klayout-tools (`klt`) gaps along the way.
 The deliverable it is driving toward is every applicable T1 (design-evidence
 tier) row graded `met` in its machine-graded signoff manifest, with no
-ratified spec row relaxed to get there (tracking issue #3). Today 18 of 22
+ratified spec row relaxed to get there (tracking issue #3). Today 17 of 22
 rows are `met` and one is `not_applicable` (item 6 in the digital partition,
-which has no statistical row). The three `unmet` rows are all in the analog
+which has no statistical row). The four `unmet` rows are all in the analog
 partition; closing them gives 21 `met` and one `not_applicable`, and that is
 the target.
 
 **Since 2026-12-26 (#586):** the #582 RTL has a regenerated digital chain.
 The pinned deck reports zero DRC violations after removing the overlapping
 Metal3 via split, and the frozen report has all applicable digital rows
-`met` (18 of 22 overall).
+`met`.
 [Digital DRC record](../verification/records/digital-drc/records/20261226-054917-a284deb5.md)
 
 Status as of 2026-12-21, `main` @ `31fa9bef`.
@@ -29,15 +29,16 @@ per-row index `sim/spec-coverage.md`. Tracker state is as read on 2026-12-21.
 Spec ratified 2026-08-10 (`spec/usb2-device-phy.md`). Nothing has been taped
 out; `measurements/` stays empty until then.
 
-The frozen report, graded by `klt` 0.9.2, reads **18 of 22 T1 item rows `met`,
-one `not_applicable`, three `unmet`, tier `null`**. The digital partition is
+The frozen report, graded by `klt` 0.10.10, reads **17 of 22 T1 item rows `met`,
+one `not_applicable`, four `unmet`, tier `null`**. The digital partition is
 `met` on every row that applies to it (item 6 is `not_applicable` there). The
-three unmet rows are all analog:
+four unmet rows are all analog:
 
 | T1 item (analog) | Report says | What is missing | Issue |
 |---|---|---|---|
 | 3 DRC clean | `unmet`, `no_evidence` | a cited `klt drc` envelope per block, for the post-merge block set | #246 |
-| 5 Full corner verification | `unmet`, `partial_coverage` | a `sim/driver-jitter` record graded against the §8.2 jitter limits (DR-0009, PR #592); the committed record predates them | #249 |
+| 5 Full corner verification | `unmet`, `partial_coverage` | the DR-0009 jitter run on the delivered driver with exact crossover count at the PDK pin | #249 |
+| 6 Statistical evidence | `unmet`, `no_evidence` | receiver mismatch on the delivered extraction and a pull-up mismatch model | DR-0011 |
 | 7 Post-layout verification | `unmet`, `no_evidence` | a citable `klt pex` report per block | none open |
 
 What has landed since the 2026-11-15 edition of this file:
@@ -69,7 +70,7 @@ What has landed since the 2026-11-15 edition of this file:
   edge. The split-offset repeat (#600) passed all seventeen gates on the
   same DUT (`d308795d…`). Mismatch coverage is pending for the 0.10.10
   extraction (`7e3e3bc5…`). The [campaign summary](../sim/diff-receiver-mc/README.md#differential-receiver-evidence-for-6analog)
-  identifies both deliveries. The manifest citation remains the schematic
+  identifies both deliveries. The manifest omits the schematic
   regrade, and the single-ended campaign (`sim/se-receiver-mc/`) is still
   schematic-only: its committed results date from 2026-11-05 and its
   requests inline the schematic netlists under `design/netlist/`. The two
@@ -91,8 +92,8 @@ and its citation carries no `content_hash` (`manifests/README.md`).
 
 Little is dispatchable. The path to `3.analog` no longer waits on a ruling:
 the operator ruled on the receiver merge on 2026-12-21, and its next step is
-a fleet run. The path to `5.analog` waits on PR #592 (DR-0009's two key
-reviews and merge) and then on the jitter-bench re-run. The path to
+a fleet run. The path to `5.analog` needs the jitter-bench rerun with
+the exact crossover-count check. The path to
 `7.analog` still waits on a ruling (see Blocked and waiting; the
 2026-12-15 Guide note on #3 predates the receiver ruling).
 
@@ -139,15 +140,10 @@ reviews and merge) and then on the jitter-bench re-run. The path to
 ## Later
 
 - **Close `5.analog` (#249).** The only declared gap is the driver-output
-  timing jitter row. DR-0009
-  (`spec/decisions/0009-driver-output-jitter-limit.md`) puts its limit into
-  §8.2 and is ratified by its two key reviews (PR #592: the merge is the
-  ratification once both keys approve its head, and the operator's control
-  is the 24-hour post-merge veto, `.loom/docs/ratification-lane.md` § "The
-  gate"). What remains is the evidence step: re-run `sim/driver-jitter`
-  with the limits in its request, cite the re-minted envelope for the
-  `driver-output-timing-jitter` row, drop the declared gap and regenerate
-  the report.
+  timing jitter row. The December 29 DR-0009 run measured both maxima
+  within §8.2 on the earlier driver. Its 1 ps tolerance could admit a
+  subpicosecond recrossing. Rerun `sim/driver-jitter` with the exact check
+  on the delivered driver at the PDK pin before citing the envelope.
 - **RX sampling against independent host clocks (DR-0003).** `Proposed`:
   direction selected, not ratified. The operator selected
   transition-resynchronized oversampling; the record carries a phase-error
@@ -159,11 +155,12 @@ reviews and merge) and then on the jitter-bench re-run. The path to
   bounds in it. No RTL follows until all six close. Gate 1's phase-error
   budget is now a checked script (#572). It times `RXD` from the D+/D−
   differential crossover. Across the 0.10.10 receiver-only edge and crossover
-  sweep, 4x misses by 8.65 ns and 6x/72 MHz by 1.70 ns (4 ns, 2.0 V). The
+  sweep on open_pdks `f6eeac7d`, 4x misses by 8.65 ns and 6x/72 MHz by
+  1.70 ns (4 ns, 2.0 V). The
   loaded shared pad's contribution is unverified: its record times `RXD` from
-  D+. Only 8x, 12x and eight ticks from both edges of 48 MHz (under the
-  proposed 45–55% duty limit) meet the steady-state budget provisionally, on
-  the receiver-only stimuli.
+  D+. The positive margins at 8x, 12x and both edges of 48 MHz are
+  diagnostic. Closure requires crossover timing on the loaded five-block
+  composite at the repository PDK pin.
   First-K recognition is open. The earlier check counted the SOP shift
   twice by stacking the Table 7-4 allowance on the first-bit distortion.
   Gate 1 still needs a validated acquisition rule, edge and crossover coverage
@@ -192,7 +189,8 @@ reviews and merge) and then on the jitter-bench re-run. The path to
 | #3 tracker | every applicable T1 row `met` (21 `met`, `6.digital` `not_applicable`); stays parked by design |
 | #339, #462 / PR #463 | redispatch on a worker that can submit batch jobs and store artifacts, to run the 45-corner PVT and Monte Carlo campaigns and finish the superseding evidence and citation re-keying in the PR; #462 closes with the PR (operator ruling, 2026-12-21) |
 | #246 (`3.analog`) | PR #463 merging |
-| #249 (`5.analog`) | DR-0009 landed in PR #592; next are the jitter-bench re-run and report regeneration |
+| #249 (`5.analog`) | Exact crossover-count rerun and report regeneration |
+| `6.analog` | Receiver mismatch on the delivered extraction and the resistor mismatch model described in DR-0011 |
 | #538 / PR #540, #461 | PR #540 (klayout-tools 0.10.10, five-block replay passing) landing; then the `7.digital` citation in #461 |
 | `7.analog` citation | an owner, and `klt pex` reports on the committed streams |
 | #320, #350, #375 | closing (#320 and #350 are in the #586 tree; #375 owes its verify and DR-0008 amendment) |

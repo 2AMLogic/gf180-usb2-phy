@@ -42,7 +42,7 @@ SIM_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SIM_DIR.parent
 sys.path.insert(0, str(SIM_DIR))
 
-from harness import evidence_lint as lint, evidence_store  # noqa: E402
+from harness import evidence_lint as lint, evidence_store, report  # noqa: E402
 
 CHECK_RECORDS_PY = SIM_DIR / "check_records.py"
 VERIFICATION_CHECK_RECORDS_PY = REPO_ROOT / "verification" / "check_records.py"
@@ -225,6 +225,16 @@ class CoverageIndexTests(unittest.TestCase):
             self.rows[row] = (requirement, record.read_text(encoding="utf-8"), verdict)
         self.assertTrue(self.rows, "No experiment rows found in the coverage index")
 
+    def test_worker_pdk_is_explicit_in_every_cited_batch_record(self):
+        for row, (_, record, _) in self.rows.items():
+            remote = re.search(r"^- klt sim: .*?, remote `(.+)`$", record, re.MULTILINE)
+            if not remote or not re.search(r"backend `(?:batch|remote)`", record):
+                continue
+            with self.subTest(row=row):
+                variant, revision = report.worker_pdk(ast.literal_eval(remote[1]))
+                self.assertIn(f"- PDK: {variant} @ open_pdks `{revision}` (worker)\n", record)
+                self.assertRegex(record, r"(?m)^- Submitter PDK: \w+ @ open_pdks `[0-9a-f]{40}`$")
+
     def test_coverage_distinguishes_current_duts_from_earlier_measurements(self):
         for row, (_, record, verdict) in self.rows.items():
             with self.subTest(row=row):
@@ -252,10 +262,7 @@ class CoverageIndexTests(unittest.TestCase):
                 remote = re.search(r"^- klt sim: .*?, remote `(.+)`$", record, re.MULTILINE)
                 self.assertIsNotNone(remote, "Expected execution provenance in the worker record")
                 metadata = ast.literal_eval(remote[1]) or {}
-                worker = metadata.get("worker_environment") or {}
-                pdk = worker.get("pdk") or {}
-                stamp = (pdk.get("stamp_scope"), pdk.get("stamp_text"))
-                if stamp != ("executed", f"open_pdks {pin}"):
+                if report.worker_pdk(metadata) != ("gf180mcuD", pin):
                     self.assertTrue(
                         verdict.startswith(("**Unconfirmed**", "**Pending on current DUT**", "**FAIL**")),
                         f"{row} has no pinned worker measurement",
@@ -277,6 +284,9 @@ class CoverageIndexTests(unittest.TestCase):
                 return
         self.assertTrue(verdict.startswith(("**Unconfirmed**", "**Pending on current DUT**", "**FAIL**")))
         self.assertIn("mismatch unconfirmed", verdict.lower())
+        manifest = json.loads((REPO_ROOT / "manifests/gf180-usb2-phy.json").read_text())
+        self.assertNotIn("6.analog", manifest["evidence"],
+                         "Historical yield reports cannot grade the delivered receiver")
 
 
 class CheckRecordTests(unittest.TestCase):
