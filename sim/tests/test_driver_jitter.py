@@ -12,9 +12,16 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from harness import corners, klt_backend, runner, testbench
+from test_harness import fake_pdk
 
 BENCH = Path(__file__).resolve().parents[1] / "driver-jitter" / "testbench"
 MANIFEST = json.loads((BENCH / "tb.json").read_text())
@@ -33,6 +40,16 @@ EDGES = stimulus_edges("vtxdp")
 
 
 class StimulusTest(unittest.TestCase):
+    def test_request_grades_exact_crossing_coincidence(self):
+        tb = testbench.load(BENCH)
+        with tempfile.TemporaryDirectory() as work:
+            pdk = fake_pdk(Path(work) / "gf180mcuD")
+            points = corners.build_grid([corners.CORNERS["tt"]], [27], [3.3])
+            path = klt_backend.build_request(tb, pdk, points, Path(work), 300, "batch", MANIFEST)
+            request = json.loads(path.read_text())
+        limits = {m["name"]: m.get("limits") for m in request["measurements"]}
+        self.assertEqual(limits["xings_extra_ps"], {"min": 0.0, "max": 0.0})
+
     def test_both_inputs_switch_together(self):
         self.assertEqual(EDGES, stimulus_edges("vtxdm"))
 
@@ -56,39 +73,55 @@ class StimulusTest(unittest.TestCase):
         self.assertEqual(pairs, {"JK", "KJ"})
 
 
-def pwl(starts: list[float], first_high: bool) -> str:
-    level, points = first_high, [(0.0, first_high)]
-    for t in starts:
-        points += [(t, level), (t + 1.0, not level)]
-        level = not level
-    return " ".join(f"{t:.6f}n {3.3 if v else 0}" for t, v in points)
+def pwl(starts: list[float], first_high: bool, ripple: bool) -> str:
+    level = int(first_high)
+    points = [(0.0, level)]
+    for index, t in enumerate(starts):
+        points.append((t, level))
+        if ripple and index == len(starts) - 1:
+            # Cross halfway through the ramp, then again 0.2 and 0.4 ps later.
+            direction = 1 - 2 * level
+            for dt, fraction in ((0.4999, 0.4999), (0.5001, 0.5001),
+                                 (0.5003, 0.4999), (0.5005, 0.5001)):
+                points.append((t + dt, level + direction * fraction))
+        level = 1 - level
+        points.append((t + 1.0, level))
+    return " ".join(f"{t:.6f}n {3.3 * v:.8f}" for t, v in points)
 
 
 @unittest.skipUnless(shutil.which("ngspice"), "ngspice not installed")
 class MeasurementTest(unittest.TestCase):
-    def measure(self, offsets_ps: dict[int, float] | None = None, edges=None):
+    def measure(self, offsets_ps: dict[int, float] | None = None, edges=None, ripple=False):
         """Run the bench's cards with edge ``i`` (0-based) displaced by an offset."""
         edges = list(EDGES if edges is None else edges)
         for index, ps in (offsets_ps or {}).items():
             edges[index] += ps / 1000.0
         cards = [entry["spice"] for entry in MANIFEST["klt_measure"].values()]
-        deck = "\n".join([
-            "* synthetic crossings",
-            f"vdp dp 0 pwl({pwl(edges, True)})",
-            f"vdm dm 0 pwl({pwl(edges, False)})",
-            f".{MANIFEST['analyses'][0]}",
-            *cards, ".end", "",
-        ])
+        body = (f"vdp dp 0 pwl({pwl(edges, True, ripple)})\n"
+                f"vdm dm 0 pwl({pwl(edges, False, ripple)})\n")
+        deck = "\n".join(["* synthetic crossings", body, f".{MANIFEST['analyses'][0]}",
+                          *cards, ".end", ""])
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "deck.spice"
             path.write_text(deck)
             out = subprocess.run(["ngspice", "-b", str(path)], cwd=work,
                                  capture_output=True, text=True, timeout=300).stdout
+            # Exercise the generated deck and its normal scalar-output parser
+            # against exactly the same waveforms as the request cards.
+            root = Path(work)
+            fragment = root / "sources.spice"
+            fragment.write_text(body)
+            tb = replace(testbench.load(BENCH), netlist=fragment, dut=None)
+            pdk = fake_pdk(root / "gf180mcuD")
+            point = corners.PvtPoint(corners.Corner("tt", ()), 27, 3.3)
+            result = runner.run_point(tb, pdk, point, root)
         values = {}
         for name in MANIFEST["klt_measure"]:
             found = re.search(rf"^{name}\s*=\s*([-+\d.eE]+)", out, re.M)
             if found:
                 values[name] = float(found.group(1))
+        self.assertEqual(result.measurements, values)
+        self.assertEqual(result.status, "ok" if len(values) == len(cards) else "failed")
         return values
 
     def failing(self, values) -> set[str]:
@@ -126,6 +159,11 @@ class MeasurementTest(unittest.TestCase):
     def test_extra_crossing_fails_the_integrity_bound(self):
         values = self.measure(edges=EDGES + [EDGES[-1] + BIT_NS])
         self.assertIn("xings_extra_ps", self.failing(values))
+
+    def test_subpicosecond_recrossings_fail_only_the_integrity_bound(self):
+        values = self.measure(ripple=True)
+        self.assertAlmostEqual(values["xings_extra_ps"], 0.4, places=4)
+        self.assertEqual(self.failing(values), {"xings_extra_ps"})
 
     def test_missing_crossing_leaves_no_verdict(self):
         values = self.measure(edges=EDGES[:-1])

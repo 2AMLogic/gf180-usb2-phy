@@ -20,25 +20,6 @@
   "options": [
     "reltol=1e-5"
   ],
-  "measure": {
-    "tx1_s": "tx1_s",
-    "tx2_s": "tx2_s",
-    "tx3_s": "tx3_s",
-    "tx4_s": "tx4_s",
-    "tx5_s": "tx5_s",
-    "tx6_s": "tx6_s",
-    "tx7_s": "tx7_s",
-    "tx8_s": "tx8_s",
-    "tx9_s": "tx9_s",
-    "tx10_s": "tx10_s",
-    "tx11_s": "tx11_s",
-    "tx12_s": "tx12_s",
-    "txlast_s": "txlast_s",
-    "tprop_ns": "tprop_ns",
-    "jit_cons_max_ps": "jit_cons_max_ps",
-    "jit_pair_max_ps": "jit_pair_max_ps",
-    "xings_extra_ps": "xings_extra_ps"
-  },
   "checks": {
     "tprop_ns": {
       "min": 0.0,
@@ -55,8 +36,8 @@
       "description": "spec §8.2 / DR-0009: paired-transition jitter within +/-1.0 ns"
     },
     "xings_extra_ps": {
-      "min": -1.0,
-      "max": 1.0,
+      "min": 0.0,
+      "max": 0.0,
       "description": "harness integrity: the last D+/D- crossing must be the 12th. An extra crossing fails this bound; a missing one leaves tx12_s unmeasured, which errors the corner."
     }
   },

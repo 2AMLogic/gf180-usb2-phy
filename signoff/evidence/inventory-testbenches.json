@@ -328,7 +328,7 @@
         },
         {
           "path": "sim/driver-jitter/testbench/tb.json",
-          "sha256": "sha256:2582f325522929c01f466707f9fb5fb7ada01d2aae18cccfbd8f89325338ccc0"
+          "sha256": "sha256:ba194118d82e5e823d011bd03944332b22524720f3ca905e91061fd64e828ea5"
         }
       ]
     },
@@ -438,7 +438,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:e759dde38692d2f52a36a5e6362717b50349e0ee2fcc2e068e2c52d7d6616069"
+      "sha256": "sha256:59e4bdb23076b66545f519444ff6125bcffc4d00d55885a18fd5b508155179b2"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -482,11 +482,11 @@
     },
     {
       "path": "sim/harness/runner.py",
-      "sha256": "sha256:b1bc9d96ee50cf3e80e409485ad6f91afe8e818d051f79e7022096f060e8ebf6"
+      "sha256": "sha256:d4b0eace652a9605be4a3c471748cb5fa8273109b9af3bb14de1b086f4c946a3"
     },
     {
       "path": "sim/harness/testbench.py",
-      "sha256": "sha256:952049fa74dfebfdba8a0e0e055d12a06dd0943d6377c9dc2c1f30e7d42d436f"
+      "sha256": "sha256:13dcd842efc6c56de3bedc67e01cf27e451eeacde60bc74bb5d48fcfa79fe411"
     },
     {
       "path": "sim/pdk.json",
@@ -502,7 +502,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:9b1941fb4daf5646b443185c746b857e4546e14bb4647e5f44391a851def651f"
+      "sha256": "sha256:508b8df4350f9238436d9bf1009e914e03babdae2b5b629d49763bc61381af4d"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
@@ -514,7 +514,7 @@
     },
     {
       "path": "sim/tests/test_driver_jitter.py",
-      "sha256": "sha256:6a13a51ddb7ba11c611049d8f7b53f58cebdc206c8bbd011db2121c9b322bf49"
+      "sha256": "sha256:8df4e71e1f9cc8e6455f95f066cbf3ff97aac5a5e084640c44877efcce2ba608"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",
@@ -534,7 +534,7 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:ce15dc4b37637e0f3e4d45e413ce2e87c3b4b1a0cfe443b19358f7c26957f667"
+      "sha256": "sha256:822f1ffb53e5355070759be69b90cbed349ed9d1b363c38f6f7b53afd9a48453"
     },
     {
       "path": "sim/tests/test_port_lint.py",

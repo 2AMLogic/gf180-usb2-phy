@@ -5,7 +5,7 @@
   "tier": null,
   "t1_item_count": 22,
   "build_t1_item_count": 22,
-  "t1_met_count": 19,
+  "t1_met_count": 18,
   "t1_not_applicable_count": 1,
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:d9287ec9dc6107e560e00b1a8b7a670f757722713b5c651dee3d2cbde058490a",
@@ -388,18 +388,10 @@
       "notes": [
         "Both require the spec table itself to be ratified \u2014 verdicts against a draft spec are provisional by construction."
       ],
-      "status": "met",
-      "reason": null,
+      "status": "unmet",
+      "reason": "partial_coverage",
       "graded_by_build": true,
-      "citation": {
-        "file": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
-        "command": null,
-        "kind": "sim",
-        "check_status": "pass",
-        "content_hash": "sha256:b2c9f7c1d1929d1ef5c565af05e02b2c3aed4b4f58a9c4f6c71d9b662705010f",
-        "input_verified": null,
-        "exit_status": 0
-      },
+      "citation": null,
       "citations_graded": [
         {
           "citation": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
@@ -442,86 +434,26 @@
           ],
           "status": "met",
           "reason": null
-        },
-        {
-          "citation": "sim/driver-jitter/corners/20261229-111010-57f1618/klt-sim-report.json",
-          "rows": [
-            "driver-output-timing-jitter"
-          ],
-          "status": "met",
-          "reason": null
         }
       ],
-      "row_coverage": {
+      "detail": {
         "failed_rows": [],
         "uncovered_rows": [],
-        "declared_gaps": [],
+        "declared_gaps": [
+          {
+            "id": "driver-output-timing-jitter",
+            "gap": "The 20261229-111010-57f1618 envelope grades consecutive and paired jitter but permits up to 1 ps between the twelfth and last crossover. Issue #249 awaits the superseding 45-corner extracted-driver envelope requiring those crossings to coincide."
+          }
+        ],
         "unratified_rows": [],
         "row_sources": {
           "crossover-voltage": "asserted",
           "dplus-pullup-tolerance": "asserted",
-          "driver-output-timing-jitter": "asserted",
           "full-speed-signal-quality": "asserted",
           "receiver-thresholds": "asserted",
           "rise-fall-time": "asserted"
         }
-      },
-      "citations": [
-        {
-          "file": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:b2c9f7c1d1929d1ef5c565af05e02b2c3aed4b4f58a9c4f6c71d9b662705010f",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/se-receiver-dp-thresholds/corners/20261017-194832-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:e2bc46b198a89e4491786e41ec7d4c9159f5dab3f3868e1b306e238cda098356",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/se-receiver-dm-thresholds/corners/20261017-195101-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:b0988f01d988afeca4f7a7cde6ba8427e91e597802cf638492405cd6efd756d7",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/driver-signal-quality/corners/20261015-104027-d109790/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:c161b5ca6660d1af9b26ec2c490aeca2250f85a85609b14030fb3d493c35158a",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/dplus-pullup-tolerance/corners/20261017-195431-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:877644331d5721bb3ab265b6d6420e0e2773a2b06499c1de17901195b654511e",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/driver-jitter/corners/20261229-111010-57f1618/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:f3fbe96c8ac58578c88998b0aef204a50e42e4ed64c5a7cab20d078dd9a54afa",
-          "input_verified": null,
-          "exit_status": 0
-        }
-      ]
+      }
     },
     {
       "tier": "T1",
@@ -1042,7 +974,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:deed0657f4c1cdb5d1e6e6b5c76157a3c795dd10c4d62722bbdbba713eadb6c3",
+        "content_hash": "sha256:401dc15b52d6f1689dada3e31ada048238f167f5c0589e115409761784fed383",
         "input_verified": true,
         "exit_status": 0,
         "attestation": {
@@ -1065,7 +997,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:deed0657f4c1cdb5d1e6e6b5c76157a3c795dd10c4d62722bbdbba713eadb6c3",
+        "content_hash": "sha256:401dc15b52d6f1689dada3e31ada048238f167f5c0589e115409761784fed383",
         "input_verified": true,
         "exit_status": 0,
         "attestation": {
@@ -1088,7 +1020,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:736afd01673e31c403ff111cb4e53ea4d4948f7e092f9414d3b76468ab8c0aed",
+        "content_hash": "sha256:6750da16c944e96724c8b0e08053da9bfc7aebd52adeac2d52351ce89e18ed4e",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1097,7 +1029,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:736afd01673e31c403ff111cb4e53ea4d4948f7e092f9414d3b76468ab8c0aed",
+          "content_hash": "sha256:6750da16c944e96724c8b0e08053da9bfc7aebd52adeac2d52351ce89e18ed4e",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 10 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -1119,7 +1051,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:736afd01673e31c403ff111cb4e53ea4d4948f7e092f9414d3b76468ab8c0aed",
+        "content_hash": "sha256:6750da16c944e96724c8b0e08053da9bfc7aebd52adeac2d52351ce89e18ed4e",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1128,7 +1060,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:736afd01673e31c403ff111cb4e53ea4d4948f7e092f9414d3b76468ab8c0aed",
+          "content_hash": "sha256:6750da16c944e96724c8b0e08053da9bfc7aebd52adeac2d52351ce89e18ed4e",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 10 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"

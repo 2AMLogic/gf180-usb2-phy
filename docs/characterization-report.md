@@ -255,14 +255,17 @@ the record supplies engineering data and `5.analog` remains unmet.
 [DR-0009, Decisions 1–5](../spec/decisions/0009-driver-output-jitter-limit.md) ·
 [December driver-jitter record](../sim/driver-jitter/records/20261207-010219-330eed6.md)
 
-## Addendum (2026-12-29, issue #249) — driver-output timing jitter graded
+## Addendum (2026-12-29, issue #249) — extracted driver timing jitter
 
-This supersedes the jitter verdict and the closing sentences of the addendum
-above. On the extracted driver, with seven-bit intervals and fourteen-bit
-pairs in both polarities, §8.2 driver-output timing jitter **PASSES** 45/45:
-consecutive at most 16.38 ps (`fs_27c_2.97v`, limit 2000 ps), paired at most
-2.16 ps (`ss_125c_2.97v`, limit 1000 ps). This is the ideal-stimulus driver
-contribution only (DR-0009 Decision 3). `5.analog` renders `met`.
+The twelve-transition stimulus covers seven-bit intervals and fourteen-bit
+pairs in both polarities. Across 45 corners, the largest consecutive jitter
+was 16.38 ps at `fs_27c_2.97v` (limit 2000 ps), and the largest paired
+jitter was 2.16 ps at `ss_125c_2.97v` (limit 1000 ps). These values cover
+the ideal-stimulus driver contribution in DR-0009 Decision 3.
+
+The recorded bound allowed up to 1 ps between the twelfth and last
+crossovers. All 45 reported zero. Item `5.analog` remains unmet pending
+a fleet envelope that requires exact coincidence.
 
 | Evidence record | sha256 |
 |---|---|

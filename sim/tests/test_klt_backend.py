@@ -1423,7 +1423,7 @@ class RepoManifestContractTests(unittest.TestCase):
         for path in self.manifests():
             manifest = json.loads(path.read_text())
             if "klt_measure" in manifest:
-                self.assertEqual(set(manifest["klt_measure"]), set(manifest["measure"]))
+                self.assertEqual(set(manifest["klt_measure"]), set(testbench.load(path).measure))
 
     def test_decks_transport_covers_every_bench_without_nested_includes(self):
         for path in self.manifests():
@@ -1441,6 +1441,10 @@ class RepoManifestContractTests(unittest.TestCase):
             tb = testbench.load(path.parent)
             with self.subTest(bench=tb.experiment):
                 text = runner.compose_deck(tb, pdk, point, refs)
+                if tb.measure_cards:
+                    for card in tb.measure_cards:
+                        self.assertIn(f"\n{card}\n", text)
+                    continue
                 for statement in tb.derive:
                     self.assertIn(f"  {statement}\n", text)
                 for name, expr in tb.measure.items():
