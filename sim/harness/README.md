@@ -153,7 +153,7 @@ provenance. A missing klt executable or an unreadable klt report exits 3.
 
 The operator accepted the following four batch records as parity evidence for
 the cutover. Each contains 45 distinct corners with 45 PASS verdicts. The records name the
-batch backend and omit the transport field. Each bench manifest selects the deck transport under `auto`. [Cutover ruling](https://github.com/2AMLogic/gf180-usb2-phy/issues/195#issuecomment-7919615790)
+batch backend and omit the transport field. At the time of those records each bench manifest selected the deck transport under `auto` (the driver-jitter bench now selects `request`). [Cutover ruling](https://github.com/2AMLogic/gf180-usb2-phy/issues/195#issuecomment-7919615790)
 
 | Bench | Accepted batch record |
 |---|---|
