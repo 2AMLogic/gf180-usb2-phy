@@ -9,6 +9,18 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-29
+
+- **Issue #375** (closed): Prove and ratify manifest-backed verification evidence: mint the first record, klt artifact verify it, amend DR-0008
+
+### 2026-12-28
+
+- **PR #602**: sim(diff-receiver-mc): split the injected control offset across both input legs (#600)
+- **PR #601**: sim(diff-receiver-mc): record the N=100 extracted four-variant campaign (#579)
+- **PR #594**: sim(diff-receiver-mc): summarize partial extracted fleet runs (#579)
+- **Issue #600** (closed): diff-receiver-mc: the +0.25 V degraded control pushes vth_cm250_mv past the sweep edge at fs/2.970V/125C (97 errored draws), so the schema-2 complete gate cannot pass
+- **Issue #579** (closed): Repeat the differential receiver mismatch Monte Carlo on the extracted netlist
+
 ### 2026-12-26
 
 - **PR #597**: Record the broker-verified first manifest-backed PVT record in DR-0008 (#375)
@@ -349,9 +361,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - **PR #264**: feat(layout): grid-snap dplus_pullup trim resistors for a DRC-clean stream
 - **Issue #251** (closed): T1 item 2 (analog) A: route and commit GDS for dplus_pullup, se_receiver_dp/dm, differential_receiver
-
-### 2026-10-28
-
-- **PR #261**: fix(signoff): key item-5 spec_rows to 5.analog so 5.digital is not charged analog rows
-- **Issue #260** (closed): T1 item 5 (corner verification, digital): re-key spec_rows to "5.analog" so 5.digital stops being charged with analog rows
 

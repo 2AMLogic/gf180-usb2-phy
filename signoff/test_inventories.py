@@ -416,6 +416,23 @@ class HygieneInventoryTests(unittest.TestCase):
             )
 
 
+class Item8HistoricalReportTests(unittest.TestCase):
+    def test_august_verdict_table_matches_its_published_revision(self):
+        report = (ROOT / "docs/characterization-report.md").read_text(encoding="utf-8")
+        original = report.split("## Addendum", 1)[0]
+        tables = [
+            block for block in original.split("\n\n") if block.startswith("| §8.2 row |")
+        ]
+        self.assertEqual(len(tables), 1, "expected the August §8.2 verdict table")
+        # The table from 89520acb, which reported against spec revision 51d01dfa.
+        # A later addendum and its item 8 re-pin can change independently.
+        self.assertEqual(
+            hashlib.sha256(tables[0].encode()).hexdigest(),
+            "05ba04ead7a1a92262c7ad4b60d42244e9354d2df1e316cb2a8da9c8486aad69",
+            "put updated characterization results in a dated addendum",
+        )
+
+
 class Item8BindingTests(unittest.TestCase):
     """Item 8 binds docs/characterization-report.md directly (issue #420).
 
