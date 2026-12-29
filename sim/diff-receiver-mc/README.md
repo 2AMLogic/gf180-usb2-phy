@@ -235,10 +235,11 @@ available artifacts and writes a summary of the measured points and open gates.
 
 ## Differential receiver evidence for `6.analog`
 
-The manifest grades `6.analog` as `met` using the 2026-11-05 schematic
-regrade for the differential receiver (#189). That run corrected the threshold
-limits to match the measured units (volts) and used known-bad controls.
-DR-0011 classifies the pull-up and single-ended rows separately (#212).
+The manifest cites the 2026-11-05 schematic regrade for the differential
+receiver (#189). That regrade corrected the threshold limits to match the
+measured units (volts) and used known-bad controls. DR-0011 classifies the
+pull-up and single-ended rows separately (#212). The shared single-ended
+receiver's mismatch campaign is pending.
 
 The latest post-layout Monte Carlo result is the December 28 split-offset
 campaign in `results/20261228-extracted-n100-controls/` (#600). Each of

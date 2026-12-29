@@ -289,7 +289,8 @@ exactly zero, which all 45 corners meet. §8.2 driver-output timing jitter
 **PASSES** 45/45 on the extracted driver: consecutive at most 16.38 ps
 (`fs_27c_2.97v`, limit 2000 ps), paired at most 2.16 ps (`ss_125c_2.97v`,
 limit 1000 ps). This is the ideal-stimulus driver contribution only (DR-0009
-Decision 3). `5.analog` renders `met`.
+Decision 3). This closed the jitter gap for `5.analog`. On the four-block
+design the shared receiver threshold is still uncovered (#462).
 
 | Evidence record | sha256 |
 |---|---|

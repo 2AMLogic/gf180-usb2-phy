@@ -48,19 +48,7 @@
       {
         "file": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
         "rows": [
-          "receiver-thresholds"
-        ]
-      },
-      {
-        "file": "sim/se-receiver-dp-thresholds/corners/20261017-194832-49d005c/klt-sim-report.json",
-        "rows": [
-          "receiver-thresholds"
-        ]
-      },
-      {
-        "file": "sim/se-receiver-dm-thresholds/corners/20261017-195101-49d005c/klt-sim-report.json",
-        "rows": [
-          "receiver-thresholds"
+          "differential-receiver-thresholds"
         ]
       },
       {
@@ -128,22 +116,16 @@
     ],
     "6.analog": [
       {
-        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json"
+        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json",
+        "rows": [
+          "differential-receiver-thresholds"
+        ]
       },
       {
-        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-neg.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-pos.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-neg.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-pos.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-neg.json"
+        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-neg.json",
+        "rows": [
+          "differential-receiver-thresholds"
+        ]
       }
     ],
     "6.digital": {
@@ -163,15 +145,15 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:be7adf60092d9182f99253668869e0ea1f789d93eca0db2ff60ba355236c8274"
+      "content_hash": "sha256:bb64be6cd7ca8ee91b2630b1518369b93845ef4e5d3bd8083f7c22c76d9db36b"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:92030e09e1c743da943ee632def01f23963ea74d83171f88d54ff825ebf514eb"
+      "content_hash": "sha256:ae73b5487f39fff3a7e95a28de1fdec7fc37b2ac03264db434ba6e6cc29b431d"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
-      "content_hash": "sha256:69089be0f86faa3176498944bf6bdf005aed30a75404390446d9bf0bb94cf7d1"
+      "content_hash": "sha256:df19aee944f77789f1c6f2890c18f4b3712212ca04fadad3e0a8e8f3c710604b"
     },
     "11.analog": [
       {
@@ -220,10 +202,24 @@
         "id": "dplus-pullup-tolerance"
       },
       {
-        "id": "receiver-thresholds"
+        "id": "differential-receiver-thresholds"
+      },
+      {
+        "id": "single-ended-receiver-thresholds"
       },
       {
         "id": "driver-output-timing-jitter"
+      }
+    ],
+    "6.analog": [
+      {
+        "id": "differential-receiver-thresholds"
+      },
+      {
+        "id": "single-ended-receiver-vil"
+      },
+      {
+        "id": "single-ended-receiver-vih"
       }
     ]
   }

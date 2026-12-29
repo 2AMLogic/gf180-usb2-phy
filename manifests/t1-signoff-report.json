@@ -5,7 +5,7 @@
   "tier": null,
   "t1_item_count": 22,
   "build_t1_item_count": 22,
-  "t1_met_count": 19,
+  "t1_met_count": 17,
   "t1_not_applicable_count": 1,
   "source_doc": "docs/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:d9287ec9dc6107e560e00b1a8b7a670f757722713b5c651dee3d2cbde058490a",
@@ -374,39 +374,15 @@
       "notes": [
         "Both require the spec table itself to be ratified \u2014 verdicts against a draft spec are provisional by construction."
       ],
-      "status": "met",
-      "reason": null,
+      "status": "unmet",
+      "reason": "partial_coverage",
       "graded_by_build": true,
-      "citation": {
-        "file": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
-        "command": null,
-        "kind": "sim",
-        "check_status": "pass",
-        "content_hash": "sha256:b2c9f7c1d1929d1ef5c565af05e02b2c3aed4b4f58a9c4f6c71d9b662705010f",
-        "input_verified": null,
-        "exit_status": 0
-      },
+      "citation": null,
       "citations_graded": [
         {
           "citation": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
           "rows": [
-            "receiver-thresholds"
-          ],
-          "status": "met",
-          "reason": null
-        },
-        {
-          "citation": "sim/se-receiver-dp-thresholds/corners/20261017-194832-49d005c/klt-sim-report.json",
-          "rows": [
-            "receiver-thresholds"
-          ],
-          "status": "met",
-          "reason": null
-        },
-        {
-          "citation": "sim/se-receiver-dm-thresholds/corners/20261017-195101-49d005c/klt-sim-report.json",
-          "rows": [
-            "receiver-thresholds"
+            "differential-receiver-thresholds"
           ],
           "status": "met",
           "reason": null
@@ -438,76 +414,22 @@
           "reason": null
         }
       ],
-      "row_coverage": {
+      "detail": {
         "failed_rows": [],
-        "uncovered_rows": [],
+        "uncovered_rows": [
+          "single-ended-receiver-thresholds"
+        ],
         "declared_gaps": [],
         "unratified_rows": [],
         "row_sources": {
           "crossover-voltage": "asserted",
+          "differential-receiver-thresholds": "asserted",
           "dplus-pullup-tolerance": "asserted",
           "driver-output-timing-jitter": "asserted",
           "full-speed-signal-quality": "asserted",
-          "receiver-thresholds": "asserted",
           "rise-fall-time": "asserted"
         }
-      },
-      "citations": [
-        {
-          "file": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:b2c9f7c1d1929d1ef5c565af05e02b2c3aed4b4f58a9c4f6c71d9b662705010f",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/se-receiver-dp-thresholds/corners/20261017-194832-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:e2bc46b198a89e4491786e41ec7d4c9159f5dab3f3868e1b306e238cda098356",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/se-receiver-dm-thresholds/corners/20261017-195101-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:b0988f01d988afeca4f7a7cde6ba8427e91e597802cf638492405cd6efd756d7",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/driver-signal-quality/corners/20261015-104027-d109790/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:c161b5ca6660d1af9b26ec2c490aeca2250f85a85609b14030fb3d493c35158a",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/dplus-pullup-tolerance/corners/20261017-195431-49d005c/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:877644331d5721bb3ab265b6d6420e0e2773a2b06499c1de17901195b654511e",
-          "input_verified": null,
-          "exit_status": 0
-        },
-        {
-          "file": "sim/driver-jitter/corners/20261229-134323-735cb87/klt-sim-report.json",
-          "command": null,
-          "kind": "sim",
-          "check_status": "pass",
-          "content_hash": "sha256:f3fbe96c8ac58578c88998b0aef204a50e42e4ed64c5a7cab20d078dd9a54afa",
-          "input_verified": null,
-          "exit_status": 0
-        }
-      ]
+      }
     },
     {
       "tier": "T1",
@@ -727,211 +649,40 @@
         "**Add the missing statistical row(s)** to the block's spec through a decision record the operator ratifies, then supply Monte Carlo evidence (`klt yield`) for them. Where the PDK has no mismatch models, assumed mismatch is acceptable, labelled as such in the evidence.",
         "**Declare item 6 a gap** for the analog partition. The digital partition of the same block may still use `not_applicable`. **Several statistical rows, only some evidenced** (issue #2908): item 6 is a claim about *every* statistical row, so a manifest may declare the row set under `spec_rows.\"6\"` and cite one `klt yield` report per row set (`rows` on each citation). Item 6 grades `met` only when every declared row is covered by a passing citation against a ratified target. A row with no citation (`uncovered_rows`), a row declared a `gap` because no evidence can exist yet (`declared_gaps`), or a row declared `ratified: false` (`unratified_rows`, evidence against a proposed limit is provisional) grades `unmet` / `partial_coverage`, never `met`. Without a declaration the item grades as before; a `not_applicable` entry contradicts a declared row set and is `invalid_evidence`."
       ],
-      "status": "met",
-      "reason": null,
+      "status": "unmet",
+      "reason": "partial_coverage",
       "graded_by_build": true,
-      "citation": {
-        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json",
-        "command": null,
-        "kind": "yield",
-        "check_status": "reported",
-        "content_hash": null,
-        "input_verified": null,
-        "exit_status": 0,
-        "content_hash_unresolved": {
-          "samples": "samples.json",
-          "searched": [
-            "sim/diff-receiver-mc/results/20261105-n100-regrade/samples.json",
-            "samples.json"
-          ]
-        },
-        "yield_campaign": {
-          "sample_size": "sufficient",
-          "undersized_measurements": [],
-          "negative_control": "detected",
-          "measurements_without_negative_control": [],
-          "undetected_negative_controls": [],
-          "not_applicable_negative_controls": []
-        }
-      },
+      "citation": null,
       "citations_graded": [
         {
           "citation": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json",
+          "rows": [
+            "differential-receiver-thresholds"
+          ],
           "status": "met",
           "reason": null
         },
         {
           "citation": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-neg.json",
-          "status": "met",
-          "reason": null
-        },
-        {
-          "citation": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-pos.json",
-          "status": "met",
-          "reason": null
-        },
-        {
-          "citation": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-neg.json",
-          "status": "met",
-          "reason": null
-        },
-        {
-          "citation": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-pos.json",
-          "status": "met",
-          "reason": null
-        },
-        {
-          "citation": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-neg.json",
+          "rows": [
+            "differential-receiver-thresholds"
+          ],
           "status": "met",
           "reason": null
         }
       ],
-      "citations": [
-        {
-          "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json",
-          "command": null,
-          "kind": "yield",
-          "check_status": "reported",
-          "content_hash": null,
-          "input_verified": null,
-          "exit_status": 0,
-          "content_hash_unresolved": {
-            "samples": "samples.json",
-            "searched": [
-              "sim/diff-receiver-mc/results/20261105-n100-regrade/samples.json",
-              "samples.json"
-            ]
-          },
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
-        },
-        {
-          "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-neg.json",
-          "command": null,
-          "kind": "yield",
-          "check_status": "reported",
-          "content_hash": null,
-          "input_verified": null,
-          "exit_status": 0,
-          "content_hash_unresolved": {
-            "samples": "samples_neg.json",
-            "searched": [
-              "sim/diff-receiver-mc/results/20261105-n100-regrade/samples_neg.json",
-              "samples_neg.json"
-            ]
-          },
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
-        },
-        {
-          "file": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-pos.json",
-          "command": null,
-          "kind": "yield",
-          "check_status": "reported",
-          "content_hash": null,
-          "input_verified": null,
-          "exit_status": 0,
-          "content_hash_unresolved": {
-            "samples": "samples-pos.json",
-            "searched": [
-              "sim/se-receiver-mc/results/20261105-n100/dp/samples-pos.json",
-              "samples-pos.json"
-            ]
-          },
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
-        },
-        {
-          "file": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-neg.json",
-          "command": null,
-          "kind": "yield",
-          "check_status": "reported",
-          "content_hash": null,
-          "input_verified": null,
-          "exit_status": 0,
-          "content_hash_unresolved": {
-            "samples": "samples-neg.json",
-            "searched": [
-              "sim/se-receiver-mc/results/20261105-n100/dp/samples-neg.json",
-              "samples-neg.json"
-            ]
-          },
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
-        },
-        {
-          "file": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-pos.json",
-          "command": null,
-          "kind": "yield",
-          "check_status": "reported",
-          "content_hash": null,
-          "input_verified": null,
-          "exit_status": 0,
-          "content_hash_unresolved": {
-            "samples": "samples-pos.json",
-            "searched": [
-              "sim/se-receiver-mc/results/20261105-n100/dm/samples-pos.json",
-              "samples-pos.json"
-            ]
-          },
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
-        },
-        {
-          "file": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-neg.json",
-          "command": null,
-          "kind": "yield",
-          "check_status": "reported",
-          "content_hash": null,
-          "input_verified": null,
-          "exit_status": 0,
-          "content_hash_unresolved": {
-            "samples": "samples-neg.json",
-            "searched": [
-              "sim/se-receiver-mc/results/20261105-n100/dm/samples-neg.json",
-              "samples-neg.json"
-            ]
-          },
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
+      "detail": {
+        "failed_rows": [],
+        "uncovered_rows": [
+          "single-ended-receiver-vil",
+          "single-ended-receiver-vih"
+        ],
+        "declared_gaps": [],
+        "unratified_rows": [],
+        "row_sources": {
+          "differential-receiver-thresholds": "asserted"
         }
-      ]
+      }
     },
     {
       "tier": "T1",
@@ -1028,7 +779,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:be7adf60092d9182f99253668869e0ea1f789d93eca0db2ff60ba355236c8274",
+        "content_hash": "sha256:bb64be6cd7ca8ee91b2630b1518369b93845ef4e5d3bd8083f7c22c76d9db36b",
         "input_verified": true,
         "exit_status": 0,
         "attestation": {
@@ -1051,7 +802,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:be7adf60092d9182f99253668869e0ea1f789d93eca0db2ff60ba355236c8274",
+        "content_hash": "sha256:bb64be6cd7ca8ee91b2630b1518369b93845ef4e5d3bd8083f7c22c76d9db36b",
         "input_verified": true,
         "exit_status": 0,
         "attestation": {
@@ -1074,7 +825,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:92030e09e1c743da943ee632def01f23963ea74d83171f88d54ff825ebf514eb",
+        "content_hash": "sha256:ae73b5487f39fff3a7e95a28de1fdec7fc37b2ac03264db434ba6e6cc29b431d",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1083,7 +834,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:92030e09e1c743da943ee632def01f23963ea74d83171f88d54ff825ebf514eb",
+          "content_hash": "sha256:ae73b5487f39fff3a7e95a28de1fdec7fc37b2ac03264db434ba6e6cc29b431d",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 9 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -1105,7 +856,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:92030e09e1c743da943ee632def01f23963ea74d83171f88d54ff825ebf514eb",
+        "content_hash": "sha256:ae73b5487f39fff3a7e95a28de1fdec7fc37b2ac03264db434ba6e6cc29b431d",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1114,7 +865,7 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:92030e09e1c743da943ee632def01f23963ea74d83171f88d54ff825ebf514eb",
+          "content_hash": "sha256:ae73b5487f39fff3a7e95a28de1fdec7fc37b2ac03264db434ba6e6cc29b431d",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 9 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
@@ -1136,7 +887,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:69089be0f86faa3176498944bf6bdf005aed30a75404390446d9bf0bb94cf7d1",
+        "content_hash": "sha256:df19aee944f77789f1c6f2890c18f4b3712212ca04fadad3e0a8e8f3c710604b",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1145,7 +896,7 @@
             "path": "signoff/evidence/inventory-repo-hygiene.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:69089be0f86faa3176498944bf6bdf005aed30a75404390446d9bf0bb94cf7d1",
+          "content_hash": "sha256:df19aee944f77789f1c6f2890c18f4b3712212ca04fadad3e0a8e8f3c710604b",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 10 (Repo hygiene): .github/workflows/ci.yml, LICENSE, README.md, docs/environment-setup.md, package.json, spec/usb2-device-phy.md with the stated assertions. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-repo-hygiene.json"
@@ -1167,7 +918,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:69089be0f86faa3176498944bf6bdf005aed30a75404390446d9bf0bb94cf7d1",
+        "content_hash": "sha256:df19aee944f77789f1c6f2890c18f4b3712212ca04fadad3e0a8e8f3c710604b",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1176,7 +927,7 @@
             "path": "signoff/evidence/inventory-repo-hygiene.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:69089be0f86faa3176498944bf6bdf005aed30a75404390446d9bf0bb94cf7d1",
+          "content_hash": "sha256:df19aee944f77789f1c6f2890c18f4b3712212ca04fadad3e0a8e8f3c710604b",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 10 (Repo hygiene): .github/workflows/ci.yml, LICENSE, README.md, docs/environment-setup.md, package.json, spec/usb2-device-phy.md with the stated assertions. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-repo-hygiene.json"

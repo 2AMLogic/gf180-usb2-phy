@@ -186,44 +186,29 @@ hashes reproduce.
 > *geometric* equivalence — was closed as already provided by `klt diff`
 > (`2AMLogic/klayout-tools#5489`).
 
-### Extracted netlists (2026-11-17, issue #51; driver re-extracted 2026-12-07, issue #484)
+### Extracted netlists
 
-**The netlists under `layout/analog/extracted/` are the pinned klt's
-extraction of the streams committed today, byte for byte** (see
-`verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md`
-for `differential_driver`, `dplus_pullup`, `se_receiver_dm` and
-`se_receiver_dp`, and the [counted-delivery extraction recheck](../verification/records/analog-extraction/records/20261222-161628-4651e07e.md)
-for `differential_receiver`). The `differential_driver` pair is
-new with issue #484 — an extraction of the re-routed stream — and the three
-driver `sim/` records were re-run on it, as was the shared-pad-bus record on
-the regenerated composite (`layout/analog/extracted/shared_pad_dut_extracted.spice`,
-`20261207-014325-684912b`); the other four blocks' netlists and
-records are those of the 2026-11-17 run (issue #51), whose klt 0.9.0-era
-streams the pinned klt is shown to extract identically and `klt diff` shows
-are shape-equivalent to the committed streams. T1 item `7.analog` still
-reads `unmet`/`no_evidence` in `manifests/t1-signoff-report.json`: it takes
-a `klt pex` report per block, and none is citable.
+At klt 0.9.2 the `gf180mcu` deck reproduces the four committed parasitic
+netlists byte for byte. Each has a port-reordered twin under
+`layout/analog/extracted/` for the positional calls in the SPICE benches.
+Only the `.SUBCKT` port list differs between the two forms.
+[Four-block extraction record](../verification/records/analog-extraction/records/20261229-070305-f82e239b.md)
 
-`layout/analog/extracted/` holds a parasitic-annotated extraction of every
-analog block (`klt extract --parasitics`, klt 0.9.0 for the four blocks of
-issue #51 and klt 0.9.2 for the driver, deck `gf180mcu`),
-each as written plus a **port-reordered twin**: klt's `.SUBCKT` port order
-differs from `design/netlist/`'s, and every `sim/` testbench instantiates
-the DUT positionally, so the as-written file either errors the harness leg
-or returns confidently wrong numbers (e.g. `dplus_pullup` "measures" a
-5.8e59 Ω pull-up). The twin differs from the as-written file in that one
-`.SUBCKT` line only. The four-block extraction is recorded in
-`verification/records/analog-extraction/records/20261229-070305-f82e239b.md`
-(`differential_receiver`'s earlier probe:
-`20261115-180500-5279711.md`), and
-`layout/analog/extracted/shared_pad_dut_extracted.spice` is the composite
-post-layout DUT for the shared-pad-bus testbench, mirroring the schematic
-composite. `receivers_dut_extracted.spice` is the same kind of
-composite for the receiver-skew bench, with one definition shared by the D+
-and D− instances and one differential receiver definition
-(issue #573; a unit test pins it to the committed extractions). Before DR-0013, every analog
+The shared-pad bench instantiates the `se_receiver` in
+`shared_pad_dut_extracted.spice` once on D+ and once on D−. The December 7
+45-corner skew measurement used a five-cell composite and a bench that
+instantiated each former receiver by name. Its DUT and bench SHA-256 prefixes are
+`39c53022` and `db033733`. The four-cell composite and its bench hash to
+`e25b615c` and `43c6a3fb`. The default RX phase budget needs a new
+shared-pad measurement with those inputs. [December 7 shared-pad record](../sim/shared-pad-bus/records/20261207-014325-684912b.md)
+
+The receiver-skew bench likewise uses one single-ended definition and one
+differential definition in `receivers_dut_extracted.spice` (#573). T1
+item `7.analog` still lacks the per-block `klt pex` reports it requires.
+
+Before DR-0013, every analog
 `sim/` row was re-run at the full 45-corner matrix
-on these netlists (issue #51): the receiver and pull-up rows pass at the
+on the November extractions (issue #51): the receiver and pull-up rows passed at the
 unchanged limits, and the driver §6 rows **failed post-layout on that
 routing** — 27.7–33.0 ns edges against the 4–20 ns limits, crossover outside
 1.3–2.0 V at 29/45 corners — root-caused by netlist bisection (same record)

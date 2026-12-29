@@ -530,6 +530,10 @@
       "sha256": "sha256:c7244fa534f4cdb7031c78f5f107ab7ffcc4d0ef3006c7e6c1e292763b68c5b3"
     },
     {
+      "path": "sim/tests/test_receiver_signoff.py",
+      "sha256": "sha256:bb45a06bf801f661f8087734ec419af27d28772ca5ea15ac4f1324811c3cd88b"
+    },
+    {
       "path": "sim/tests/test_receiver_skew_summary.py",
       "sha256": "sha256:563b1c9b6b30da3838e79cbd3276c8ec86af25a2ac67f1676f70c4ad6360b939"
     },
@@ -539,7 +543,7 @@
     },
     {
       "path": "sim/tests/test_shared_pad_dut.py",
-      "sha256": "sha256:556791c44078cb23ca79d2ddb909fcfb9fa1773def70ef2af1f6389d3cd6b3c3"
+      "sha256": "sha256:da36e805c571d94ddaeeeab745d31c6d8f0c7d8d2ca7b7cb3be46f53b9f9c3f8"
     }
   ],
   "dirs_without_testbench": {
