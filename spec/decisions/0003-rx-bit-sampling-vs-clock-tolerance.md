@@ -7,7 +7,7 @@
   candidates and open gates ("Gates before any RTL"), and the ratified
   spec and the RTL are unchanged by this record.
 - **Date**: 2026-10-08 (raised); 2026-12-07 (revised, issue #126);
-  2026-12-24 (gate 1 budget added, issue #572)
+  2026-12-24 (gate 1 budget added, issue #572); 2026-12-29 (gate 1 sweep, issue #609)
 - **Raised by**: Builder agent, issue #108; revised by Builder agent,
   issue #126; gate 1 budget added by Builder agent, issue #572
 - **Evidence**:
@@ -18,7 +18,10 @@
     (issue #123). [`20261009-123738-05087d5`](../../verification/records/utmi-framing-functional/records/20261009-123738-05087d5.md)
     is the original experiment.
   - [Shared-pad bus record `20261207-014325-684912b`](../../sim/shared-pad-bus/records/20261207-014325-684912b.md)
-    (issue #572): receiver delays that the checked gate 1 budget reads.
+    (issue #572), the single-stimulus baseline.
+  - [Gate 1 receiver timing and SYNC results](../../verification/rx-gate1.md)
+    (issue #609), including the extracted #573 sweep and the proposed
+    DR-0004 decision 4 wording. Gate 1 is open.
 - **Affects (once ratified and implemented)**: `spec/usb2-device-phy.md`
   §3 (single 12 MHz clock) and §7 (reference clock), the pin table in
   DR-0004, `rtl/usb_utmi_phy.v`, `rtl/usb_sync_detector.v` (header
@@ -185,10 +188,9 @@ detection uncertainty, has enough margin at 4x.
 At 4x the modeled margin is 19.83 ns after the 1.0 ns clock allowance,
 already 0.17 ns short of the Table 7-4 consecutive-transition budget
 before acquisition drift or input skew. At 6x (72 MHz), the same model
-gives 26.78 ns before acquisition drift. The checked budget below
-("Gate 1 phase-error budget, checked") gives -7.22 ns at 4x and -0.28 ns
-at 6x with the largest recorded receiver skew. The 6x margin changes sign
-with the recorded edge history, so that candidate remains unresolved.
+gives 26.78 ns before acquisition drift. The #573 crossover sweep gives an 8.76 ns RXD delay
+asymmetry. Both 4x and 6x miss Table 7-4's consecutive-edge margin at the
+opposing host/device endpoints. See the [gate 1 results](../../verification/rx-gate1.md).
 The first-bit SYNC distortion (±25 ns, five hubs) moves only
 the idle-to-K edge (§7.1.7.4.1, printed p. 151; §7.1.14.1, pp. 162–163,
 which advises synchronizing on later SYNC bits). Delaying only SOP by
@@ -359,6 +361,10 @@ and [TI SPRAAT5A, FS15/FS17/FS18](https://www.ti.com/lit/an/spraat5a/spraat5a.pd
 
 ## Gate 1 phase-error budget, checked (issue #572)
 
+This section records the December 7 shared-pad measurement and its historical
+budget. The [#609 comparison and acquisition sweep](../../verification/rx-gate1.md)
+uses #573 as the default input and gives the current gate 1 result.
+
 [`scripts/rx_phase_budget.py`](../../scripts/rx_phase_budget.py) computes the
 budget above with the receiver skew read from a committed record, and
 [`scripts/test_rx_phase_budget.py`](../../scripts/test_rx_phase_budget.py)
@@ -377,8 +383,8 @@ the input synchronizer sees it. The early margin is `d` ticks after the
 reference edge and the late margin is `N - d - u` ticks before the next bit
 boundary. A both-edges scheme also loses the duty-cycle allowance from both
 sides. The 1.0 ns S1 allowance comes off both sides once: the interval
-limit's one-tick window is the cycle-to-cycle limit, so the two limits are
-not added. Receiver skew comes off the late side only, because the
+limit bounds displacement over the entire window. Adjacent-period change
+has a separate limit. Receiver skew comes off the late side only, because the
 reference edge opens the eye and the next transition closes it sooner or
 later by the difference between the two polarities' receiver delays. The
 shorter cell loses that difference whichever polarity it is, so the term is
@@ -558,9 +564,8 @@ not evidence for or against any candidate above.
   on-die clock tree, which the both-edges row also pays for, is not
   characterized.
 
-Reproduce with `python3 scripts/rx_phase_budget.py` (`--json` for
-machine-readable output, `--skew-record` to point at a later record such as
-#573's, `--duty-allowance-ns` to override the both-edges row's limit).
+Reproduce the #572 rows with
+`python3 scripts/rx_phase_budget.py --skew-record sim/shared-pad-bus/records/20261207-014325-684912b.md`.
 
 ## Faster-clock source, owner and UTMI relationship (proposed)
 
@@ -953,15 +958,11 @@ by that sign-off, with a decision record saying why.
    pair reads 1/1), and settle the DR-0004 decision 4 amendment that makes
    `rxd` a digital input. Include the S1 frequency tolerance and both jitter
    limits. Select the rate and S1 divider only if the combined budget
-   closes for the relevant transition patterns. The phase-error part of
-   this gate is computed by `scripts/rx_phase_budget.py` (issue #572), with
-   the proposed duty-cycle limit for a both-edges scheme; see
-   "Gate 1 phase-error budget, checked" above. At the larger observed skew,
-   4x misses, 6x is unresolved across the two observations, and the three
-   faster tick rates meet the steady-state budget provisionally. Eight
-   ticks from both edges of 48 MHz leave 1.04 ns less steady-state
-   margin than 8x at 96 MHz. First-K recognition awaits validation of the
-   acquisition rule.
+   closes for the relevant transition patterns. The [gate 1 evidence](../../verification/rx-gate1.md) gives
+   the four endpoint comparisons, tested SYNC rule, receiver input and
+   mismatch coverage, and evidence for DR-0004 review. The checked
+   rule admits recovery failures even at rates with positive steady-state
+   margin. The rate and divider remain open.
 
    Set an acceptable system rate (events per operating hour) for any of the
    three input chains (`rxd`, `rxdp`, `rxdm`) to deliver a transition later

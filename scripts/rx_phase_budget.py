@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Receive phase-error budget for DR-0003 gate 1 (issue #572).
+"""Receive phase-error budget for DR-0003 gate 1 (issues #572 and #609).
 
 DR-0003's "Phase-error budget" is a hand analysis with the receiver skew
 left out. This script computes the budget from a committed skew record so
@@ -15,15 +15,15 @@ synchronizer sees it. With `T_f` the fast-clock period:
     early margin  E = d * T_f              strobe after the reference edge
     late margin   L = (N - d - u) * T_f    strobe before the next boundary
 
-The S1 clock allowance (1.0 ns, once: the interval-error limit's one-tick
-window is the cycle-to-cycle limit) comes off both sides. Receiver skew comes
+The S1 clock allowance (1.0 ns, once: the interval bound covers
+the strobe displacement) comes off both sides. Receiver skew comes
 off the late side only, because the reference edge opens the eye and the
 next transition closes it sooner or later by the difference between the two
 polarities' receiver delays. Whichever polarity has the shorter bit cell loses
 that difference, so for a J/K source of RXD the term is the magnitude
 `abs(fall - rise)`, never the signed value.
 
-Three accountings, none of which subtracts a term twice:
+Clock accountings:
 
     table-7-4       USB 2.0 Table 7-4 limits in the receiver's time base
                     (+/-20 ns consecutive, +/-12 ns paired). Source jitter,
@@ -35,8 +35,11 @@ Three accountings, none of which subtracts a term twice:
                     resynchronization interval, modeled explicitly. The
                     interval is 7 UI for both patterns: a rule that
                     re-centers on every transition never free-runs 14 UI.
-    stress          DR-0003's two-clock stress grid: a frequency-only
-                    residual, not a USB limit.
+    split-clock     Remove Table 7-4's source and destination frequency
+                    shares, then apply the actual relative drift once.
+                    Report all three comparisons at both host and both
+                    two-clock stress endpoints for the #573 sweep. Retain
+                    the historical frequency-only residuals for #572.
 
 How each skew term enters, for a J/K source of RXD (DR-0003's proposal):
 
@@ -73,10 +76,14 @@ import re
 import sys
 from dataclasses import dataclass
 from fractions import Fraction
+from math import isfinite
 from pathlib import Path
 
+from rx_receiver_sweep import BudgetInputError, ReceiverSweep, reduce_sweep
+
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SKEW_RECORD = "sim/shared-pad-bus/records/20261207-014325-684912b.md"
+DEFAULT_SKEW_RECORD = "sim/receiver-skew/records/20261224-132401-f4194dc.md"
+SHARED_PAD_RECORD = "sim/shared-pad-bus/records/20261207-014325-684912b.md"
 DEFAULT_MATRIX = (
     "verification/records/utmi-framing-functional/artifacts/"
     "20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json"
@@ -91,10 +98,6 @@ HOST_ENDPOINT_RATIOS = (
     (1 - Fraction(HOST_PPM, 10**6)) / (1 + Fraction(FS_FUNCTION_PPM, 10**6)),
 )
 STRESS_RATIOS = (Fraction(401, 399), Fraction(399, 401))
-
-
-class BudgetInputError(Exception):
-    """An input is missing, unreadable or inconsistent; never a fallback."""
 
 
 @dataclass(frozen=True)
@@ -176,10 +179,10 @@ def clock_allowance_ns(t: dict[str, Term]) -> float:
     """The S1 allowance, deducted once.
 
     DR-0003 requires `abs(t[i+k] - t[i] - k*T_fast) <= 1.0 ns` for every
-    window of 1 to 7*N ticks; the one-tick window is the cycle-to-cycle
-    limit, so the interval limit already contains it.
+    window of 1 to 7*N ticks; interval error bounds displacement directly. The
+    separate adjacent-period-change limit does not add a second displacement.
     """
-    return max(t["s1_jitter_cycle_ns"].value, t["s1_jitter_interval_ns"].value)
+    return t["s1_jitter_interval_ns"].value
 
 
 def duty_allowance_from_limit_ns(reference_mhz: float, t: dict[str, Term]) -> float:
@@ -221,7 +224,7 @@ class Skew:
     conditions: dict[str, object]
     rxd_asymmetry_max: float
     rxd_asymmetry_corner: str
-    rxd_asymmetry_comparison_max: float
+    rxd_asymmetry_comparison_max: float | None
     false_se1_jk_max: float
     false_se1_jk_corner: str
     false_se1_kj_max: float
@@ -232,9 +235,10 @@ class Skew:
     se_settle_after_rxd_jk_corner: str
     se_settle_after_rxd_kj_max: float
     se_settle_after_rxd_kj_corner: str
-    se0_from_j: tuple[float, float]
-    se0_from_k: tuple[float, float]
+    se0_from_j: tuple[float, float] | None
+    se0_from_k: tuple[float, float] | None
     provisional_reasons: tuple[str, ...]
+    sweep: ReceiverSweep | None = None
 
 
 def _sha256(path: Path) -> str:
@@ -361,7 +365,11 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
                 f"record {record.group(1)} says {want}")
 
     names, rows = _parse_markdown_table(text, path)
-    missing = [c for c in REQUIRED_COLUMNS if c not in names]
+    if len(set(names)) != len(names):
+        raise BudgetInputError(f"{path}: duplicate result table columns")
+    is_sweep = any(name.startswith("dly_rxd_") for name in names)
+    required = ("pass/fail",) if is_sweep else REQUIRED_COLUMNS
+    missing = [c for c in required if c not in names]
     if missing:
         raise BudgetInputError(f"{path}: result table lacks columns {missing}")
     idx = {n: i for i, n in enumerate(names)}
@@ -374,6 +382,33 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
                 f"{path}: corner {row[0]} is not PASS, so its skew is not "
                 "usable")
     corners = [row[0] for row in rows]
+
+    provenance = {"record_id": record.group(1), "source": str(record_path),
+                  "netlist_kind": netlist_kind, "dut_path": dut_rel, "dut_sha256": dut_sha,
+                  "testbench_path": tb_rel, "testbench_sha256": tb_sha, "n_corners": len(corners)}
+    if is_sweep:
+        sweep = reduce_sweep(names, rows)
+        bounds = sweep.bounds
+        asym = max(bounds["rxd_fall_minus_rise"], key=lambda b: abs(b.ns))
+        jk_lo, jk_hi = bounds["se_overlap_jk"]
+        kj_lo, kj_hi = bounds["se_overlap_kj"]
+        low = min((jk_lo, kj_lo), key=lambda b: b.ns)
+        jk_last = bounds["se_settle_jk"][1]
+        kj_last = bounds["se_settle_kj"][1]
+        return Skew(**provenance, sweep=sweep, conditions=_corner_grid(text, path),
+                    rxd_asymmetry_max=abs(asym.ns), rxd_asymmetry_corner=asym.corner,
+                    rxd_asymmetry_comparison_max=None,
+                    false_se1_jk_max=max(0, jk_hi.ns), false_se1_jk_corner=jk_hi.corner,
+                    false_se1_kj_max=max(0, kj_hi.ns), false_se1_kj_corner=kj_hi.corner,
+                    false_se0_max=max(0, -low.ns), false_se0_corner=low.corner if low.ns < 0 else "",
+                    se_settle_after_rxd_jk_max=jk_last.ns, se_settle_after_rxd_jk_corner=jk_last.corner,
+                    se_settle_after_rxd_kj_max=kj_last.ns, se_settle_after_rxd_kj_corner=kj_last.corner,
+                    se0_from_j=None, se0_from_k=None,
+                    provisional_reasons=(
+                        ("The #573 sweep measures VDD/2 crossings at the input-envelope endpoints. "
+                         "Joint receiver timing under mismatch and genuine EOP are unmeasured."),
+                        ("Two-tick detection and the S1 jitter and duty limits remain assumptions. "
+                         "See the gate 1 evidence for the SYNC sweep and remaining inputs.")))
 
     def col(name: str) -> list[float]:
         try:
@@ -445,10 +480,7 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
         "analog partition needs for T1 item 6",
     )
     return Skew(
-        record_id=record.group(1), source=str(record_path),
-        netlist_kind=netlist_kind, dut_path=dut_rel, dut_sha256=dut_sha,
-        testbench_path=tb_rel, testbench_sha256=tb_sha,
-        n_corners=len(corners), conditions=conditions,
+        **provenance, conditions=conditions,
         rxd_asymmetry_max=metrics["rxd_asymmetry"]["max"],
         rxd_asymmetry_corner=metrics["rxd_asymmetry"]["max_corner"],
         rxd_asymmetry_comparison_max=min(max(asymmetry_a), max(asymmetry_b)),
@@ -544,6 +576,69 @@ class Budget:
         return self.bit_budget_margin_ns >= 0
 
 
+def sweep_duty_ns(cand, d, reference_mhz, t, override):
+    if not cand.needs_duty_cycle_limit:
+        return 0.0
+    if override is not None:
+        return override
+    # A fall can move on *both* ends of a falling-to-falling interval.
+    # Rising-edge interval error bounds the difference of ideal midpoints
+    # too (each midpoint is the average of its two rising edges).
+    duty_fraction = duty_allowance_from_limit_ns(reference_mhz, t) * reference_mhz / 1000
+    longest_period = 1000 / reference_mhz + t["s1_jitter_interval_ns"].value
+    # For odd spans one endpoint is a rising edge. For even spans both
+    # endpoints can fall. Bound the shortest and longest strobe spans.
+    moved_ends = max(1 if span % 2 else 2 for span in (d, d + cand.u))
+    return moved_ends * duty_fraction * longest_period
+
+
+def clock_endpoints():
+    for grid, source_ppm in (("host", HOST_PPM), ("stress", FS_FUNCTION_PPM)):
+        for sign in (1, -1):
+            source = 1 + sign * Fraction(source_ppm, 10**6)
+            receiver = 1 - sign * Fraction(DEVICE_PPM, 10**6)
+            yield grid, source, receiver
+
+
+def endpoint_budgets(budget, t, duty_override=None):
+    """Opposing endpoints in physical ns. Reset at each edge (at most 7 UI)."""
+    cand = budget.candidate
+    ui = t["ui_ns"].value
+    result = []
+
+    def window(early, late, drift):
+        # Worst over zero through horizon from the last reset: a later
+        # boundary costs early margin, an earlier one costs late.
+        return min(early - max(0, drift), late + min(0, drift))
+
+    for grid, source, receiver in clock_endpoints():
+        source_ui, receiver_ui = ui / float(source), ui / float(receiver)
+        tick = receiver_ui / cand.ticks
+        duty = sweep_duty_ns(cand, budget.d, cand.reference_mhz * float(receiver), t, duty_override)
+        early = budget.d * tick - budget.clock_allowance_ns - duty
+        late = ((cand.ticks - budget.d - cand.u) * tick - budget.clock_allowance_ns
+                - duty - budget.asymmetry_ns)
+        horizon = t["free_run_ui"].value
+        dest_drift = horizon * (ui - receiver_ui)
+        relative_drift = horizon * (source_ui - receiver_ui)
+
+        row = {"grid": grid, "source_over_receiver": str(source / receiver),
+               "signed_drift_7ui_ns": relative_drift, "duty_ns": duty}
+        for pattern in ("consecutive", "paired"):
+            total = t[f"t74_{pattern}_ns"].value
+            line = t[f"tjr_{pattern}_ns"].value
+            # Table 7-4 allocates equal source and destination frequency
+            # contributions. Remove the source share from Table 7-9
+            # before inserting both actual clocks in the split check.
+            source_share = t[f"t74_dest_{pattern}_ns"].value
+            row[pattern] = {
+                "table74_ns": window(early, late, 0) - total,
+                "line_envelope_ns": window(early, late, dest_drift) - line,
+                "split_clock_ns": window(early, late, relative_drift) - (line - source_share)}
+        result.append(row)
+    return result
+
+
 def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
                duty_allowance_ns: float | None = None,
                extra_late_skew_ns: float = 0.0) -> Budget:
@@ -554,7 +649,9 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
         raise BudgetInputError(f"{cand.key}: d = {d} is outside 1..{cand.ticks - cand.u}")
     # Only a both-edges scheme samples on the edge whose position the duty
     # cycle moves. `duty_allowance_ns` overrides the proposed S1 limit.
-    if not cand.needs_duty_cycle_limit:
+    if skew.sweep:
+        duty = sweep_duty_ns(cand, d, cand.reference_mhz, t, duty_allowance_ns)
+    elif not cand.needs_duty_cycle_limit:
         duty = 0.0
     elif duty_allowance_ns is None:
         duty = duty_allowance_from_limit_ns(cand.reference_mhz, t)
@@ -583,7 +680,9 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
         stress_residual_ns=(worst - drift_ui * abs(_rel_ppm(STRESS_RATIOS[0])) * 1e-6),
         endpoint_residual_ns=(worst - drift_ui * abs(_rel_ppm(HOST_ENDPOINT_RATIOS[0])) * 1e-6),
         first_k_margin_ns=late_net - t["first_bit_distortion_ns"].value,
-        first_k_rule=("SOP-only sensitivity: move the opening J-to-K edge, "
+        first_k_rule=("SOP-only sensitivity. For first-K detection and recovery from the "
+                      "closing K-to-J edge run scripts/rx_sync_acquisition.py." if skew.sweep else
+                      "SOP-only sensitivity: move the opening J-to-K edge, "
                       "hold the closing K-to-J edge nominal, and charge RXD "
                       "asymmetry and the S1 jitter and duty allowances. "
                       "Table 7-4 measures consecutive intervals from the "
@@ -834,18 +933,28 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
     verdicts = {}
     bit_closing, unresolved, not_closing = [], [], []
     comparison_margins = {}
-    comparison_skew = dataclasses.replace(
-        skew, rxd_asymmetry_max=skew.rxd_asymmetry_comparison_max)
+    all_endpoints = {}
     for cand in CANDIDATES:
         d = choose_d(cand, skew, t, duty_allowance_ns)
         budget = budget_for(cand, d, skew, t, duty_allowance_ns)
-        comparison = budget_for(cand, d, comparison_skew, t, duty_allowance_ns)
         budgets.append(budget)
-        comparison_margins[cand.key] = comparison.table74_consecutive_ns
-        if budget.bit_budget_closes():
+        comparison_closes = False
+        if skew.rxd_asymmetry_comparison_max is not None:
+            other_skew = dataclasses.replace(skew, rxd_asymmetry_max=skew.rxd_asymmetry_comparison_max)
+            comparison = budget_for(cand, d, other_skew, t, duty_allowance_ns)
+            comparison_margins[cand.key] = comparison.table74_consecutive_ns
+            comparison_closes = comparison.bit_budget_closes()
+        closes = budget.bit_budget_closes()
+        if skew.sweep:
+            endpoints = endpoint_budgets(budget, t, duty_allowance_ns)
+            all_endpoints[cand.key] = endpoints
+            closes = closes and all(value >= 0 for row in endpoints
+                                    for pattern in ("consecutive", "paired")
+                                    for value in row[pattern].values())
+        if closes:
             bit_closing.append(cand.key)
             verdicts[cand.key] = "closes the bit budget (provisional)"
-        elif comparison.bit_budget_closes():
+        elif comparison_closes:
             unresolved.append(cand.key)
             verdicts[cand.key] = "unresolved (depends on the observed RXD delays)"
         else:
@@ -888,8 +997,10 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "se_settle_after_rxd_jk_corner": skew.se_settle_after_rxd_jk_corner,
             "se_settle_after_rxd_kj_max_ns": skew.se_settle_after_rxd_kj_max,
             "se_settle_after_rxd_kj_corner": skew.se_settle_after_rxd_kj_corner,
-            "se0_from_j_ns": list(skew.se0_from_j),
-            "se0_from_k_ns": list(skew.se0_from_k),
+            "sweep_bounds": ({k: [dataclasses.asdict(lo), dataclasses.asdict(hi)]
+                              for k, (lo, hi) in skew.sweep.bounds.items()} if skew.sweep else None),
+            "se0_from_j_ns": list(skew.se0_from_j) if skew.se0_from_j else None,
+            "se0_from_k_ns": list(skew.se0_from_k) if skew.se0_from_k else None,
             "provisional_reasons": list(skew.provisional_reasons),
         },
         "terms": {k: {"value": v.value, "unit": v.unit, "source": v.source}
@@ -899,6 +1010,7 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
         "hand_table_reproduction": hand_rows,
         "budgets": [dataclasses.asdict(b) for b in budgets],
         "budget_verdicts": verdicts,
+        "endpoint_budgets": all_endpoints,
         "comparison_table74_consecutive_ns": comparison_margins,
         "closing_bit_budget": bit_closing, "unresolved_bit_budget": unresolved,
         "not_closing": not_closing,
@@ -932,11 +1044,21 @@ def render_markdown(report: dict) -> str:
                    f"testbench `{s['testbench_path']}` sha256 "
                    f"`{s['testbench_sha256'][:16]}...`; both verified against the record.")
         c = s["conditions"]
-        out.append(f"Input conditions: host ramp {c['host_edge_ramp_ns']:g} ns linear, "
-                   f"0 to {c['host_level_v']:g} V full swing behind "
-                   f"{c['host_series_ohm']:g} ohm; pad and output crossings at "
-                   f"{c['pad_and_output_crossing']}; process {c['process']}; "
-                   f"temperature {c['temperature']}; supply {c['supply']}.")
+        if s["sweep_bounds"]:
+            out.append("Input conditions: 4 and 20 ns pad edges at 1.3 and 2.0 V crossover "
+                       "and the shared-pad repeat. Delays run from crossover to output VDD/2.")
+            out.append("")
+            out.append("| Signed measurement | minimum ns (corner, stimulus) | maximum ns (corner, stimulus) |")
+            out.append("|---|---|---|")
+            for key, ends in s["sweep_bounds"].items():
+                cells = [f"{v['ns']:.4f} (`{v['corner']}`, `{v['stimulus']}`)" for v in ends]
+                out.append(f"| {key} | {cells[0]} | {cells[1]} |")
+        else:
+            out.append(f"Input conditions: host ramp {c['host_edge_ramp_ns']:g} ns linear, "
+                       f"0 to {c['host_level_v']:g} V full swing behind "
+                       f"{c['host_series_ohm']:g} ohm; pad and output crossings at "
+                       f"{c['pad_and_output_crossing']}; process {c['process']}; "
+                       f"temperature {c['temperature']}; supply {c['supply']}.")
         out.append("")
         out.append("## Skew read from the record (ns)")
         out.append("")
@@ -957,9 +1079,10 @@ def render_markdown(report: dict) -> str:
         out.append(f"| SE pair settles after the RXD edge, K-to-J | "
                    f"{s['se_settle_after_rxd_kj_max_ns']:.2f} | `{s['se_settle_after_rxd_kj_corner']}` | "
                    "qualification |")
-        out.append(f"| SE0 at the SE outputs after the pad | J-to-SE0 {s['se0_from_j_ns'][0]:.2f} to "
-                   f"{s['se0_from_j_ns'][1]:.2f}; K-to-SE0 {s['se0_from_k_ns'][0]:.2f} to "
-                   f"{s['se0_from_k_ns'][1]:.2f} | see record | EOP qualifier (gate 3) |")
+        if s["se0_from_j_ns"] is not None:
+            out.append(f"| SE0 at the SE outputs after the pad | J-to-SE0 {s['se0_from_j_ns'][0]:.2f} to "
+                       f"{s['se0_from_j_ns'][1]:.2f}; K-to-SE0 {s['se0_from_k_ns'][0]:.2f} to "
+                       f"{s['se0_from_k_ns'][1]:.2f} | see record | EOP qualifier (gate 3) |")
         out.append("")
     out.append("## Terms")
     out.append("")
@@ -977,8 +1100,8 @@ def render_markdown(report: dict) -> str:
                "limits and only the receiver clock's drift is modeled, over 7 UI "
                "for both patterns because a rule that re-centers on every "
                "transition never free-runs 14 UI. The two S1 "
-               "jitter limits are one 1.0 ns deduction, because the interval limit's "
-               "one-tick window is the cycle-to-cycle limit.")
+               "jitter limits require separate checks. The interval limit bounds "
+               "strobe displacement directly, so only 1.0 ns is deducted.")
     out.append("")
     out.append("## Candidates (ns of margin)")
     out.append("")
@@ -1012,6 +1135,23 @@ def render_markdown(report: dict) -> str:
                "duty-cycle allowance from both. First K: "
                f"{report['first_k_rule']}")
     out.append("")
+    if report["endpoint_budgets"]:
+        out.extend(["## Opposing clock endpoints", "",
+                    ("Each cell gives consecutive / paired margin in ns. Drift is signed over "
+                    "seven UI. Table 7-4 includes both clocks. The line-envelope check "
+                    "charges Table 7-9 plus destination drift. The split check replaces the "
+                    "source frequency share (1.5 / 3 ns) with explicit source and receiver "
+                    "clocks, retaining 17 / 6 ns of non-frequency input jitter. It resets "
+                    "at every transition. Stress uses ±2500 ppm on both clocks."), "",
+                    "| candidate | grid | source / receiver | drift (ns) | Table 7-4 | line envelope | split |",
+                    "|---|---|---|---:|---:|---:|---:|"])
+        for key, rows in report["endpoint_budgets"].items():
+            for row in rows:
+                pairs = [f"{row['consecutive'][k]:+.2f} / {row['paired'][k]:+.2f}"
+                         for k in ("table74_ns", "line_envelope_ns", "split_clock_ns")]
+                out.append(f"| {key} | {row['grid']} | {row['source_over_receiver']} | "
+                           f"{row['signed_drift_7ui_ns']:+.3f} | " + " | ".join(pairs) + " |")
+        out.append("")
     out.append("## Clock generation and distribution cost")
     out.append("")
     out.append("| candidate | reference | divider | new reference vs 48 MHz | fast tick (ns) | clock-pin edges vs baseline | fast tick below archived tt critical period |")
@@ -1042,12 +1182,16 @@ def render_markdown(report: dict) -> str:
     for b in budgets:
         out.append(f"| {b['candidate']['name']} | up to {b['max_se1_samples']} |")
     out.append("")
-    out.append("The overlap measurements cover the recorded transitions. Whether "
-               "false SE0 or SE1 can affect a data strobe or UTMI LineState across "
-               "USB edge rates and crossovers remains open (#573). Genuine SE0 "
-               "onset at the single-ended outputs is a separate measurement. "
-               "An RXD edge during EOP remains unbounded because the record has "
-               "no SE0-to-RXD delay column.")
+    if s["sweep_bounds"]:
+        out.append("Both polarities and unequal SE capture are evaluated in the gate 1 "
+                   "SYNC evidence. The receiver-skew sweep contains no genuine EOP transition.")
+    else:
+        out.append("The overlap measurements cover the recorded transitions. Whether "
+                   "false SE0 or SE1 can affect a data strobe or UTMI LineState across "
+                   "USB edge rates and crossovers remains open (#573). Genuine SE0 "
+                   "onset at the single-ended outputs is a separate measurement. "
+                   "An RXD edge during EOP remains unbounded because the record has "
+                   "no SE0-to-RXD delay column.")
     out.append("")
     out.append("## DR-0003 hand table, reproduced")
     out.append("")
@@ -1103,6 +1247,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.duty_allowance_ns is not None and (
+                not isfinite(args.duty_allowance_ns) or args.duty_allowance_ns < 0):
+            raise BudgetInputError("--duty-allowance-ns must be finite and nonnegative")
         skew = zero_skew() if args.zero_skew else load_skew(Path(args.skew_record), args.root)
         t = terms()
         matrix_result, bit_model = None, None

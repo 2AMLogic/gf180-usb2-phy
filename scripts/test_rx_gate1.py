@@ -1,0 +1,139 @@
+"""Regression checks for the #573 budget inputs and the gate 1 acquisition rule."""
+
+import contextlib
+import io
+import json
+import unittest
+from fractions import Fraction
+from math import ceil
+
+import rx_phase_budget as b
+import rx_sync_acquisition as sync
+from rx_receiver_sweep import reduce_sweep
+
+
+class ReceiverSweepTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.path = b.ROOT / b.DEFAULT_SKEW_RECORD
+        cls.skew = b.load_skew(cls.path)
+        cls.columns, cls.rows = b._parse_markdown_table(cls.path.read_text(), cls.path)
+
+    def test_extrema_keep_the_pvt_point_and_both_stimuli(self):
+        lo, hi = self.skew.sweep.bounds["rxd_fall_minus_rise"]
+        self.assertAlmostEqual(hi.ns, 12.016 - 3.2601)
+        self.assertEqual((hi.corner, hi.stimulus), ("ss_-40c_2.97v", "e4_x20_jk / e4_x20_kj"))
+        self.assertAlmostEqual(lo.ns, -2.98809)
+        self.assertEqual(lo.stimulus, "e4_x13_jk / e20_x13_kj")
+        self.assertEqual(self.skew.false_se0_max, 0)
+        self.assertAlmostEqual(self.skew.false_se1_kj_max, 21.091)
+        self.assertIsNone(self.skew.se0_from_k)
+        self.assertEqual(len(self.skew.sweep.se_offsets), 450)
+
+    def test_partial_duplicate_and_corrupt_records_fail(self):
+        with self.assertRaisesRegex(b.BudgetInputError, "45 PVT"):
+            reduce_sweep(self.columns, self.rows[:-1])
+        with self.assertRaisesRegex(b.BudgetInputError, "45 PVT"):
+            reduce_sweep(self.columns, self.rows[:-1] + self.rows[:1])
+        for name, value in (("st_k2124_rxd_bit", "1"), ("st_j2421_se_code", "1"),
+                            ("sw_e4_x20_jk", "3"), ("dly_rxd_fall_e4_x20_jk_ns", "nan"),
+                            ("skew_rxd_rxdm_e4_x20_jk_ns", "n/a")):
+            row = self.rows[0].copy()
+            row[self.columns.index(name)] = value
+            with self.subTest(column=name), self.assertRaises(b.BudgetInputError):
+                reduce_sweep(self.columns, [row, *self.rows[1:]])
+
+    def test_sweep_is_the_default_and_all_four_endpoint_margins_are_reported(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(b.main(["--json", "--no-matrix"]), 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["skew"]["record_id"], self.skew.record_id)
+        rows = report["endpoint_budgets"]["8x-96mhz"]
+        self.assertEqual([Fraction(r["source_over_receiver"]) for r in rows],
+                         [*b.HOST_ENDPOINT_RATIOS, *b.STRESS_RATIOS])
+        self.assertEqual([r["grid"] for r in rows], ["host", "host", "stress", "stress"])
+        for row in rows:
+            for pattern in ("consecutive", "paired"):
+                self.assertEqual(set(row[pattern]), {"table74_ns", "line_envelope_ns", "split_clock_ns"})
+                self.assertGreater(min(row[pattern].values()), 0)
+        self.assertAlmostEqual(rows[0]["consecutive"]["table74_ns"], 1.57242, places=3)
+        self.assertAlmostEqual(rows[1]["paired"]["table74_ns"], 9.41617, places=3)
+        self.assertAlmostEqual(rows[0]["signed_drift_7ui_ns"], -1.75351, places=3)
+        # Same receiver frequency, different source. The line envelope already
+        # includes source drift. Only the split-clock check can change.
+        self.assertEqual(rows[0]["paired"]["line_envelope_ns"], rows[2]["paired"]["line_envelope_ns"])
+        self.assertLess(rows[2]["paired"]["split_clock_ns"], rows[0]["paired"]["split_clock_ns"])
+        self.assertEqual(report["not_closing"], ["4x-48mhz", "6x-72mhz"])
+        self.assertIn("Opposing clock endpoints", b.render_markdown(report))
+
+    def test_duty_error_tracks_strobe_parity_and_the_longest_allowed_period(self):
+        ddr = next(c for c in b.CANDIDATES if c.needs_duty_cycle_limit)
+        one_fall = 0.05 * (1000 / 48 + 1)
+        for delay, cost in ((3, one_fall), (2, 2 * one_fall)):
+            self.assertAlmostEqual(b.sweep_duty_ns(ddr, delay, 48, b.terms(), None), cost)
+
+
+class AcquisitionTests(unittest.TestCase):
+    def test_phase_partition_includes_coincidences_and_the_wrap(self):
+        # The ending interval includes a tick at coincidence. Either chain
+        # may still deliver it one tick later.
+        bound = Fraction(3, 8)
+        self.assertEqual(sync.phase_classes([bound, bound + 7]),
+                         [0, bound / 2, bound, (1 + bound) / 2])
+        self.assertEqual(list(sync.observed_ticks((bound, bound), bound)), [0, 1])
+        self.assertEqual(list(sync.observed_ticks((bound, bound), bound / 2)), [1, 2])
+
+    def test_edge_priority_and_single_credit_for_a_long_first_k(self):
+        self.assertFalse(sync.run_strobes(0, 1, True, 3, 8))
+        self.assertEqual(list(sync.run_strobes(0, 12, True, 3, 8)), [1])
+        self.assertEqual(list(sync.run_strobes(0, 11, False, 3, 8)), [3])
+        self.assertEqual(list(sync.run_strobes(0, 12, False, 3, 8)), [3, 11])
+
+    def test_clock_explicit_missed_sync_on_one_measured_pair(self):
+        # At SS/-40 C/2.97 V and e4_x20, keep 50% duty and zero S1 jitter.
+        # Moving every falling crossover +18 ns preserves paired intervals.
+        source_ui = sync.UI / Fraction(10005, 10000)
+        tick = sync.UI / (8 * Fraction(9975, 10000))
+        phase = Fraction(11, 50)
+        pad = [-sync.UI + 18, 0, source_ui + 18, 2 * source_ui, 3 * source_ui + 18,
+               4 * source_ui, 5 * source_ui + 18, 7 * source_ui]
+        delays = [Fraction("12.016"), Fraction("3.2601")]
+        edges = [ceil((time + delays[i % 2]) / tick - phase) for i, time in enumerate(pad)]
+        self.assertEqual(edges, [-5, 1, 11, 17, 27, 32, 43, 56])
+        levels = [(v, 1) for v in "KJKJKJ"] + [("K", 2)]
+        unbounded = [(-100, 100)] * len(sync.SYNC)
+
+        def score():
+            return sync.score_phase(levels, [[v] for v in edges], unbounded, 8, 3, True)
+
+        self.assertEqual(score()["missed_acquisitions"], 0)
+        edges[6] += 1
+        result = score()
+        self.assertEqual(result["capture_schedules"], 1)
+        self.assertEqual(result["missed_acquisitions"], 1)
+        self.assertEqual(result["recovery_error"], 1)
+        self.assertEqual(result["first_k_missed"], 0)
+
+    def test_acquisition_controls_at_nominal_timing_and_extreme_sop(self):
+        windows = {"jk": (0, 0), "kj": (0, 0)}
+        for word in (sync.SYNC, "KJKJKJKJ"):
+            result = sync.sweep_word(word, windows, sync.UI, sync.UI / 8, 3, 8,
+                                     jitter=0, distortion=25)
+            self.assertGreater(result.pop("phase_classes"), 0)
+            self.assertGreater(result.pop("capture_schedules"), 0)
+            self.assertFalse(any(result.values()))
+
+    def test_unequal_capture_can_reverse_se_order(self):
+        # RXDM rises first in analog time. If both first cross in the same
+        # sampling interval, the falling RXDP can be captured one tick sooner.
+        self.assertEqual(sync.se_code(0, "jk", dp=0, dm=1), 0)
+        self.assertEqual(sync.se_code(1, "jk", dp=0, dm=1), 1)
+        # Delaying the fall instead can leave the pair high on a strobe.
+        result = sync.exercise_se_strobes([("jk", 1, -1)], Fraction(10), d=1)
+        self.assertGreater(result["first_se1"], 0)
+        self.assertEqual(result["qualified_se0"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

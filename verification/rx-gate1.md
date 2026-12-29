@@ -1,0 +1,241 @@
+# DR-0003 gate 1 — receiver timing and SYNC acquisition
+
+**Gate 1 is open.** The extracted receivers resolve differential J/K. Three
+tick schemes have positive steady-state margins. The tested acquisition rule
+can nevertheless insert an extra strobe before a late SYNC transition.
+The joint receiver timing distribution and the system late-event bound are
+also open. No rate or S1 divider is selected. This is engineering evidence for
+[#609](https://github.com/2AMLogic/gf180-usb2-phy/issues/609).
+[#604](https://github.com/2AMLogic/gf180-usb2-phy/issues/604) tracks the
+independent-clock defect through the remaining gates and implementation.
+
+Run from the repository root with Python 3.10 or later. The first command prints each
+candidate at each endpoint, including the skew witnesses. The second emits
+the acquisition, recovery and strobe counts by candidate, ratio and stimulus.
+
+```sh
+python3 scripts/rx_phase_budget.py --no-matrix
+python3 scripts/rx_sync_acquisition.py
+python3 scripts/test_rx_gate1.py
+```
+
+The budget also accepts `--json`. Omitting `--no-matrix` replays the separate
+864-case baseline check against the current one-sample-per-bit RTL.
+[DR-0003, gate 1 and source references](../spec/decisions/0003-rx-bit-sampling-vs-clock-tolerance.md#gates-before-any-rtl)
+
+## Crossover-referenced input timing
+
+The #573 bench drives 0–3.3 V through 36 Ω per pad. It measures the time
+from the common pad crossover to each output crossing VDD/2. It exercises
+J→K and K→J on 4 and 20 ns edges (10–90%), at 1.3 and 2.0 V crossover,
+plus the simultaneous 10 ns ramp from the shared-pad bench. All three outputs
+switch in all 450 corner/transition cases. The budget verifies the extracted
+three-receiver DUT (`bec48cfb…10b788`) and bench (`673c1286…c707dd`) against
+the record. Every extremum below names its stimulus. Figure precision in the
+script reflects the recorded columns, with a 10 ps maximum simulation step.
+[Receiver-skew record and netlist provenance](../sim/receiver-skew/records/20261224-132401-f4194dc.md)
+
+| Signed time difference, ns | Minimum (corner, edge ns / crossover V, direction) | Maximum (corner, stimulus) |
+|---|---|---|
+| RXD fall delay − rise delay | −2.9881, sf/125°C/3.63 V, 4/1.3 J→K and 20/1.3 K→J | +8.7559, ss/−40°C/2.97 V, 4/2.0 both directions |
+| RXDP − RXDM | −21.0910, ss/−40°C/2.97 V, 20/2.0 K→J | +21.0584, same corner and drive, J→K |
+| RXD − RXDP | −10.0236, sf/−40°C/2.97 V, 20/2.0 J→K | +6.7201, sf/125°C/2.97 V, 20/2.0 K→J |
+| RXD − RXDM | −14.8079, ss/−40°C/2.97 V, 20/2.0 K→J | +11.6413, same corner and drive, J→K |
+
+The shorter RXD cell loses up to **8.7559 ns**. Each fall/rise comparison
+holds PVT fixed and allows the two pad stimuli to differ. The SE pair
+overlaps **high** for 2.2409–21.0910 ns. Both-low overlap on these analog
+J/K transitions is zero. The last SE edge trails RXD by up to 10.0236 ns
+on J→K or 14.8079 ns on K→J. The sampled qualifier check is below.
+Interior slew/crossover conditions, flop input thresholds and parasitics of
+a future three-chain placement remain assumptions. The older shared-pad
+DUT includes the disabled driver and pull-up and uses pad-referenced
+delays. Its genuine J/K→SE0 observations remain separate.
+[Shared-pad record](../sim/shared-pad-bus/records/20261207-014325-684912b.md)
+
+## Steady-state comparison
+
+USB 2.0 §7.1.11 gives opposing host/device frequency ratios H+
+`1.0005/0.9975` and H− `0.9995/1.0025` (the program prints their exact
+fractions 667/665 and 1999/2005). S+ `401/399` and S− `399/401` are
+engineering stress with both clocks at ±2500 ppm. With up to seven UI
+between resets, the signed source-period minus receiver-period drift in
+physical ns is −1.754, +1.747, −2.917 and +2.917 respectively.
+
+The table shows consecutive / paired **Table 7-4** margins in ns, using the
+actual S1 period at each endpoint. Each column shares the receiver frequency
+with the indicated stress case. The last two columns give the additional
+**split-clock** margins for the two stress cases. The executable table also
+reports the split-clock and **Table 7-9 line-envelope** checks for all four
+ratios.
+
+| S1 reference and tick scheme | UTMI divider | Strobe delay `d` (ticks) | H+ and S+ | H− and S− | S+ split | S− split | Clock-pin activity / 12 MHz baseline |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 48 MHz rising | 4 | 1 | −8.87 / −0.87 | −8.97 / −0.97 | −8.79 / +2.21 | −5.97 / +5.03 | 2.94× |
+| 48 MHz both edges | 4 | 3 | +0.48 / +8.48 | +0.33 / +8.33 | +0.56 / +11.56 | +3.33 / +14.33 | 2.94× plus any extra falling-edge bank |
+| 72 MHz rising | 6 | 2 | −1.91 / +6.09 | −2.05 / +5.95 | −1.83 / +9.17 | +0.95 / +11.95 | 3.99× |
+| 96 MHz rising | 8 | 3 | +1.57 / +9.57 | +1.42 / +9.42 | +1.66 / +12.66 | +4.42 / +15.42 | 5.03× |
+| 144 MHz rising | 12 | 4 | +6.85 / +14.85 | +6.71 / +14.71 | +7.96 / +18.96 | +6.79 / +17.79 | 7.12× |
+
+With `N` ticks/UI, tick period `T` and a one-tick late capture allowed
+(`u=2`), the two eye margins start at `dT` and `(N−d−2)T − |fall−rise|`.
+Table 7-4 charges 20 / 12 ns once. These totals include host source jitter
+(§7.1.13.1.1, ±2 / ±1 ns), hub/channel jitter and both frequency shares.
+The line-envelope check charges 18.5 / 9 ns at the pad, plus the signed
+destination drift since the last reset. In the split check 17 / 6 ns
+remains after removing the 1.5 / 3 ns source-frequency allocation from
+18.5 / 9. It adds the actual signed relative drift. A later boundary costs
+early margin and an earlier one costs late margin. Each check covers zero
+through seven UI since reset, including paired edges across successive
+runs. [USB clock accounting and chapter 7 references](../spec/decisions/0003-rx-bit-sampling-vs-clock-tolerance.md#phase-error-budget-hand-analysis-not-simulated-or-measured)
+
+S1 proposes ±2500 ppm at the pin, ≤1 ns peak change between adjacent
+periods and ≤1 ns interval error relative to the mean over windows up to
+seven UI. The interval bound costs 1 ns per strobe budget. Both pin limits
+need measurement. With 45–55% high time, a falling edge can move another
+5% of the longest reference period. At nominal 48 MHz that is 1.09 ns
+including period error. The both-edges row's limiting spans (`d=3` and
+`d+2=5`) each have one falling end. A span between two falling ends can pay
+twice when duty varies between cycles. Clock-tree duty distortion is unmeasured.
+
+Every S1 option needs an integrator-supplied fast clock and a related 12 MHz
+divide. A 48 MHz source alone needs multiplication or replacement for 72,
+96 or 144 MHz (1.5×, 2×, 3×), plus a fast tree timed at 13.89, 10.42 or
+6.94 ns respectively. Both-edge 48 MHz needs half-cycle timing and a
+characterized duty cycle. The activity estimates count the proposed 36 fast
+and 59 slow flops against the 69-flop baseline. Gate 4 still needs mapped
+timing and power. [DR-0003 clock and area estimates](../spec/decisions/0003-rx-bit-sampling-vs-clock-tolerance.md#timing-area-and-power-budgets-proposed)
+
+## First K and later SYNC recovery
+
+From idle J, the first observed RXD fall arms recognition. Require K again
+one tick later, credit it once and wait for the first K→J rise. A miss drops
+the attempt. **That rise re-centers timing.** Schedule a strobe `d` ticks
+after it and every subsequent observed edge. Repeat every `N` ticks during
+a hold. An edge cancels a coincident or pending strobe. Require the wire
+pattern `KJKJKJKK` exactly. The eighth bit has no opening transition.
+A two-sample both-low qualifier can veto data. SE1 supplies no J/K veto.
+
+The pad closing rise stays at zero. The opening fall ranges continuously
+from −108⅓ to −58⅓ ns (the ±25 ns first-bit distortion of §7.1.14.1).
+Each edge independently takes any RXD delay between its measured directional
+extrema **at the same PVT**, then the first possible capture tick or one
+tick later. Fixed pipeline latency cancels. The program enumerates each
+sampler coincidence and the open interval between successive coincidences.
+Only at those boundaries can an earliest/latest capture or an oracle bit
+window change tick. This covers placements between tabulated endpoints.
+The S1 interval allowance widens the observation windows and tightens the
+strobe oracle. For both-edge sampling, allowing falling-edge error on
+either parity includes both possible initial clock edges. These independent
+choices form a conservative envelope. At the measured RXD output the
+first K can span 49.58–111.32 ns. With H+ the one-tick confirmation can
+land up to `3T + 1 ns` after the opening RXD edge, 63.66 ns at 48 MHz
+rising or 32.33 ns at 96 MHz. Waiting for the closing rise prevents a
+second first-K credit on a lengthened bit.
+
+After the closing rise, the nominal fixture uses the actual source period.
+Two more fixtures displace every subsequent fall early or late by
+`18.5 ns − 2 × |source UI − nominal UI|`. This reserves source drift within
+TJR1 for the longest two-UI SYNC interval. Equal-polarity crossings after
+the reset keep their spacing within TJR2. From the closing rise the maximum free run is two UI (the final KK).
+Its clock drift is at most 0.50 ns at the host endpoints or 0.84 ns under
+stress. SOP displacement is charged only to the first-K test. The recovery oracle independently requires one strobe
+inside each later source bit, including both cells of the final KK. A
+toggling first payload bit bounds the last cell. The malformed control
+ends SYNC with J.
+
+Each fixture counts a PVT/ratio/phase class once if **any** allowed capture
+sequence gives the indicated outcome. There are 11,160 classes per valid
+fixture and 11,880 per malformed fixture per candidate. Counts describe the
+sweep and have no probability interpretation. Misses include mistimed locks.
+The JSON also counts distinct captured-edge schedules at each representative
+phase (`capture_schedules`), and how many yielded a missed or false acquisition
+(`missed_acquisitions`, `false_acquisitions`). Each schedule contributes once
+even when its detector state coincides with that of another schedule.
+
+| Candidate | First-K miss, nominal | SYNC miss, nominal / early / late | False lock, valid nominal / early / late | Recovery error after closing rise, nominal / early / late | False lock, malformed |
+|---|---:|---:|---:|---:|---:|
+| 48 MHz rising | 5,328 | 6,264 / 11,160 / 11,160 | 0 / 0 / 5,870 | 5,830 / 11,136 / 11,160 | 2,014 |
+| 48 MHz both edges | 0 | 0 / 2,758 / 6,686 | 0 / 0 / 316 | 0 / 3,690 / 6,686 | 0 |
+| 72 MHz rising | 0 | 0 / 6,654 / 9,164 | 0 / 0 / 572 | 0 / 7,508 / 9,164 | 0 |
+| 96 MHz rising | 0 | 0 / 924 / 4,538 | 0 / 0 / 70 | 0 / 1,320 / 4,538 | 0 |
+| 144 MHz rising | 0 | 0 / 1,848 / 6,982 | 0 / 0 / 0 | 0 / 2,620 / 6,982 | 0 |
+
+A reproducer uses a single measured stimulus (ss/−40°C/2.97 V, 4 ns,
+2.0 V), H+, 96 MHz, zero clock jitter, +18 ns on all falling crossovers
+and sampler phase 0.22 tick. The first K lasts 65⅓ ns. The on-time RXD
+capture ticks are −5, 1, 11, 17, 27, 32, 43 and 56. If the fall at 43
+arrives one tick late, the counter strobes J at 35 **and 43** before it
+re-centers at 44. That inserts a J and breaks the match despite positive
+steady-state margin. The regression replays both capture outcomes.
+[Executable witness](../scripts/test_rx_gate1.py)
+
+### Single-ended qualification
+
+For each of #573's measured triples the replay enumerates capture phase
+and all eight independent on-time/late assignments. At constant clock period
+and 50% duty, SE1 coincides with 4,904 of 43,200 first-K confirmation
+strobes at 96 MHz across the four ratios. It reaches 7,232 of 86,400
+later-edge data strobes at 48 MHz rising. An immediate SE1 veto would
+discard valid differential data. Raw SE0 reaches zero of those strobes.
+It can occur at an earlier tick when the two SE edges enter the same capture
+interval and the physically earlier edge arrives one tick late.
+
+At either polarity the analog rising SE crosses before the falling SE.
+Quantization on the same monotone clock preserves that order until a chain
+slips, so each false both-low run from a J/K crossing lasts at most **one
+tick** under `u=2`. The two-low qualifier suppresses these transients in the
+replay. Allowing clock jitter, duty error where applicable and unequal
+capture, the upper bounds on both-high samples per crossing are respectively
+3, 4, 3, 4 and 5 ticks in the table's order. At the two static differential
+levels both-high can persist indefinitely. Genuine EOP onset/release, reset
+and the UTMI LineState latency remain gate 3 work.
+
+## Differential polarity and decision 4
+
+Across all 45 #573 corners, 2.4/2.1 V gives RXD=1 (J) and 2.1/2.4 V
+gives RXD=0 (K). RXDP/RXDM read 1/1 for both. At ±200 mV differential
+the extracted sensitivity sweep separately checks each polarity at
+0.8, 1.65 and 2.5 V common mode at all 45 corners. Minimum J output is
+0.999998 VDD and maximum K output is 0.00000735 VDD. The largest absolute
+threshold is 83.97 mV at 2.5 V common mode, fs/125°C/2.97 V. These are
+discrete common-mode checks spanning the specified range. The record pins
+the selected differential extraction (`d308795d…1fd74d`) and its DC bench.
+[Extracted sensitivity record](../sim/diff-receiver-sensitivity/records/20261117-013614-7cd74e7.md)
+
+**Proposed wording for DR-0004 decision 4 review**
+
+“Add digital input
+`rxd` from `differential_receiver.RXD`. Use synchronized RXD as the sole
+J/K polarity for SYNC, NRZI and destuffing. Use synchronized RXDP/RXDM to
+qualify SE0, EOP, reset and UTMI LineState. Ignore RXD during qualified
+SE0. A both-high SE pair alone cannot invalidate differential data.”
+The operator decision, pin-table change and production implementation follow
+the DR-0003 gates. [Current DR-0004 decision](../spec/decisions/0004-digital-analog-pin-contract.md#decisions)
+
+## Mismatch and late-event evidence
+
+The extracted differential DC campaign has 100 mismatch draws at each of
+45 PVT points, 4,500/4,500 passing, at the same three common modes. Within
+corner, threshold sigma spans 4.5–7.6 mV. Its deterministic control has
+zero sigma and both split-offset controls complete. The schematic SE
+campaign has 4,500/4,500 passing threshold draws **per receiver**.
+The joint dynamic RXD/RXDP/RXDM delay and overlap bounds in #573 have
+**zero mismatch draws**. DC threshold sigma alone supplies no delay
+distribution or worst-case timing derating.
+[Differential campaign and DUT hashes](../sim/diff-receiver-mc/results/20261228-extracted-n100-controls/summary.json)
+[Single-ended campaign and schematic provenance](../sim/se-receiver-mc/README.md)
+
+The system target in events per operating hour is **unassigned**. RXD,
+RXDP and RXDM each need a selected GF180 synchronizer cell, characterized
+resolution time constant and aperture/prefactor per PVT, and minimum
+available resolution time including clock-to-Q, clock skew, route and
+next-stage setup. Both-edge capture needs the shortest delivered half-cycle.
+Alternating data can toggle each input 12.006 million times/s at the fast
+host endpoint or 12.030 million/s on the stress grid. A bound on all
+transitions including glitches and EOP is missing. For each candidate use
+its maximum sample frequency (nominal tick rate × 1.0025) and evaluate
+each chain at the **same** corner. Sum the three upper event rates per
+hour, then compare the largest corner sum with the agreed target.
+No characterized sum can be computed from the committed inputs. The
+two-tick latency remains unverified for all three chains.
