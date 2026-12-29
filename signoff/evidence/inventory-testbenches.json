@@ -339,11 +339,11 @@
       "files": [
         {
           "path": "sim/driver-signal-quality/testbench/driver_tb.spice",
-          "sha256": "sha256:782b3fddae62244a3dc4a620b73e4cd147f12ed8c5b7e05eea4ed24701e1b729"
+          "sha256": "sha256:bd1a6ad681572a53e8938648251175c493cdfc25117799bb6427a449927f8225"
         },
         {
           "path": "sim/driver-signal-quality/testbench/tb.json",
-          "sha256": "sha256:4a2887e51394239a834690b685f4756db62b2b138979f3f053f0386837b5adbf"
+          "sha256": "sha256:453936dda4d8ee79bcd1a9d22e95f2f49221d35237feda1317d02999c5dea06f"
         }
       ]
     },

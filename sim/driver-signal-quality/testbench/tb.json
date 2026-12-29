@@ -1,7 +1,7 @@
 {
   "name": "driver-signal-quality",
-  "description": "Differential driver into the ratified 50 pF test load: rise/fall time, rise/fall matching, output crossover voltage, and full-speed signal quality (spec/usb2-device-phy.md §6, §8.2).",
-  "claim": "spec/usb2-device-phy.md#6-driver-characteristics -- rise time 4-20 ns, fall time 4-20 ns, rise/fall matching within 10 %, crossover voltage 1.3-2.0 V, all into the ratified 50 pF test load; and spec/usb2-device-phy.md#82-what-gets-measured-and-against-which-section rows 'Rise/fall time', 'Crossover voltage' and 'Full-speed signal quality'.",
+  "description": "Differential driver into the ratified 50 pF test load: rise/fall time, rise/fall matching, output crossover voltage, and partial full-speed signal-quality checks (spec/usb2-device-phy.md §6, §8.2).",
+  "claim": "spec/usb2-device-phy.md#6-driver-characteristics -- rise time 4-20 ns, fall time 4-20 ns, rise/fall matching within 10 %, crossover voltage 1.3-2.0 V, all into the ratified 50 pF test load; and partial coverage of §8.2 full-speed signal quality from differential crossing timing and D+ rail extrema. Pad monotonicity is unverified.",
   "netlist": "driver_tb.spice",
   "dut": "design/netlist/differential_driver.spice",
   "nominal_supply_v": 3.3,
@@ -57,17 +57,17 @@
     "xing_extra_ps": {
       "min": -1.0,
       "max": 1.0,
-      "description": "spec §8.2 full-speed signal quality: single zero crossing per transition. The stimulus has exactly two differential transitions, so the LAST D+/D- crossing must be the same event as the falling-transition crossing; any extra crossing (ringing, a non-monotonic edge) moves t_xlast later and shows up here as a positive number of picoseconds"
+      "description": "spec §8.2 full-speed signal quality: time between the first falling D+/D- crossing and the last crossing of either polarity, within 1 ps"
     },
     "dp_over_mv": {
       "min": -50.0,
       "max": 50.0,
-      "description": "spec §8.2 full-speed signal quality: monotonic transition, no overshoot above the rail beyond 50 mV of numerical settling"
+      "description": "spec §8.2 full-speed signal quality: D+ maximum within 50 mV of the upper rail"
     },
     "dp_under_mv": {
       "min": -50.0,
       "max": 50.0,
-      "description": "spec §8.2 full-speed signal quality: monotonic transition, no undershoot below ground beyond 50 mV of numerical settling"
+      "description": "spec §8.2 full-speed signal quality: D+ minimum within 50 mV of ground"
     }
   }
 }

@@ -44,11 +44,12 @@ How each skew term enters, for a J/K source of RXD (DR-0003's proposal):
                                shared-pad record times RXD from
                                D+ VDD/2, so its figure is a bench comparison
                                and its contribution is unverified
-    dp_dm skew                SE0/SE1 qualification: how long the
-                               single-ended outputs overlap low or high
+    dp_dm skew                 SE0/SE1 qualification: how long both outputs
+                               are low or high. The record uses separate pad
+                               triggers and leaves this interval unmeasured
     rxd_to_se skew             qualification only: how long the SE pair stays
-                               transient after the RXD edge, and when SE0
-                               appears at the SE outputs after the pad
+                               transient after the RXD edge (unmeasured). The
+                               record times genuine SE0 on the switching pad
 
 `--zero-skew` is an explicit reproduction mode for DR-0003's hand figures.
 It is never a fallback: without it a readable skew record is required.
@@ -235,16 +236,6 @@ class Skew(RecordSource):
     conditions: dict[str, object]
     rxd_asymmetry_max: float
     rxd_asymmetry_corner: str
-    false_se1_jk_max: float
-    false_se1_jk_corner: str
-    false_se1_kj_max: float
-    false_se1_kj_corner: str
-    false_se0_max: float
-    false_se0_corner: str
-    se_settle_after_rxd_jk_max: float
-    se_settle_after_rxd_jk_corner: str
-    se_settle_after_rxd_kj_max: float
-    se_settle_after_rxd_kj_corner: str
     se0_from_j: tuple[float, float]
     se0_from_k: tuple[float, float]
     provisional_reasons: tuple[str, ...]
@@ -326,7 +317,7 @@ def _declared_corner_ids(text: str, path: Path) -> set[str]:
 
 
 def zero_skew() -> Skew:
-    """Explicit reproduction mode: every skew bound is exactly zero."""
+    """Omit receiver skew from the timing model to reproduce the hand figures."""
     reasons = (
         "zero skew is an explicit reproduction mode for DR-0003's hand "
         "figures, not a budget: the committed receiver skew is omitted",
@@ -336,11 +327,6 @@ def zero_skew() -> Skew:
         dut_path="", dut_sha256="", testbench_path="", testbench_sha256="",
         n_corners=0, conditions={},
         rxd_asymmetry_max=0.0, rxd_asymmetry_corner="",
-        false_se1_jk_max=0.0, false_se1_jk_corner="",
-        false_se1_kj_max=0.0, false_se1_kj_corner="",
-        false_se0_max=0.0, false_se0_corner="",
-        se_settle_after_rxd_jk_max=0.0, se_settle_after_rxd_jk_corner="",
-        se_settle_after_rxd_kj_max=0.0, se_settle_after_rxd_kj_corner="",
         se0_from_j=(0.0, 0.0), se0_from_k=(0.0, 0.0),
         provisional_reasons=reasons,
     )
@@ -426,48 +412,28 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
     source, text, rows = _read_skew_record(record_path, root)
     corners = [row["corner-id"] for row in rows]
 
-    def col(name: str) -> list[float]:
-        return [_measurement(row, name, record_path) for row in rows]
+    def delay_range(name: str) -> tuple[float, float]:
+        delays = [_measurement(row, name, record_path) for row in rows]
+        return min(delays), max(delays)
 
-    def spread(values: list[float]) -> dict[str, object]:
-        lo = min(range(len(values)), key=values.__getitem__)
-        hi = max(range(len(values)), key=values.__getitem__)
-        return {"min": values[lo], "min_corner": corners[lo],
-                "max": values[hi], "max_corner": corners[hi]}
+    def rxd_asymmetry(row: dict[str, str]) -> float:
+        # Both polarities use D+ at VDD/2. RXDM's D- trigger has an
+        # unknown offset from that origin and cannot enter this comparison.
+        def delay(event: str) -> float:
+            return _measurement(row, f"t_host_{event}_dp_rxd_ns", record_path)
 
-    k_a_rxdp = col("t_host_k_a_dp_rxdp_ns")
-    k_a_dm_rxdm = col("t_host_k_a_dm_rxdm_ns")
-    k_a_rxd = col("t_host_k_a_dp_rxd_ns")
-    k_b_rxd = col("t_host_k_b_dp_rxd_ns")
-    j_c_rxdp = col("t_host_j_c_dp_rxdp_ns")
-    j_c_dm_rxdm = col("t_host_j_c_dm_rxdm_ns")
-    j_c_rxd = col("t_host_j_c_dp_rxd_ns")
-    j_b_rxd = col("t_host_j_b_dp_rxd_ns")
-    asymmetry_a = [abs(fall - rise) for fall, rise in zip(k_a_rxd, j_c_rxd)]
-    asymmetry_b = [abs(fall - rise) for fall, rise in zip(k_b_rxd, j_b_rxd)]
-    # A falling SE output that switches first produces a both-low overlap.
-    overlap_jk = [fall - rise for fall, rise in zip(k_a_rxdp, k_a_dm_rxdm)]
-    overlap_kj = [fall - rise for fall, rise in zip(j_c_dm_rxdm, j_c_rxdp)]
-    metrics = {
-        "rxd_asymmetry": spread([max(a, b) for a, b in zip(asymmetry_a, asymmetry_b)]),
-        "false_se1_jk": spread([max(0.0, gap) for gap in overlap_jk]),
-        "false_se1_kj": spread([max(0.0, gap) for gap in overlap_kj]),
-        "false_se0": spread([max(0.0, -jk, -kj) for jk, kj in zip(overlap_jk, overlap_kj)]),
-        "se_settle_after_rxd_jk": spread([max(dp, dm) - rxd
-                                         for dp, dm, rxd in zip(k_a_rxdp, k_a_dm_rxdm, k_a_rxd)]),
-        "se_settle_after_rxd_kj": spread([max(dp, dm) - rxd
-                                         for dp, dm, rxd in zip(j_c_rxdp, j_c_dm_rxdm, j_c_rxd)]),
-        "se0_from_j": spread(col("t_host_se0_c_dp_rxdp_ns")),
-        "se0_from_k": spread(col("t_host_se0_b_dm_rxdm_ns")),
-    }
+        return max(abs(delay("k_a") - delay("j_c")), abs(delay("k_b") - delay("j_b")))
+
+    asymmetries = [rxd_asymmetry(row) for row in rows]
+    worst = max(range(len(corners)), key=asymmetries.__getitem__)
     tb_file = root / source.testbench_path
     conditions = dict(_testbench_conditions(tb_file.read_text(encoding="utf-8"), tb_file))
     conditions.update(_corner_grid(text, record_path))
     conditions["pvt_points"] = len(corners)
     reasons = (
         "the shared-pad bus has one input condition: host ramp {ramp:g} ns linear, 0 to {level:g} V "
-        "full swing behind {ohm:g} ohm, both pads switching together (no "
-        "pad-side DP/DM skew); the driver limits of spec/usb2-device-phy.md "
+        "full swing behind {ohm:g} ohm, with simultaneous source ramps and "
+        "unmeasured pad-crossing skew. The driver limits of spec/usb2-device-phy.md "
         "§6 span 4-20 ns (10-90 %) and crossover 1.3-2.0 V, and #573 sweeps "
         "them on the receivers alone".format(
             ramp=conditions["host_edge_ramp_ns"],
@@ -497,20 +463,9 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
     return Skew(
         **dataclasses.asdict(source),
         n_corners=len(corners), conditions=conditions,
-        rxd_asymmetry_max=metrics["rxd_asymmetry"]["max"],
-        rxd_asymmetry_corner=metrics["rxd_asymmetry"]["max_corner"],
-        false_se1_jk_max=metrics["false_se1_jk"]["max"],
-        false_se1_jk_corner=metrics["false_se1_jk"]["max_corner"],
-        false_se1_kj_max=metrics["false_se1_kj"]["max"],
-        false_se1_kj_corner=metrics["false_se1_kj"]["max_corner"],
-        false_se0_max=metrics["false_se0"]["max"],
-        false_se0_corner=metrics["false_se0"]["max_corner"] if metrics["false_se0"]["max"] else "",
-        se_settle_after_rxd_jk_max=metrics["se_settle_after_rxd_jk"]["max"],
-        se_settle_after_rxd_jk_corner=metrics["se_settle_after_rxd_jk"]["max_corner"],
-        se_settle_after_rxd_kj_max=metrics["se_settle_after_rxd_kj"]["max"],
-        se_settle_after_rxd_kj_corner=metrics["se_settle_after_rxd_kj"]["max_corner"],
-        se0_from_j=(metrics["se0_from_j"]["min"], metrics["se0_from_j"]["max"]),
-        se0_from_k=(metrics["se0_from_k"]["min"], metrics["se0_from_k"]["max"]),
+        rxd_asymmetry_max=asymmetries[worst], rxd_asymmetry_corner=corners[worst],
+        se0_from_j=delay_range("t_host_se0_c_dp_rxdp_ns"),
+        se0_from_k=delay_range("t_host_se0_b_dm_rxdm_ns"),
         provisional_reasons=reasons,
     )
 
@@ -697,12 +652,13 @@ class Budget:
     endpoint_residual_ns: float
     first_k_margin_ns: float
     first_k_rule: str
-    max_se1_samples: int
     reference_mhz: float
     divider: int
     new_reference_vs_48mhz: bool
     clock_pin_edge_ratio: float
     fast_period_below_archived_tt_critical: bool
+    # The measured per-pad delays do not bound the both-high interval.
+    max_se1_samples: int | None = None
 
     @property
     def bit_budget_margin_ns(self) -> float:
@@ -761,8 +717,6 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
                       "previous transition, so its full allowance would "
                       "count the SOP displacement again. First-K recognition "
                       "remains open pending a SYNC acquisition rule and validation."),
-        max_se1_samples=(int(skew.false_se1_jk_max // tf) + 1
-                         if skew.false_se1_jk_max > 0 else 0),
         reference_mhz=cand.reference_mhz, divider=cand.divider,
         new_reference_vs_48mhz=(cand.reference_mhz != 48.0),
         clock_pin_edge_ratio=((t["flops_stay_12mhz"].value
@@ -1075,16 +1029,13 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "pvt_points": skew.n_corners, "conditions": skew.conditions,
             "rxd_asymmetry_max_ns": skew.rxd_asymmetry_max,
             "rxd_asymmetry_corner": skew.rxd_asymmetry_corner,
-            "false_se1_jk_max_ns": skew.false_se1_jk_max,
-            "false_se1_jk_corner": skew.false_se1_jk_corner,
-            "false_se1_kj_max_ns": skew.false_se1_kj_max,
-            "false_se1_kj_corner": skew.false_se1_kj_corner,
-            "false_se0_max_ns": skew.false_se0_max,
-            "false_se0_corner": skew.false_se0_corner,
-            "se_settle_after_rxd_jk_max_ns": skew.se_settle_after_rxd_jk_max,
-            "se_settle_after_rxd_jk_corner": skew.se_settle_after_rxd_jk_corner,
-            "se_settle_after_rxd_kj_max_ns": skew.se_settle_after_rxd_kj_max,
-            "se_settle_after_rxd_kj_corner": skew.se_settle_after_rxd_kj_corner,
+            # Keep the report keys. Per-pad delays cannot establish absolute
+            # output order, even for the single recorded host stimulus.
+            "false_se1_jk_max_ns": None, "false_se1_jk_corner": None,
+            "false_se1_kj_max_ns": None, "false_se1_kj_corner": None,
+            "false_se0_max_ns": None, "false_se0_corner": None,
+            "se_settle_after_rxd_jk_max_ns": None, "se_settle_after_rxd_jk_corner": None,
+            "se_settle_after_rxd_kj_max_ns": None, "se_settle_after_rxd_kj_corner": None,
             "se0_from_j_ns": list(skew.se0_from_j),
             "se0_from_k_ns": list(skew.se0_from_k),
             "provisional_reasons": reasons,
@@ -1123,7 +1074,7 @@ def render_markdown(report: dict) -> str:
     out.append("")
     if report["reproduction_mode"]:
         out.append("**Reproduction mode (`--zero-skew`).** The figures below are "
-                   "DR-0003's hand model with every receiver skew set to zero. "
+                   "DR-0003's hand timing model with zero receiver-delay asymmetry. "
                    "They reproduce the record's figures; they are not a budget.")
         out.append("")
     if s["netlist_kind"] != "none":
@@ -1145,19 +1096,10 @@ def render_markdown(report: dict) -> str:
         out.append("|---|---:|---|---|")
         out.append(f"| RXD rise/fall delay difference (magnitude) | {s['rxd_asymmetry_max_ns']:.2f} | "
                    f"`{s['rxd_asymmetry_corner']}` | D+-referenced bench comparison, not a budget input |")
-        out.append(f"| false SE1 run after J-to-K (RXDP fall minus RXDM rise) | "
-                   f"{s['false_se1_jk_max_ns']:.2f} | `{s['false_se1_jk_corner']}` | SE0/SE1 qualification |")
-        out.append(f"| false SE1 run after K-to-J (RXDM fall minus RXDP rise) | "
-                   f"{s['false_se1_kj_max_ns']:.2f} | `{s['false_se1_kj_corner']}` | SE0/SE1 qualification |")
-        se0_corner = f"`{s['false_se0_corner']}`" if s["false_se0_corner"] else "none observed"
-        out.append(f"| false SE0 on measured J/K transitions | {s['false_se0_max_ns']:.2f} | "
-                   f"{se0_corner} | SE0/SE1 qualification |")
-        out.append(f"| SE pair settles after the RXD edge, J-to-K | "
-                   f"{s['se_settle_after_rxd_jk_max_ns']:.2f} | `{s['se_settle_after_rxd_jk_corner']}` | "
-                   "qualification |")
-        out.append(f"| SE pair settles after the RXD edge, K-to-J | "
-                   f"{s['se_settle_after_rxd_kj_max_ns']:.2f} | `{s['se_settle_after_rxd_kj_corner']}` | "
-                   "qualification |")
+        out.append("| false SE1 after J-to-K | unmeasured | — | SE0/SE1 qualification |")
+        out.append("| false SE1 after K-to-J | unmeasured | — | SE0/SE1 qualification |")
+        out.append("| false SE0 on J/K transitions | unmeasured | — | SE0/SE1 qualification |")
+        out.append("| SE pair settling after RXD on J-to-K and K-to-J | unmeasured | — | qualification |")
         out.append(f"| SE0 at the SE outputs after the pad | J-to-SE0 {s['se0_from_j_ns'][0]:.2f} to "
                    f"{s['se0_from_j_ns'][1]:.2f}; K-to-SE0 {s['se0_from_k_ns'][0]:.2f} to "
                    f"{s['se0_from_k_ns'][1]:.2f} | see record | EOP qualifier (gate 3) |")
@@ -1275,12 +1217,9 @@ def render_markdown(report: dict) -> str:
     out.append("")
     out.append("## Qualification for the recorded stimulus")
     out.append("")
-    out.append("| candidate | false SE1 samples after the measured J-to-K edge at nominal tick spacing |")
-    out.append("|---|---:|")
-    for b in budgets:
-        out.append(f"| {b['candidate']['name']} | up to {b['max_se1_samples']} |")
-    out.append("")
-    out.append("The overlap measurements cover the recorded transitions. Whether "
+    out.append("The false SE1 sample count is unmeasured for every candidate. "
+               "The shared-pad result table times RXDP and RXD from D+ and RXDM from D−. "
+               "It gives no time difference between the pad crossings. Whether "
                "false SE0 or SE1 can affect a data strobe or UTMI LineState across "
                "USB edge rates and crossovers remains open (#573). Genuine SE0 "
                "onset at the single-ended outputs is a separate measurement. "

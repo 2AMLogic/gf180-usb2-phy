@@ -89,7 +89,8 @@ class SkewRecordInputTests(unittest.TestCase):
         self.assertEqual(skew.n_corners, 45)
         self.assertEqual(skew.rxd_asymmetry_corner, "ss_-40c_2.97v")
         self.assertEqual(rounded(skew.rxd_asymmetry_max, 3), 6.41)
-        self.assertEqual(rounded(skew.false_se1_jk_max, 2), 13.95)
+        self.assertEqual(tuple(round(ns, 2) for ns in skew.se0_from_j), (7.95, 16.92))
+        self.assertEqual(tuple(round(ns, 2) for ns in skew.se0_from_k), (7.38, 14.69))
         c = skew.conditions
         self.assertEqual(c["host_edge_ramp_ns"], 10.0)
         self.assertEqual(c["host_level_v"], 3.3)
@@ -110,24 +111,43 @@ class SkewRecordInputTests(unittest.TestCase):
         self.assertEqual(mirrored.rxd_asymmetry_max, committed.rxd_asymmetry_max)
         self.assertEqual(mirrored.rxd_asymmetry_corner, committed.rxd_asymmetry_corner)
 
-    def test_reversed_se_overlap_becomes_false_se0(self):
-        committed = self.load()
-        self.assertEqual(committed.false_se0_max, 0.0)
-        self.edit_record("t_host_k_a_dp_rxdp_ns", "t_swap")
-        self.edit_record("t_host_k_a_dm_rxdm_ns", "t_host_k_a_dp_rxdp_ns")
-        self.edit_record("t_swap", "t_host_k_a_dm_rxdm_ns")
-        mirrored = self.load()
-        self.assertEqual(mirrored.false_se1_jk_max, 0.0)
-        self.assertEqual(mirrored.false_se0_max, committed.false_se1_jk_max)
-        self.assertEqual(mirrored.false_se0_corner, committed.false_se1_jk_corner)
-        self.assertEqual(mirrored.se_settle_after_rxd_jk_max,
-                         committed.se_settle_after_rxd_jk_max)
-        report = rpb.build_report(
-            mirrored, rpb.terms(), None, None, "",
-            rpb.load_receiver_sweep(Path(rpb.DEFAULT_RECEIVER_SKEW_RECORD)))
-        self.assertTrue(all(b["max_se1_samples"] == 0 for b in report["budgets"]))
-        self.assertIn("| false SE0 on measured J/K transitions | 13.95 |",
-                      rpb.render_markdown(report))
+    def test_distinct_pad_crossings_leave_line_state_unmeasured(self):
+        # Two J-to-K timelines in ns. The per-pad cards report the same
+        # delays in both, even though one timeline has SE1 and the other SE0.
+        record = self.root / rpb.DEFAULT_SKEW_RECORD
+        lines = record.read_text().splitlines()
+        header = next(i for i, line in enumerate(lines) if "| corner-id |" in line)
+        columns = [name.strip() for name in lines[header].split("|")]
+        for dm_rise, rxdm_rise, signed_overlap in ((204, 208, 2), (208, 212, -2)):
+            with self.subTest(dm_rise=dm_rise):
+                dp_fall, rxdp_fall, rxd_fall = 206, 210, 209
+                self.assertEqual(rxdp_fall - rxdm_rise, signed_overlap)
+                settle_after_rxd = max(rxdp_fall, rxdm_rise) - rxd_fall
+                self.assertEqual(settle_after_rxd, 1 if signed_overlap > 0 else 3)
+                delays = {
+                    "t_host_k_a_dp_rxdp_ns": rxdp_fall - dp_fall,
+                    "t_host_k_a_dm_rxdm_ns": rxdm_rise - dm_rise,
+                    "t_host_k_a_dp_rxd_ns": rxd_fall - dp_fall,
+                }
+                # Give every corner these card results so no unrelated corner
+                # can set the reported maximum in the replay.
+                for index in range(header + 2, len(lines)):
+                    if not lines[index].strip().startswith("|"):
+                        break
+                    cells = lines[index].split("|")
+                    for name, value in delays.items():
+                        cells[columns.index(name)] = f" {value} "
+                    lines[index] = "|".join(cells)
+                record.write_text("\n".join(lines) + "\n")
+                report = rpb.build_report(
+                    self.load(), rpb.terms(), None, None, "",
+                    rpb.load_receiver_sweep(Path(rpb.DEFAULT_RECEIVER_SKEW_RECORD)))
+                for metric in ("false_se1_jk", "false_se1_kj", "false_se0",
+                               "se_settle_after_rxd_jk", "se_settle_after_rxd_kj"):
+                    self.assertIsNone(report["skew"][metric + "_max_ns"], metric)
+                    self.assertIsNone(report["skew"][metric + "_corner"], metric)
+                for budget in report["budgets"]:
+                    self.assertIsNone(budget["max_se1_samples"], budget["candidate"])
 
     def test_missing_record_fails_and_says_so(self):
         with self.assertRaises(rpb.BudgetInputError) as cm:
@@ -155,7 +175,7 @@ class SkewRecordInputTests(unittest.TestCase):
         self.assertIn("not PASS", str(cm.exception))
 
     def test_record_with_a_non_numeric_cell_fails(self):
-        self.edit_record("| 12.3305 |", "| n/a |")
+        self.edit_record("| 7.3856 |", "| n/a |")
         with self.assertRaises(rpb.BudgetInputError) as cm:
             self.load()
         self.assertIn("non-numeric", str(cm.exception))
@@ -477,10 +497,7 @@ class BudgetModelTests(unittest.TestCase):
                      "source_jitter_consecutive_ns", "source_jitter_paired_ns",
                      "first_bit_distortion_ns"):
             self.assertIn(name, self.t)
-        for attr in ("false_se1_jk_max", "false_se1_kj_max",
-                     "se_settle_after_rxd_jk_max", "se_settle_after_rxd_kj_max",
-                     "rxd_asymmetry_max"):
-            self.assertGreater(getattr(self.skew, attr), 0.0, attr)
+        self.assertGreater(self.skew.rxd_asymmetry_max, 0.0)
 
     def test_table_7_4_limits_are_table_7_9_plus_destination_tolerance(self):
         t = self.t
@@ -711,7 +728,8 @@ class CandidateTests(unittest.TestCase):
 
     def test_qualification_is_open_across_usb_input_conditions(self):
         text = rpb.render_markdown(self.report)
-        self.assertIn("| false SE0 on measured J/K transitions | 0.00 | none observed |", text)
+        self.assertIn("| false SE0 on J/K transitions | unmeasured |", text)
+        self.assertIn("false SE1 sample count is unmeasured for every candidate", text)
         self.assertIn("data strobe or UTMI LineState across USB edge rates and "
                       "crossovers remains open (#573)", text)
         self.assertIn("no SE0-to-RXD delay column", text)

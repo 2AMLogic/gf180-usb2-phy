@@ -419,28 +419,33 @@ frequency-only figure and not a USB limit.
 [`20261229-180628-39ca034`](../../sim/shared-pad-bus/records/20261229-180628-39ca034.md)
 covers the extracted DUT (sha256 `4bd18b306422...`) at 45 corners. The
 script verifies both the DUT and testbench hashes and requires every
-measurement it uses to come from a passing corner. The record's input condition is one host model: 10 ns linear ramps,
-0 to 3.3 V full swing behind 36 ohm, both pads switching together, delays
-measured at VDD/2 crossings. The batch worker reported open_pdks
-`f6eeac7d` against the submitter's `c6d73a35`. The record flags this
-revision mismatch and has no worker model hashes for comparison. The
+measurement it uses to come from a passing corner. The host drives simultaneous
+10 ns linear ramps between 0 and 3.3 V through 36 ohm on each pad. The
+measurement cards trigger when each loaded pad crosses VDD/2. The batch
+worker reported open_pdks `f6eeac7d` against the submitter's `c6d73a35`.
+The record flags this revision mismatch and has no worker model hashes for
+comparison. The
 provisional margins below use the reported worker measurements.
 
-| Quantity, same pad event, per corner | Range over 45 corners | Worst corner | Enters as |
+| Shared-pad quantity | Range over 45 corners | Worst corner | Enters as |
 |---|---|---|---|
 | `RXD` rise/fall delay difference, D+-referenced (magnitude; fall lags rise at every corner) | up to 6.41 ns (maximum) | `ss_-40c_2.97v` | bench comparison only; not a budget input |
-| False SE1 after J-to-K: `RXDP` fall minus `RXDM` rise | up to 13.95 ns (maximum) | `ss_-40c_2.97v` | SE0/SE1 qualification |
-| False SE1 after K-to-J: `RXDM` fall minus `RXDP` rise | up to 10.34 ns (maximum) | `ss_-40c_2.97v` | SE0/SE1 qualification |
-| False SE0 on the measured J/K transitions | 0 ns observed | — | SE0/SE1 qualification |
-| SE pair settles after the `RXD` edge | up to 6.55 ns (J-to-K); up to 7.76 ns (K-to-J) | `ss_-40c_3.63v`; `ss_-40c_2.97v` | qualification |
+| False SE1 after J-to-K (`RXDP` fall minus `RXDM` rise) | unmeasured | — | SE0/SE1 qualification |
+| False SE1 after K-to-J (`RXDM` fall minus `RXDP` rise) | unmeasured | — | SE0/SE1 qualification |
+| False SE0 on J/K transitions | unmeasured | — | SE0/SE1 qualification |
+| SE pair settling after `RXD` on J-to-K and K-to-J | unmeasured | — | qualification |
 | SE0 at the SE outputs after the pad enters SE0 | 7.95 to 16.92 ns from J; 7.38 to 14.69 ns from K | `ss_-40c_2.97v` | EOP qualifier (gate 3) |
 
-With `RXD` as the only J/K source ("Interfaces and clock-domain transfer"),
-the DP/DM skew and the `RXD`-to-SE skew are qualification terms, not timing
-terms: they say how long `rxdp`/`rxdm` read 1/1 after each edge and when
-SE0 appears, and they do not move the data eye at the `RXD` output. A J/K
-source built on the SE pair would have to resolve the state inside the
-window of up to 13.95 ns.
+On J-to-K the record times `RXDP` falling from D+ falling and `RXDM` rising
+from D− rising. To obtain the signed output interval, subtract the RXDM
+delay from the RXDP delay and add `t(D+↓) − t(D−↑)`. The table lacks this
+pad-crossing offset for J-to-K and its counterpart for K-to-J. The host
+swing is fixed while VDD/2 varies by corner, and the pull-up loads D+ alone. The
+record therefore supplies neither the order of the SE outputs nor their
+settling time relative to `RXD`. Both require output crossings on a common
+time base. The proposed receiver uses `RXD` for J/K timing and the SE pair
+for line-state qualification. Only one pad changes on entry to genuine
+SE0, so its pad-to-output delay is available in the last row.
 
 **Time reference.** The USB jitter limits apply at the differential
 crossover, where D+ equals D−, so the budget times `RXD` from that instant.
@@ -547,9 +552,9 @@ D+-referenced comparison above motivates checking both against the loaded
 bus. It supplies no crossover-referenced scale factor. Gate 1 still needs
 the loaded sweep and mismatch data.
 
-**Qualification at each rate.** At nominal tick spacing, the observed
-false SE1 after J-to-K can occupy 1 sample at 4x, 2 at 6 or 8 ticks, and
-3 at 12x. The full-swing record shows no false SE0 for those transitions.
+**Qualification at each rate.** The false SE1 sample count is unmeasured
+for every candidate. It requires the both-high duration on the loaded bus.
+False SE0 likewise requires the both-low duration.
 The sky130 PHY observed both SE outputs low for up to 2.56 ns at
 20 ns and 1.3 V crossover. Its ratified DR-0018 bounds each single-ended
 output to within three `clk_144` cycles of `rxd`. That window uses a fixed
