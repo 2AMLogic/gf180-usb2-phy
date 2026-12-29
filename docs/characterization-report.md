@@ -242,3 +242,15 @@ annotation in earlier records was not evidence of attached parasitics.
 SDF-annotated gate-level verification remains blocked (`post-layout-functional`
 record `20261015-011506-32db02a`; the zero-delay gate replay of the regenerated
 routed netlist passes 111/111).
+
+## Addendum (2026-12-29) — §8.2 driver-output timing jitter
+
+On merge of PR #592, DR-0009 amends §8.2 to limit driver-output jitter at
+the D+/D− crossover into the 50 pF load to ±2.0 ns for consecutive
+transitions and ±1.0 ns for paired transitions. The December extracted
+driver run covered 45 corners without jitter limits. Its longest transition
+interval was six bits. Issue #249 tracks the graded 45-corner run with
+seven-bit intervals and fourteen-bit pairs in both polarities. Until then,
+the record supplies engineering data and `5.analog` remains unmet.
+[DR-0009, Decisions 1–5](../spec/decisions/0009-driver-output-jitter-limit.md) ·
+[December driver-jitter record](../sim/driver-jitter/records/20261207-010219-330eed6.md)

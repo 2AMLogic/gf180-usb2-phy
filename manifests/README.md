@@ -407,9 +407,9 @@ repo's rule that an envelope must actually support the item to be cited:
   `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
   grader lists no failed and no uncovered row. **The one reason the item is
   not `met`** is the declared gap `driver-output-timing-jitter`: spec §8.2
-  ratifies no jitter limit and mandates that the row be recorded as
-  engineering data with no pass/fail (`sim/driver-jitter`, record
-  `20261015-104027-d109790`), so no envelope can grade it. Its `klt sim`
+  limits the row (DR-0009), but the `sim/driver-jitter` records predate the
+  limit and carry none, and the graded run is pending (DR-0009 Decision 5,
+  #249). Its `klt sim`
   envelope is committed but deliberately **not** cited: it has no limited
   measurement, and an envelope with none grades `pass` vacuously
   (klayout-tools#3769). The rows are the §8.2 table's, in the manifest's
