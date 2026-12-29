@@ -269,8 +269,8 @@ partitions:
   12 RTL functional responses, covering the named suite. These envelopes
   record no `provenance` and cannot be freshness-pinned. The SDF gate-level
   verification is cited separately as item 7.digital (see item 7 below).
-  **Item 5.analog is cited, and renders `unmet`/`partial_coverage`** (see
-  the 5.analog bullet below). **Item 5.digital renders `met`** at the current
+  **Item 5.analog is cited, and renders `met`** (see the 5.analog bullet
+  below). **Item 5.digital renders `met`** at the current
   pin with the regenerated STA and RTL functional citations.
 - **Item 11.digital, power delivery (structural) — cited, `met`** — the
   first T1 item no single artifact proves, so its manifest entry is a
@@ -405,17 +405,20 @@ repo's rule that an envelope must actually support the item to be cited:
   `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`,
   `full-speed-signal-quality`) and `dplus-pullup-tolerance` (row
   `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
-  grader lists no failed and no uncovered row. **The one reason the item is
-  not `met`** is the declared gap `driver-output-timing-jitter`: spec §8.2
-  limits the row (DR-0009), but the `sim/driver-jitter` records predate the
-  limit and carry none, and the graded run is pending (DR-0009 Decision 5,
-  #249). Its `klt sim`
-  envelope is committed but deliberately **not** cited: it has no limited
-  measurement, and an envelope with none grades `pass` vacuously
-  (klayout-tools#3769). The rows are the §8.2 table's, in the manifest's
+  grader lists no failed and no uncovered row. Until issue #249 the item was
+  held at `unmet` by a declared gap, `driver-output-timing-jitter`.
+  **Update, issue #249 (2026-12-29).** A sixth envelope,
+  `sim/driver-jitter/corners/20261229-111010-57f1618/klt-sim-report.json`, is cited
+  for that row and the gap is removed. It carries the DR-0009 limits
+  (`jit_cons_max_ps` ≤ 2000, `jit_pair_max_ps` ≤ 1000) and passes 45/45 on
+  the extracted driver, so `5.analog` renders `met`. The claim covers the
+  ideal-stimulus driver contribution only (DR-0009 Decision 3). The older
+  `sim/driver-jitter` envelope, which has no limited measurement, stays
+  uncited (klayout-tools#3769). The rows are the §8.2 table's, in the manifest's
   `spec_rows` block. The per-row agreement between the envelopes and the
   older Markdown records is `docs/analog-envelope-agreement.md` (every
-  comparison in the `.csv` beside it).
+  comparison in the `.csv` beside it; the jitter envelope has no older
+  record on the same stimulus and is not in that comparison).
   **Side effect on 5.digital.** `spec_rows` is keyed by item id, not by
   partition (klayout-tools#3768), so declaring the analog rows also asks
   the digital partition's item 5 to cover them, and `5.digital` (one passing
@@ -635,8 +638,9 @@ diff /tmp/fresh.json manifests/t1-signoff-report.json   # regeneration = update 
 ```
 
 Exit `0` means every T1 item met. The current report returns exit `3` and
-`tier: null`, with 18 met rows, one `not_applicable` row (`6.digital`) and
-three unmet analog rows (`3.analog`, `5.analog`, `7.analog`). The count was
+`tier: null`, with 19 met rows, one `not_applicable` row (`6.digital`) and
+two unmet analog rows (`3.analog`, `7.analog`). The count was `18/22` before
+issue #249 cited the graded jitter envelope for 5.analog,
 `17/22` before issue #248 added the 11.analog citation,
 `16/22` before issue #247 added the 4.analog citation, `6/22` before issue
 #187, `7/22` before issue #188 (when 5.digital was also met, see the

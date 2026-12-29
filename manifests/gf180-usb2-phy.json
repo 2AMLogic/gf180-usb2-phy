@@ -80,6 +80,12 @@
         "rows": [
           "dplus-pullup-tolerance"
         ]
+      },
+      {
+        "file": "sim/driver-jitter/corners/20261229-111010-57f1618/klt-sim-report.json",
+        "rows": [
+          "driver-output-timing-jitter"
+        ]
       }
     ],
     "5.digital": [
@@ -161,11 +167,11 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:86cad1516ddda7f3055a2028bd571c2296e9f42a463e99ae579e6bafc7813d22"
+      "content_hash": "sha256:deed0657f4c1cdb5d1e6e6b5c76157a3c795dd10c4d62722bbdbba713eadb6c3"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:bfdab34e53ee0e90d813c2f69531482a3a952641cbeac154ec1f2c21e1198e3e"
+      "content_hash": "sha256:019df00d8311ffa5616b412e092ff1ddb128b71e423f1d76e4a0a77ee57f3329"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
@@ -213,8 +219,7 @@
         "id": "receiver-thresholds"
       },
       {
-        "id": "driver-output-timing-jitter",
-        "gap": "spec section 8.2 limits this row (DR-0009), but the existing sim/driver-jitter records (current: 20261207-010219-330eed6) predate the limit and carry none, and the graded run is pending (DR-0009 Decision 5, issue #249), so no envelope grades it yet"
+        "id": "driver-output-timing-jitter"
       }
     ]
   }

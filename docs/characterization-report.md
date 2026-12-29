@@ -254,3 +254,16 @@ seven-bit intervals and fourteen-bit pairs in both polarities. Until then,
 the record supplies engineering data and `5.analog` remains unmet.
 [DR-0009, Decisions 1–5](../spec/decisions/0009-driver-output-jitter-limit.md) ·
 [December driver-jitter record](../sim/driver-jitter/records/20261207-010219-330eed6.md)
+
+## Addendum (2026-12-29, issue #249) — driver-output timing jitter graded
+
+This supersedes the jitter verdict and the closing sentences of the addendum
+above. On the extracted driver, with seven-bit intervals and fourteen-bit
+pairs in both polarities, §8.2 driver-output timing jitter **PASSES** 45/45:
+consecutive at most 16.38 ps (`fs_27c_2.97v`, limit 2000 ps), paired at most
+2.16 ps (`ss_125c_2.97v`, limit 1000 ps). This is the ideal-stimulus driver
+contribution only (DR-0009 Decision 3). `5.analog` renders `met`.
+
+| Evidence record | sha256 |
+|---|---|
+| `sim/driver-jitter/records/20261229-111010-57f1618.md` | `83034102d66ab18295c5a906914ad2e32d787e33d666661a2da9fd1efda60f9e` |
