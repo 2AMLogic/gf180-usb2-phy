@@ -114,10 +114,17 @@ The default `auto` transport selects `request` when the bench declares
 logs to evaluate a fixed trim code. Explicit `--klt-transport request` is
 refused for benches with printed derived output.
 
+A single-analysis bench can omit `measure` and `derive` when each
+`klt_measure` entry supplies a native `.meas` card. The request and the
+generated ngspice deck then use the same cards in declaration order.
+The deck emits the usual `m_<name>` results, applying any declared scale.
+This lets dependent `PARAM` measurements use the full-precision crossing
+times inside ngspice.
+
 | transport | what ships | measurement semantics |
 |---|---|---|
 | `request` | a `klt sim` corners request built from `klt_measure` | re-expressed as `.meas` cards (e.g. `diff-receiver-sensitivity`) |
-| `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | **identical**: the same `.control` block, `derive`, `measure`, `print m_<name>` and the same stdout parser/`checks` as a local run |
+| `decks` | this harness's own `compose_deck` output, one per PVT point, as a `klt sim` deck-list request (`decks[]`) | The same control block or native measurement cards, `m_<name>` output, stdout parser and checks as a local run |
 
 The `request` transport includes the manifest's simulator `options` as
 `.options` cards and sets `vdd_val` and `temp_c` to the selected point's

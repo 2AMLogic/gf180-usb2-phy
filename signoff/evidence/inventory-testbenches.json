@@ -324,11 +324,11 @@
       "files": [
         {
           "path": "sim/driver-jitter/testbench/driver_jitter_tb.spice",
-          "sha256": "sha256:33ecff4d9452dd90dcc489c765a8e23fb83df03b1e390e5177292555abd6e13f"
+          "sha256": "sha256:af068dc29b964a24cc8845fde1f6fffd6707bfd833395793d0fdc0f94572e708"
         },
         {
           "path": "sim/driver-jitter/testbench/tb.json",
-          "sha256": "sha256:e6a6f4e71f43ce9fba495e653795a461f2d163afe4ed9c5a6b14fe6ce7ee7038"
+          "sha256": "sha256:ba194118d82e5e823d011bd03944332b22524720f3ca905e91061fd64e828ea5"
         }
       ]
     },
@@ -438,7 +438,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:e759dde38692d2f52a36a5e6362717b50349e0ee2fcc2e068e2c52d7d6616069"
+      "sha256": "sha256:59e4bdb23076b66545f519444ff6125bcffc4d00d55885a18fd5b508155179b2"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -482,11 +482,11 @@
     },
     {
       "path": "sim/harness/runner.py",
-      "sha256": "sha256:b1bc9d96ee50cf3e80e409485ad6f91afe8e818d051f79e7022096f060e8ebf6"
+      "sha256": "sha256:d4b0eace652a9605be4a3c471748cb5fa8273109b9af3bb14de1b086f4c946a3"
     },
     {
       "path": "sim/harness/testbench.py",
-      "sha256": "sha256:952049fa74dfebfdba8a0e0e055d12a06dd0943d6377c9dc2c1f30e7d42d436f"
+      "sha256": "sha256:13dcd842efc6c56de3bedc67e01cf27e451eeacde60bc74bb5d48fcfa79fe411"
     },
     {
       "path": "sim/pdk.json",
@@ -502,7 +502,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:59c5e3c304559ed45afb3733ad464b49581b2ece9af71367cc7103d1aa949f32"
+      "sha256": "sha256:80a7586cf5edf35e8f02814e3027edb1beb0fd404ece10ac2ff6b71ee0251a9b"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
@@ -511,6 +511,10 @@
     {
       "path": "sim/tests/test_diff_receiver_mc_summarize.py",
       "sha256": "sha256:f78fdc887d3a3fea5bf7bfe4573a459239e9e0fc387a40f4b5900cea05f75fb7"
+    },
+    {
+      "path": "sim/tests/test_driver_jitter.py",
+      "sha256": "sha256:8df4e71e1f9cc8e6455f95f066cbf3ff97aac5a5e084640c44877efcce2ba608"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",
@@ -530,7 +534,7 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:6230edd6cf0d3c5e536d62575f0b7f2f8240336da8086b0fde3cc51147373218"
+      "sha256": "sha256:12b158c0b76f12316d58249ebadc5b3d3d2777a528d1a1adda85e4c6567d0f1b"
     },
     {
       "path": "sim/tests/test_port_lint.py",

@@ -133,7 +133,7 @@ that does and does not make them a claim about.
 | Crossover voltage | §6 (1.3–2.0 V) | `sim/driver-signal-quality/` | `20261207-010219-330eed6` | **PASS** 45/45 post-layout — rise crossing 1.414–1.817 V (min `fs_-40c_2.97v`, max `sf_125c_3.63v`), fall crossing 1.449–1.852 V (same corners) against the 1.3–2.0 V window. History: **FAIL** 29/45 corners on the previous routing (`20261117-005434-45b284d`: rise crossing up to 2.090 V, fall crossing down to 1.265 V). Schematic history: **PASS** 45/45 — 1.419–1.941 V (`20261104-204550-2d31f87`) |
 | Rise/fall matching | §6 (within 10 % of each other) | `sim/driver-signal-quality/` | `20261207-010219-330eed6` | **PASS** 45/45 post-layout — ratio 0.984–1.052 (min `sf_125c_2.97v`, max `fs_-40c_2.97v`); on the re-routed stream the series-resistor head arms of `DP_OUTINT` and `DM_OUTINT` match to 3 Ω, so the layout adds almost no rise/fall asymmetry of its own. History: **PASS** 45/45 on the previous routing (0.963–0.983). Schematic history: **PASS** 45/45 — 0.930–1.068 (`20261104-204550-2d31f87`, the issue #277 fix; [TXOE trf fix comparison note](notes/20261104-txoe-trf-fix-comparison.md)) |
 | Full-speed signal quality | §6 rows as a set + monotonic single-zero-crossing transition | `sim/driver-signal-quality/` | `20261207-010219-330eed6` | **PASS** 45/45 post-layout — the set passes with every §6 row; monotonicity passes (`xing_extra_ps` = 0 everywhere) and overshoot/undershoot stay in limit (`dp_over_mv` 0.19 to 0.70, `dp_under_mv` −0.30 to −0.14). History: **FAIL** on the previous routing (`20261117-005434-45b284d`: the set failed because its rise/fall and crossover rows did). Schematic history: **PASS** 45/45 (`20261104-204550-2d31f87`) |
-| Driver-output timing jitter | §8.2: within ±2.0 ns consecutive, ±1.0 ns paired (DR-0009); graded run pending | `sim/driver-jitter/` | `20261207-010219-330eed6` (supersedes `20261117-010413-45b284d`; DUT is the extraction of the re-routed driver stream, issue #484) | **No pass/fail claimed** (record predates the limit; see below) — data recorded at 45/45 with TXOE=1 on the extracted netlist: `tprop` 4.51–6.74 ns, grid-pp jitter 3.3–16.7 ps, consecutive-pp 6.1–32.3 ps (on the previous routing's ~29 ns edges: `tprop` 12.38–14.51 ns, 350–456 ps, 700–912 ps — `20261117-010413-45b284d`). Monotonicity control passes (`xings_extra_ps` = 0 everywhere) |
+| Driver-output timing jitter | §8.2: within ±2.0 ns consecutive, ±1.0 ns paired (DR-0009) | `sim/driver-jitter/` | `20261229-111010-57f1618` (supersedes `20261207-010219-330eed6`; same extracted driver, new stimulus with seven-bit intervals; `klt sim` 0.10.15 client / 0.10.0 runner on ngspice-47) | **45/45 within the recorded bounds.** Signoff awaits the exact crossover-count check. Consecutive 2.57–16.38 ps (worst `fs_27c_2.97v`), paired 0.17–2.16 ps (worst `ss_125c_2.97v`), `tprop` 4.51–6.74 ns, no extra crossing. Driver delay and rise/fall mismatch contribution only (DR-0009 Decision 3); see below. History: `20261207-010219-330eed6` and earlier records graded no jitter quantity |
 | Driver disabled-state leakage (TXOE=0) | No §6/§8.2 numeric limit: engineering data, no spec limit | `sim/driver-disabled-leakage/` | `20261207-010219-330eed6` (supersedes `20261117-005846-45b284d`; DUT is the extraction of the re-routed driver stream, issue #484) | **No pass/fail claimed** — engineering data, no spec limit; 45/45 points completed on the extracted netlist. Worst release transient 47.8 µA at `ff_125c_2.97v` (host driving 3.3 V into a 2.97 V-supplied cell, over-rail case, same corner as the schematic-era worst); settled SE0-state leakage worst 33.6 nA (`ff_125c_3.63v`) |
 | Shared-pad-bus host/device ownership on shared DP/DM | No §6/§8.2 numeric limit: engineering data, no spec limit (integration evidence for the DR-0004 pin contract, `spec/decisions/0004-digital-analog-pin-contract.md`) | `sim/shared-pad-bus/` | `20261207-014325-684912b` (supersedes `20261117-010802-45b284d`; DUT is the composite of the five committed post-layout extractions, `layout/analog/extracted/shared_pad_dut_extracted.spice`, regenerated with the re-routed driver of issue #484) | **No pass/fail claimed** — engineering data, no spec limit; 45/45 points completed post-layout. Reports pad voltages, receiver output levels and pad-crossing-to-output delays on the shared nets; the only checks are a functional-polarity smoke count (`polarity_errors` = 0 at every corner) and a harness-integrity check that the deliberate contention is visible to the current meter (17.9–29.0 mA per pad, floor 1 mA). On the re-routed driver the device-driven pad levels sit closer to the rails (device K on D+ 0.083–0.150 V, against 0.213–0.353 V on the previous routing's record). No compliance claim: the pending DR-0004 rulings (§6 high-Z/leakage row; RXD not consumed by the digital side) are not settled here |
 | D+ pull-up tolerance | §5 (1.5 kΩ ±5 %) | `sim/dplus-pullup-tolerance/` | `20261117-005250-45b284d` (supersedes `20260905-185112-6bfe679`; DUT is the committed post-layout extraction, issue #51) | **PASS** 45/45 post-layout — best-code error 0.08–2.29 % (worst `ss_125c_3.63v`), effective pull-up 1465.7–1527.8 Ω against 1425–1575 Ω, best trim code 25–31 across the grid; `r_code0` spread 28.5 % (harness integrity check now passes on the full grid). Schematic history: **PASS** 45/45 (`20260905-185112-6bfe679`, the flattened-netlist re-run of issue #56 / DR-0001) |
@@ -246,35 +246,37 @@ infrastructure-error records (the fleet runner image's klt predated the
 client's request features) kept as append-only evidence of the failed
 submissions; they carry no design result.
 
-### Jitter — recorded, not yet graded
+### Jitter — exact crossover-count grade pending
 
 §8.2 limits this row to ±2.0 ns consecutive and ±1.0 ns paired
-([DR-0009](../spec/decisions/0009-driver-output-jitter-limit.md)). The
-existing `sim/driver-jitter/` records were minted before that amendment: the
-manifest declares **no** min/max limit on any jitter measurement (its only
-check is a spread floor on propagation delay that asserts the corner sweep
-actually moved), and its longest transition interval is six bit periods. The
-graded run is pending (DR-0009 Decision 5, issue #249). What the records
-contain:
+([DR-0009](../spec/decisions/0009-driver-output-jitter-limit.md)). Record
+`20261229-111010-57f1618` grades both over the 45-corner grid on the extracted
+driver, at 12 Mbps into 50 pF per line with TXOE enabled. All 45 corners
+reported zero separation between the twelfth and last crossover. The
+envelope allowed ±1 ps, which also admits a subpicosecond recrossing.
+The bench now requires exactly zero. The `5.analog` citation awaits the
+superseding fleet envelope with this check.
 
-- **Edge-to-edge timing variation across the corner set** (which is what the
-  §8.2 method column asks for): driver propagation delay to the first
-  differential crossing spans **3.02 ns** (`ff_-40c_3.63v` end) to **5.50 ns**
-  (`ss_125c_2.97v` end) — a 2.48 ns spread across the 45 corners
-  (`20261015-104027-d109790`, the re-sized driver; the superseded record had
-  5.36–10.10 ns).
-- **Data-dependent jitter within one corner**, over an 18-bit 12 Mbps pattern
-  with run lengths 1, 1, 2, 1, 3, 1, 6, 1, 2: peak-to-peak ≤ **0.26 ps**
-  consecutive-transition and ≤ **0.16 ps** against the ideal bit grid (the
-  superseded record: 2.53 ps and 1.33 ps). At an
-  83.33 ns bit time that is ~3 × 10⁻⁶ UI, i.e. negligible — and small enough
-  to be at the resolution floor of the transient solver, so it should be read
-  as "below the noise of this measurement", not as a precise figure.
+- **Consecutive** (deviation of each crossover interval from its bit count):
+  2.57–16.38 ps, worst at `fs_27c_2.97v`, limit 2000 ps.
+- **Paired** (difference in grid deviation between same-direction
+  transitions): 0.17–2.16 ps, worst at `ss_125c_2.97v`, limit 1000 ps.
+- **Stimulus.** Crossings 9–12 occur at bit indices 17, 24, 31 and 38 on
+  the stimulus grid. The measurement cards count from the first crossing
+  (bit index 1), so the corresponding offsets are 16, 23, 30 and 37 bit
+  periods. These four transitions give three seven-bit intervals and
+  fourteen-bit pairs of both polarities. The superseded records used an
+  eight-transition pattern whose longest interval was six bits.
 
-The practical reading: the driver contributes essentially no data-dependent
-jitter at full speed; what a system would see is the corner-to-corner
-propagation-delay spread above, plus the reference-clock tolerance of §7, which
-is not this experiment's subject.
+**Scope of the claim** (DR-0009 Decision 3): the stimulus is ideal, so the
+numbers are the driver's delay and rise/fall mismatch contribution. Clock
+jitter (§7), noise and the whole-source TDJ1/TDJ2 are not measured. The
+corner-to-corner spread of the propagation delay is not a jitter quantity
+under §8.2 as amended.
+
+The harness unit test `test_driver_jitter.py` runs the bench's measurement cards on
+synthetic crossings with known offsets, including ones that must fail each
+bound.
 
 ## Digital (§2, §3) — where its evidence lives
 

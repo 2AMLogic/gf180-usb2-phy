@@ -106,10 +106,18 @@ def compose_deck(tb: Testbench, pdk: Pdk, point: PvtPoint, refs: DeckRefs | None
         f'.include "{netlist_ref}"',
         "",
         "* ---- measurement ----------------------------------------------------",
-        ".control",
-        "set numdgt=10",
-        "set noaskquit",
     ]
+    if tb.measure_cards:
+        analysis, = tb.analyses
+        lines += [f".{analysis}", *tb.measure_cards]
+        # Keep the m_<name> scalar output shared by local and shipped decks.
+        # ngspice evaluates these aliases before rounding its printed times.
+        kind = analysis.split()[0]
+        for name, expr in tb.measure.items():
+            lines.append(f".meas {kind} m_{name} PARAM='{expr}'")
+        return "\n".join([*lines, ".end", ""])
+
+    lines += [".control", "set numdgt=10", "set noaskquit"]
     lines += [f"  {analysis}" for analysis in tb.analyses]
     # `derive` statements run between the analyses and the measurement
     # vectors: an ngspice `meas` (edge timing, threshold crossing) cannot be

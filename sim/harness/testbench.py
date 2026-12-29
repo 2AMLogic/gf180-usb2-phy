@@ -105,6 +105,7 @@ class Testbench:
     params: dict[str, str | float] = field(default_factory=dict)
     checks: dict[str, dict] = field(default_factory=dict)
     options: tuple[str, ...] = ()
+    measure_cards: tuple[str, ...] = ()
 
     @property
     def experiment(self) -> str:
@@ -200,6 +201,38 @@ def resolve_dut(value: str | Path, manifest_dir: Path) -> Path:
     )
 
 
+def _deck_measurements(manifest: dict, analyses: tuple[str, ...], path: Path):
+    """Return scalar outputs and any native cards needed to produce them."""
+    if "measure" in manifest or "klt_measure" not in manifest:
+        return dict(_require(manifest, "measure", path)), ()
+
+    # A PARAM card uses full-precision results from preceding cards. Routing
+    # a crossover through a control-block meas vector would round its time.
+    if len(analyses) != 1 or not analyses[0].split() or manifest.get("derive"):
+        raise ValueError(f"{path}: shared measurement cards require one analysis and no derive")
+    entries = manifest["klt_measure"]
+    if not isinstance(entries, dict):
+        raise ValueError(f"{path}: klt_measure must map names to measurement cards")
+    kind = analyses[0].split()[0].lower()
+    outputs = {}
+    cards = []
+    for name, entry in entries.items():
+        card = entry.get("spice") if isinstance(entry, dict) else None
+        if not isinstance(card, str) or len(card.splitlines()) != 1:
+            raise ValueError(f"{path}: expected one .meas card for {name}")
+        fields = card.split(maxsplit=3)
+        if (len(fields) != 4 or fields[0].lower() not in (".meas", ".measure")
+                or fields[1].lower() != kind or fields[2] != name):
+            raise ValueError(f"{path}: wrong measurement or analysis in {card!r}")
+        cards.append(card)
+        scale = float(entry.get("scale", 1.0))
+        outputs[name] = name if scale == 1.0 else f"{name}*{scale!r}"
+    names = {name.lower() for name in outputs}
+    if any(f"m_{name}" in names for name in names):
+        raise ValueError(f"{path}: a card name collides with an m_ output")
+    return outputs, tuple(cards)
+
+
 def load(directory: str | Path, dut: str | Path | None = None) -> Testbench:
     """Load a testbench manifest into a :class:`Testbench`.
 
@@ -223,7 +256,8 @@ def load(directory: str | Path, dut: str | Path | None = None) -> Testbench:
     if not netlist.is_file():
         raise FileNotFoundError(f"{manifest_path}: netlist {netlist} does not exist")
 
-    measure = dict(_require(manifest, "measure", manifest_path))
+    analyses = tuple(manifest.get("analyses", ("op",)))
+    measure, cards = _deck_measurements(manifest, analyses, manifest_path)
     if not measure:
         raise ValueError(f"{manifest_path}: 'measure' must define at least one measurement")
     for key in measure:
@@ -255,9 +289,10 @@ def load(directory: str | Path, dut: str | Path | None = None) -> Testbench:
             float(t) for t in manifest.get("temperatures_c", DEFAULT_TEMPERATURES_C)
         ),
         corners=tuple(manifest.get("corners", (DEFAULT_CORNER_SET,))),
-        analyses=tuple(manifest.get("analyses", ("op",))),
+        analyses=analyses,
         derive=tuple(str(s) for s in manifest.get("derive", ())),
         measure=measure,
+        measure_cards=cards,
         params={k: v for k, v in manifest.get("params", {}).items()},
         checks=dict(manifest.get("checks", {})),
         options=tuple(manifest.get("options", ())),
