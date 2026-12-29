@@ -1,57 +1,117 @@
 {
   "name": "driver-jitter",
-  "description": "Driver-output edge-to-edge timing across an 18-bit full-speed pattern with varied run lengths. Engineering data only -- spec/usb2-device-phy.md §8.2 forbids a pass/fail against an unconfirmed jitter number.",
-  "claim": "spec/usb2-device-phy.md#82-what-gets-measured-and-against-which-section row 'Driver-output timing jitter' -- recorded as ENGINEERING DATA WITH NO SPEC LIMIT ATTACHED, which is what that row's own note mandates: the repo has no confirmed numeric USB 2.0 source-jitter limits from the physical specification text, and §8.2 explicitly says sim/ 'may record measured jitter as engineering data without a spec citation attached' until that pull happens. No jitter measurement below carries a min/max limit; the single check present is a harness-integrity spread floor, not a spec claim.",
+  "description": "Driver-output consecutive and paired transition jitter over a 12 Mbps full-speed pattern with seven-bit-period runs (spec/usb2-device-phy.md §8.2, DR-0009).",
+  "claim": "spec/usb2-device-phy.md#82-what-gets-measured-and-against-which-section row 'Driver-output timing jitter' (DR-0009): consecutive-transition jitter within +/-2.0 ns and paired-transition jitter within +/-1.0 ns, into the §6 50 pF load with TXOE enabled. The stimulus is ideal, so this covers the driver's delay and rise/fall mismatch contribution only (DR-0009 Decision 3); clock jitter, noise and whole-source TDJ1/TDJ2 are outside the measurement.",
   "netlist": "driver_jitter_tb.spice",
   "dut": "design/netlist/differential_driver.spice",
   "nominal_supply_v": 3.3,
   "supply_tolerance": 0.1,
-  "temperatures_c": [-40, 27, 125],
-  "corners": ["mos"],
-  "analyses": ["tran 50p 1.75u"],
-  "options": ["reltol=1e-5"],
-  "derive": [
-    "meas tran tx1 WHEN v(dp)=v(dm) CROSS=1",
-    "meas tran tx2 WHEN v(dp)=v(dm) CROSS=2",
-    "meas tran tx3 WHEN v(dp)=v(dm) CROSS=3",
-    "meas tran tx4 WHEN v(dp)=v(dm) CROSS=4",
-    "meas tran tx5 WHEN v(dp)=v(dm) CROSS=5",
-    "meas tran tx6 WHEN v(dp)=v(dm) CROSS=6",
-    "meas tran tx7 WHEN v(dp)=v(dm) CROSS=7",
-    "meas tran tx8 WHEN v(dp)=v(dm) CROSS=8",
-    "meas tran tx9 WHEN v(dp)=v(dm) CROSS=LAST",
-    "let dev = vector(8)",
-    "let dev[0] = tx1 - tx1 - 0*tbit",
-    "let dev[1] = tx2 - tx1 - 1*tbit",
-    "let dev[2] = tx3 - tx1 - 3*tbit",
-    "let dev[3] = tx4 - tx1 - 4*tbit",
-    "let dev[4] = tx5 - tx1 - 7*tbit",
-    "let dev[5] = tx6 - tx1 - 8*tbit",
-    "let dev[6] = tx7 - tx1 - 14*tbit",
-    "let dev[7] = tx8 - tx1 - 15*tbit",
-    "let cons = vector(7)",
-    "let cons[0] = tx2 - tx1 - 1*tbit",
-    "let cons[1] = tx3 - tx2 - 2*tbit",
-    "let cons[2] = tx4 - tx3 - 1*tbit",
-    "let cons[3] = tx5 - tx4 - 3*tbit",
-    "let cons[4] = tx6 - tx5 - 1*tbit",
-    "let cons[5] = tx7 - tx6 - 6*tbit",
-    "let cons[6] = tx8 - tx7 - 1*tbit",
-    "print dev[0] dev[1] dev[2] dev[3] dev[4] dev[5] dev[6] dev[7]",
-    "print cons[0] cons[1] cons[2] cons[3] cons[4] cons[5] cons[6]"
+  "temperatures_c": [
+    -40,
+    27,
+    125
+  ],
+  "corners": [
+    "mos"
+  ],
+  "analyses": [
+    "tran 50p 3.55u"
+  ],
+  "options": [
+    "reltol=1e-5"
   ],
   "measure": {
-    "tprop_ns": "(tx1 - 283.3333e-9)*1e9",
-    "jit_grid_pp_ps": "(maximum(dev) - minimum(dev))*1e12",
-    "jit_grid_max_ps": "maximum(abs(dev))*1e12",
-    "jit_cons_pp_ps": "(maximum(cons) - minimum(cons))*1e12",
-    "jit_cons_max_ps": "maximum(abs(cons))*1e12",
-    "xings_extra_ps": "(tx9 - tx8)*1e12"
+    "tx1_s": "tx1_s",
+    "tx2_s": "tx2_s",
+    "tx3_s": "tx3_s",
+    "tx4_s": "tx4_s",
+    "tx5_s": "tx5_s",
+    "tx6_s": "tx6_s",
+    "tx7_s": "tx7_s",
+    "tx8_s": "tx8_s",
+    "tx9_s": "tx9_s",
+    "tx10_s": "tx10_s",
+    "tx11_s": "tx11_s",
+    "tx12_s": "tx12_s",
+    "txlast_s": "txlast_s",
+    "tprop_ns": "tprop_ns",
+    "jit_cons_max_ps": "jit_cons_max_ps",
+    "jit_pair_max_ps": "jit_pair_max_ps",
+    "xings_extra_ps": "xings_extra_ps"
   },
   "checks": {
     "tprop_ns": {
+      "min": 0.0,
+      "max": 20.0,
       "min_spread_pct": 5.0,
-      "description": "harness integrity, NOT a spec row: the driver's propagation delay to the first differential crossing is strongly PVT-sensitive, so a flat value across the grid would mean the corner .lib sections or .temp never took effect. spec/usb2-device-phy.md §8.2 forbids attaching a numeric pass/fail to any jitter quantity in this record until the USB 2.0 source-jitter limits are pulled from the physical text, so no jitter measurement here carries min/max limits."
+      "description": "harness integrity, not a spec row: the first crossing must be the first intended transition (0-20 ns after it), and the propagation delay must move across the grid, or the corner .lib sections or .temp never took effect."
+    },
+    "jit_cons_max_ps": {
+      "max": 2000.0,
+      "description": "spec §8.2 / DR-0009: consecutive-transition jitter within +/-2.0 ns"
+    },
+    "jit_pair_max_ps": {
+      "max": 1000.0,
+      "description": "spec §8.2 / DR-0009: paired-transition jitter within +/-1.0 ns"
+    },
+    "xings_extra_ps": {
+      "min": -1.0,
+      "max": 1.0,
+      "description": "harness integrity: the last D+/D- crossing must be the 12th. An extra crossing fails this bound; a missing one leaves tx12_s unmeasured, which errors the corner."
+    }
+  },
+  "klt_supply_source": "vsup",
+  "klt_measure": {
+    "tx1_s": {
+      "spice": ".meas tran tx1_s WHEN v(dp)=v(dm) CROSS=1"
+    },
+    "tx2_s": {
+      "spice": ".meas tran tx2_s WHEN v(dp)=v(dm) CROSS=2"
+    },
+    "tx3_s": {
+      "spice": ".meas tran tx3_s WHEN v(dp)=v(dm) CROSS=3"
+    },
+    "tx4_s": {
+      "spice": ".meas tran tx4_s WHEN v(dp)=v(dm) CROSS=4"
+    },
+    "tx5_s": {
+      "spice": ".meas tran tx5_s WHEN v(dp)=v(dm) CROSS=5"
+    },
+    "tx6_s": {
+      "spice": ".meas tran tx6_s WHEN v(dp)=v(dm) CROSS=6"
+    },
+    "tx7_s": {
+      "spice": ".meas tran tx7_s WHEN v(dp)=v(dm) CROSS=7"
+    },
+    "tx8_s": {
+      "spice": ".meas tran tx8_s WHEN v(dp)=v(dm) CROSS=8"
+    },
+    "tx9_s": {
+      "spice": ".meas tran tx9_s WHEN v(dp)=v(dm) CROSS=9"
+    },
+    "tx10_s": {
+      "spice": ".meas tran tx10_s WHEN v(dp)=v(dm) CROSS=10"
+    },
+    "tx11_s": {
+      "spice": ".meas tran tx11_s WHEN v(dp)=v(dm) CROSS=11"
+    },
+    "tx12_s": {
+      "spice": ".meas tran tx12_s WHEN v(dp)=v(dm) CROSS=12"
+    },
+    "txlast_s": {
+      "spice": ".meas tran txlast_s WHEN v(dp)=v(dm) CROSS=LAST"
+    },
+    "tprop_ns": {
+      "spice": ".meas tran tprop_ns PARAM='(tx1_s-283.3333e-9)*1e9'"
+    },
+    "jit_cons_max_ps": {
+      "spice": ".meas tran jit_cons_max_ps PARAM='max(max(max(max(max(max(max(max(max(max(abs((tx2_s-tx1_s-1*83.3333333333e-9)*1e12),abs((tx3_s-tx2_s-2*83.3333333333e-9)*1e12)),abs((tx4_s-tx3_s-1*83.3333333333e-9)*1e12)),abs((tx5_s-tx4_s-3*83.3333333333e-9)*1e12)),abs((tx6_s-tx5_s-1*83.3333333333e-9)*1e12)),abs((tx7_s-tx6_s-6*83.3333333333e-9)*1e12)),abs((tx8_s-tx7_s-1*83.3333333333e-9)*1e12)),abs((tx9_s-tx8_s-1*83.3333333333e-9)*1e12)),abs((tx10_s-tx9_s-7*83.3333333333e-9)*1e12)),abs((tx11_s-tx10_s-7*83.3333333333e-9)*1e12)),abs((tx12_s-tx11_s-7*83.3333333333e-9)*1e12))'"
+    },
+    "jit_pair_max_ps": {
+      "spice": ".meas tran jit_pair_max_ps PARAM='max(max(max(max(max(max(max(max(max(abs(((tx3_s-tx1_s-3*83.3333333333e-9)-(tx1_s-tx1_s-0*83.3333333333e-9))*1e12),abs(((tx4_s-tx1_s-4*83.3333333333e-9)-(tx2_s-tx1_s-1*83.3333333333e-9))*1e12)),abs(((tx5_s-tx1_s-7*83.3333333333e-9)-(tx3_s-tx1_s-3*83.3333333333e-9))*1e12)),abs(((tx6_s-tx1_s-8*83.3333333333e-9)-(tx4_s-tx1_s-4*83.3333333333e-9))*1e12)),abs(((tx7_s-tx1_s-14*83.3333333333e-9)-(tx5_s-tx1_s-7*83.3333333333e-9))*1e12)),abs(((tx8_s-tx1_s-15*83.3333333333e-9)-(tx6_s-tx1_s-8*83.3333333333e-9))*1e12)),abs(((tx9_s-tx1_s-16*83.3333333333e-9)-(tx7_s-tx1_s-14*83.3333333333e-9))*1e12)),abs(((tx10_s-tx1_s-23*83.3333333333e-9)-(tx8_s-tx1_s-15*83.3333333333e-9))*1e12)),abs(((tx11_s-tx1_s-30*83.3333333333e-9)-(tx9_s-tx1_s-16*83.3333333333e-9))*1e12)),abs(((tx12_s-tx1_s-37*83.3333333333e-9)-(tx10_s-tx1_s-23*83.3333333333e-9))*1e12))'"
+    },
+    "xings_extra_ps": {
+      "spice": ".meas tran xings_extra_ps PARAM='(txlast_s-tx12_s)*1e12'"
     }
   }
 }
