@@ -1410,6 +1410,7 @@ class RepoManifestContractTests(unittest.TestCase):
             "se-receiver-dp-thresholds": "request",
             "se-receiver-dm-thresholds": "request",
             "dplus-pullup-tolerance": "decks",
+            "driver-jitter": "request",
         }
         for path in self.manifests():
             manifest = json.loads(path.read_text())
