@@ -410,7 +410,10 @@ repo's rule that an envelope must actually support the item to be cited:
   `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`,
   `full-speed-signal-quality`) and `dplus-pullup-tolerance` (row
   `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
-  grader lists no failed and no uncovered row. History: from issue #188 until
+  grader lists no failed and no uncovered row. The two
+  per-line receiver envelopes predate DR-0013; the fresh shared-cell PVT and
+  Monte Carlo campaigns required by #462 are pending, and the older evidence
+  stays cited until they supersede it. History: from issue #188 until
   2026-12-29 these five were the whole citation and the item rendered
   `unmet`/`partial_coverage`, held by a declared gap,
   `driver-output-timing-jitter`.
