@@ -62,7 +62,12 @@ draws it exactly.
 ## Citations — what is cited, and why
 
 The #586 regeneration restores the digital T1 citations on the #582 RTL.
-The pinned report grades **18 of 22 rows met**, including `3.digital`. The
+The pinned report grades **19 of 22 rows met** (2026-12-29, issue #249): one
+further row is `not_applicable` (`6.digital`) and two are `unmet`
+(`3.analog`, `7.analog`). `5.analog` is `met` on six `klt sim` envelopes.
+
+History: the #586 regeneration (2026-12-26) graded 18 of 22, with `5.analog`
+still `unmet`, and included `3.digital`. The
 Metal3 split had requested 0.260 µm via cuts on a 0.128 µm pitch. Removing
 the split clears all 2,624 findings in a paired reroute with the same tools,
 netlist and 14 µm tap pitch. The `4.digital` and `11.digital` LVS citations
@@ -395,25 +400,30 @@ behind them… the safest default is to leave them uncited"), and per this
 repo's rule that an envelope must actually support the item to be cited:
 
 - **Item 5.analog** (corner verification vs ratified spec, analog
-  partition) — **cited (issue #188), renders `unmet`/`partial_coverage`**.
-  Five `klt sim` envelopes, one per row-grading bench, each over the full
+  partition) — **cited (issues #188 and #249), renders `met`**.
+  Six `klt sim` envelopes, one per row-grading bench, each over the full
   45-corner grid (`sim/<bench>/corners/<record-id>/klt-sim-report.json`,
   run on the Spot batch fleet), each measurement carrying the spec bound as
-  `limits` so a corner's `pass` means "inside the bound":
+  `limits` so a corner's `pass` means "inside the bound". The sixth is the
+  driver-jitter envelope described below. The first five are:
   `diff-receiver-sensitivity`, `se-receiver-dp-thresholds`,
   `se-receiver-dm-thresholds` (row `receiver-thresholds`),
   `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`,
   `full-speed-signal-quality`) and `dplus-pullup-tolerance` (row
   `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
-  grader lists no failed and no uncovered row. Until issue #249 the item was
-  held at `unmet` by a declared gap, `driver-output-timing-jitter`.
+  grader lists no failed and no uncovered row. History: from issue #188 until
+  2026-12-29 these five were the whole citation and the item rendered
+  `unmet`/`partial_coverage`, held by a declared gap,
+  `driver-output-timing-jitter`.
   **Update, issue #249 (2026-12-29).** A sixth envelope,
   `sim/driver-jitter/corners/20261229-134323-735cb87/klt-sim-report.json`, is cited
   for that row and the gap is removed. It carries the DR-0009 limits
   (`jit_cons_max_ps` ≤ 2000, `jit_pair_max_ps` ≤ 1000), requires no extra
   crossover (`xings_extra_ps` 0/0) and passes 45/45 on the extracted driver,
   so `5.analog` renders `met`. The claim covers the ideal-stimulus driver
-  contribution only (DR-0009 Decision 3). The earlier envelope of record
+  contribution only (DR-0009 Decision 3). The run used two PDK revisions;
+  to replay it, see
+  [its PDK inputs](../sim/driver-jitter/corners/20261229-134323-735cb87/pdk-provenance.md). The earlier envelope of record
   `20261229-111010-57f1618` allowed a ±1 ps crossover difference and stays uncited. The rows are
   the §8.2 table's, in the manifest's `spec_rows` block. The per-row agreement
   between the other five envelopes and the older Markdown records is

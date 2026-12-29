@@ -255,6 +255,8 @@ driver, at 12 Mbps into 50 pF per line with TXOE enabled. It also requires
 the last crossover to coincide with the twelfth (`xings_extra_ps` 0/0), which
 all 45 corners meet. The limits are in the cited `klt sim` envelope
 (`sim/driver-jitter/corners/20261229-134323-735cb87/klt-sim-report.json`).
+The run's two PDK revisions are listed in
+`sim/driver-jitter/corners/20261229-134323-735cb87/pdk-provenance.md`.
 Record `20261229-111010-57f1618` reported the same jitter maxima but allowed a
 ±1 ps crossover difference.
 
@@ -266,8 +268,10 @@ Record `20261229-111010-57f1618` reported the same jitter maxima but allowed a
   the stimulus grid. The measurement cards count from the first crossing
   (bit index 1), so the corresponding offsets are 16, 23, 30 and 37 bit
   periods. These four transitions give three seven-bit intervals and
-  fourteen-bit pairs of both polarities. The superseded records used an
-  eight-transition pattern whose longest interval was six bits.
+  fourteen-bit pairs of both polarities. The immediately preceding record,
+  `20261229-111010-57f1618`, already used this twelve-transition stimulus;
+  the records before it used an eight-transition pattern whose longest
+  interval was six bits.
 
 **Scope of the claim** (DR-0009 Decision 3): the stimulus is ideal, so the
 numbers are the driver's delay and rise/fall mismatch contribution. Clock
