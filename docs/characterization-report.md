@@ -270,3 +270,17 @@ a fleet envelope that requires exact coincidence.
 | Evidence record | sha256 |
 |---|---|
 | `sim/driver-jitter/records/20261229-111010-57f1618.md` | `83034102d66ab18295c5a906914ad2e32d787e33d666661a2da9fd1efda60f9e` |
+
+## Addendum (2026-12-29, issue #249) — driver-output timing jitter graded
+
+This supersedes the closing paragraph of the addendum above. Record
+`20261229-134323-735cb87` repeats the run with `xings_extra_ps` required to be
+exactly zero, which all 45 corners meet. §8.2 driver-output timing jitter
+**PASSES** 45/45 on the extracted driver: consecutive at most 16.38 ps
+(`fs_27c_2.97v`, limit 2000 ps), paired at most 2.16 ps (`ss_125c_2.97v`,
+limit 1000 ps). This is the ideal-stimulus driver contribution only (DR-0009
+Decision 3). `5.analog` renders `met`.
+
+| Evidence record | sha256 |
+|---|---|
+| `sim/driver-jitter/records/20261229-134323-735cb87.md` | `f08c01c272669bb44896aea9b09504fcafe2a08400cfe8f13bb5f6b2cfb14365` |
