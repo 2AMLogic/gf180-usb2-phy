@@ -342,6 +342,16 @@ class KltRequestTests(_KltFixture):
                 with self.assertRaisesRegex(klt_backend.KltError, "klt_measure"):
                     self._request(manifest=manifest)
 
+    def test_shared_card_may_use_m_prefix_until_it_collides_with_an_alias(self):
+        cards = {"m_edge": {"spice": ".meas dc m_edge FIND v(out) AT=0.2"}}
+        self._write_manifest(measure=None, klt_measure=cards, checks={})
+        self.assertEqual(self.tb.measure, {"m_edge": "m_edge"})
+
+        # ngspice treats the alias for Edge and the existing m_edge as one name.
+        cards["Edge"] = {"spice": ".meas dc Edge FIND v(out) AT=0.1"}
+        with self.assertRaisesRegex(ValueError, "collides with an m_ output"):
+            self._write_manifest(measure=None, klt_measure=cards, checks={})
+
     def test_more_than_one_analysis_is_refused(self):
         manifest = self._write_manifest(analyses=["op", "dc vsw 0 1 0.1"])
         with self.assertRaisesRegex(klt_backend.KltError, "exactly one analysis"):

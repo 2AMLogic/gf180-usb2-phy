@@ -502,7 +502,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:508b8df4350f9238436d9bf1009e914e03babdae2b5b629d49763bc61381af4d"
+      "sha256": "sha256:80a7586cf5edf35e8f02814e3027edb1beb0fd404ece10ac2ff6b71ee0251a9b"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
@@ -534,7 +534,7 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:822f1ffb53e5355070759be69b90cbed349ed9d1b363c38f6f7b53afd9a48453"
+      "sha256": "sha256:12b158c0b76f12316d58249ebadc5b3d3d2777a528d1a1adda85e4c6567d0f1b"
     },
     {
       "path": "sim/tests/test_port_lint.py",

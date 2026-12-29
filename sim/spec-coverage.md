@@ -261,10 +261,12 @@ superseding fleet envelope with this check.
   2.57–16.38 ps, worst at `fs_27c_2.97v`, limit 2000 ps.
 - **Paired** (difference in grid deviation between same-direction
   transitions): 0.17–2.16 ps, worst at `ss_125c_2.97v`, limit 1000 ps.
-- **Stimulus**: twelve transitions, the last four forming three successive
-  seven-bit intervals, so fourteen-bit pairs of both polarities are covered.
-  The superseded records used an eight-transition pattern whose longest
-  interval was six bits.
+- **Stimulus.** Crossings 9–12 occur at bit indices 17, 24, 31 and 38 on
+  the stimulus grid. The measurement cards count from the first crossing
+  (bit index 1), so the corresponding offsets are 16, 23, 30 and 37 bit
+  periods. These four transitions give three seven-bit intervals and
+  fourteen-bit pairs of both polarities. The superseded records used an
+  eight-transition pattern whose longest interval was six bits.
 
 **Scope of the claim** (DR-0009 Decision 3): the stimulus is ideal, so the
 numbers are the driver's delay and rise/fall mismatch contribution. Clock
