@@ -1,0 +1,89 @@
+Stream comparison and re-extraction evidence for record 20261206-160503-616951b7 (issue #538, klt pin move 0.9.2 -> 0.10.0)
+==========================================================================================================================
+
+A = layout/analog/<block>.gds as committed at git 5ad97605134da274e4b43309f90e5d6f123b8a3d
+    (the merge of PR #432, issue #51): the klt 0.9.0-era stream that the
+    2026-11-15/17 parasitic extractions measured and that the post-layout
+    45-corner records of issue #51 were run from, through its extracted netlist.
+B = layout/analog/<block>.gds committed at git 616951b7be2beeb2ffa772064fb0f203a2df2d92
+    plus issue #538's pin edit: still the klt 0.9.2 re-emission of issue #483
+    (delivery record 20261120-191504-372cca1d). No stream was re-delivered by the
+    pin move; layout/analog/provenance.json pins B per block.
+
+Tooling: the pinned environment -- klayout-tools 0.10.0, klayout
+0.30.13 -- provisioned in the worktree by ./scripts/setup-env.sh --tool-light;
+PDK gf180mcuD at open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b (a scratch $PDK_ROOT
+fetched with volare 0.20.6). The host's own klt was not used.
+
+--------------------------------------------------------------------------
+1. Stream digests (sha256)
+
+block                  A: sha256 at 5ad97605                                             B: sha256 committed                                               bytes A/B
+differential_receiver  b7bb3c859b3fc9655e7320d990bd484c133908099cff2a0b41e70e0902c46eba  d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be  38428/38428
+
+The A digests equal the `layout/analog/<block>.gds` content hashes the superseded record
+records for the same git object, and the B digests equal `gds_sha256` in
+layout/analog/provenance.json.
+
+--------------------------------------------------------------------------
+2. klt diff A B --format json   (klt 0.10.0; ignores stream timestamps, element
+   order and library name; never coordinates, path widths, text, instance
+   transforms, the database unit or cell names. Exit 0 = equivalent.)
+
+block                  exit status     equiv stream-ident cells A/B  diff cells differences canonical_hash shared
+differential_receiver  0    equivalent  True  False        23/23      0          0           0fb8986dfdbc0352ec9c26d8b5368d0f2b2c7d33fbe8749973fba84c15afc9af
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+
+Full output per block: `<block>-klt-diff.json`.
+
+--------------------------------------------------------------------------
+3. klayout.db comparison, xor_check.py A B   (independent of klt: dbu, top-cell
+   name, cell-name sets, per-cell bbox; top-cell-flattened per-layer shape
+   count / area / Boolean XOR area; per cell own shapes, instance list, text
+   list). Exit 0 only when every comparison is equal.)
+
+block                  exit result    cells A/B  layers bbox-diff XOR area (dbu^2) content-diff order-only instances texts
+differential_receiver  0    OK    EQUAL    23/23  15    0         0         0            0           22        5
+
+Full per-layer output per block: `<block>-xor.txt`. The script itself is frozen
+beside this file as `xor_check.py` (byte-identical to the superseded record's).
+
+--------------------------------------------------------------------------
+4. Fresh extraction at the pin: klt extract <request> --format json on B,
+   compared with the committed as-written netlist under layout/analog/extracted/
+
+block                  exit status     dev/net/pin R/C/CC     integrity fresh==committed cmp as-written sha256
+differential_receiver  0    extracted  11/10/5     43/10/25  0         True             0   8ef13878ef90a9caea54f1a278faba82fa11f9c04bcc1afe664d38cce10bce25
+
+integrity = nets_with_findings + open_nets + island_components + orphan_nodes +
+suspicious_resistors + short_candidates + capacitance_mismatches from the report's
+`parasitics.integrity` block. One warning on every block, the same one the frozen
+0.9.0 and 0.9.2 reports carry: the deck's '06v0' MOS flavour marker layer 55/0 has
+no shapes, so every MOS device binds to the deck's default flavour.
+`unsupported_devices` is empty.
+
+klt provenance reported by the extraction: klt 0.10.0 (git 9152898a2cde84ba0ec2d95b1053ba3274053108),
+klayout 0.30.13 (klayout_version_mismatch: False), deck gf180mcu content hash sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9,
+PDK gf180mcuD open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b.
+`provenance.pdk.compatibility` reads `mismatch` (the deck expects open_pdks
+f6eeac7d..., the pinned volare PDK is c6d73a35...) -- the disclosure the superseded
+record already carries, and true at klt 0.9.2 too; not new to this run. Extraction
+stderr was empty on every block.
+
+Reproduction (repository root, pinned klt, PDK_ROOT set, a scratch directory for $OUT);
+the frozen request names the scratch path this session used, so either create it or
+re-point `output`:
+
+  klt extract verification/records/analog-extraction/artifacts/20261206-160503-616951b7/differential_receiver/extract-request.json --format json > $OUT/differential_receiver-extract-report.json
+  cmp layout/analog/extracted/differential_receiver_parasitic.spice /tmp/issue538-extract/20261206-160503-616951b7/differential_receiver_parasitic.spice
+
+--------------------------------------------------------------------------
+5. What binds this record to the 2026-11-17 extraction and the post-layout
+   records of issue #51
+
+The as-written and reordered netlist hashes below equal the superseded record's
+(same committed files, unchanged by the pin move). Checked by digest while writing
+this file: each post-layout record named pins its reordered DUT by sha256.
+
+block                  as-written sha256                                                 reordered sha256                                                  differing lines post-layout record(s) pin the reordered sha256
+differential_receiver  8ef13878ef90a9caea54f1a278faba82fa11f9c04bcc1afe664d38cce10bce25  d308795d1b3ed5eac3152b9ca8783ff4247f7f016a4d31777ba6cbb16a1fd74d  1 (the .SUBCKT header)  True

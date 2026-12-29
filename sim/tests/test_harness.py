@@ -428,6 +428,50 @@ class RecordRenderingTests(unittest.TestCase):
         self.assertIn(str(provenance["open_pdks_version"]), text)
         self.assertIn(provenance["variant"], text)
         self.assertNotIn("open_pdks `None`", text)
+        self.assertNotIn(str(self.pdk.path), text)
+
+    def test_batch_record_uses_executed_pdk_and_identifies_submitter(self):
+        worker = {"variant": "gf180mcuD", "stamp_text": "open_pdks " + "b" * 40,
+                  "stamp_scope": "executed", "root": "/opt/pdk"}
+        remote = {"worker_environment": {"pdk": worker}}
+        self.record["environment"]["klt_sim"] = {"backend": "batch", "remote": remote}
+        text = report.render_record(self.record, "smoke-cell")
+        self.assertIn(f"- PDK: gf180mcuD @ open_pdks `{'b' * 40}` (worker)", text)
+        self.assertIn(f"- Submitter PDK: gf180mcuD @ open_pdks `{self.pdk.version}`", text)
+        self.assertNotIn(worker["root"], text)
+        self.assertNotIn(str(self.pdk.path), text)
+
+    def test_unknown_worker_pdk_never_inherits_the_submitter_revision(self):
+        worker = {"variant": "gf180mcuD", "stamp_text": "open_pdks " + "b" * 40,
+                  "stamp_scope": "installed"}
+        remote = {"worker_environment": {"pdk": worker}}
+        self.record["environment"]["klt_sim"] = {"backend": "remote", "remote": remote}
+        for missing in (remote, None):
+            self.record["environment"]["klt_sim"]["remote"] = missing
+            text = report.render_record(self.record, "smoke-cell")
+            self.assertIn("- PDK: worker revision unavailable", text)
+            self.assertIn("- Submitter PDK:", text)
+
+    def test_split_deck_and_fleet_records_report_only_unanimous_executed_stamps(self):
+        worker = {"variant": "gf180mcuD", "stamp_text": "open_pdks " + "b" * 40,
+                  "stamp_scope": "executed", "root": "/worker/root", "install": "/worker/install"}
+        for key in ("fleet", "shards"):
+            with self.subTest(key=key):
+                workers = [dict(worker), dict(worker)]
+                jobs = ([{"worker_environment": {"pdk": pdk}} for pdk in workers]
+                        if key == "fleet" else [{"worker_pdk": pdk} for pdk in workers])
+                remote = {key: jobs}
+                self.record["environment"]["klt_sim"] = {"backend": "batch", "remote": remote}
+                text = report.render_record(self.record, "smoke-cell")
+                self.assertIn(f"- PDK: gf180mcuD @ open_pdks `{'b' * 40}` (worker)", text)
+                self.assertIn("- Submitter PDK:", text)
+                self.assertNotIn("/worker/", text)
+                self.assertEqual(workers, [worker, worker])
+                for stamp in ("open_pdks " + "c" * 40, None):
+                    workers[1]["stamp_text"] = stamp
+                    text = report.render_record(self.record, "smoke-cell")
+                    self.assertIn("- PDK: worker revision unavailable", text)
+                    self.assertNotIn("/worker/", text)
 
     def test_netlist_snapshot_is_frozen_and_append_only(self):
         experiment = self.tb.experiment_dir

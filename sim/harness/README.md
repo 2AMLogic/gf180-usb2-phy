@@ -368,6 +368,15 @@ writes, under `sim/<experiment-slug>/`:
 | `netlist-snapshots/<record-id>.spice` | verbatim frozen copy of the testbench fragment, with its sha256 |
 | `corners/<record-id>/<corner-id>.log` | raw ngspice output, one file per PVT point |
 
+For batch and remote jobs, the Environment section identifies the PDK
+revision executed by the workers and lists the submitter's revision
+separately. Missing or conflicting execution stamps leave the worker
+revision unavailable. The record identifies the PDK by variant and
+open_pdks revision without publishing its installation directory.
+For a corner-request fleet the worker stamps come from each `remote.fleet`
+entry. For split decks they come from each `remote.shards[].worker_pdk`.
+The writer removes `root` and `install` from all three report formats.
+
 Nothing is ever overwritten: the runner refuses to write over an existing
 record or snapshot, and mints a later record-id if one is somehow already
 taken. Corrections and re-runs get a new record-id and reference the prior one

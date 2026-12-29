@@ -14,17 +14,20 @@ interface.
 
 ## Status
 
-**Spec ratified; digital half at the DRC/LVS sign-off bar, analog half
-simulation-complete with no signoff-ready layout.** Nothing has been taped out and nothing
-has been measured on silicon.
+**The spec is ratified.** The routed digital layout and five analog blocks have
+DRC and LVS records. Post-layout electrical verification at the pinned PDK and
+independent-clock RX tolerance remain open. Nothing has been fabricated.
 
 | Half | Where it is |
 |---|---|
-| Digital (UTMI-side logic, §2/§3) | Verified bit-exact by cocotb, synthesized and placed-and-routed against `gf180mcu_fd_sc_mcu9t5v0`, **DRC-clean** and **LVS-matched** — `layout/digital/`, `verification/records/digital-drc/`, `verification/records/digital-lvs/` |
-| Analog (driver, receivers, D+ pull-up) | All five blocks have schematics and netlists under `design/` and fully routed GDS under `layout/analog/` (#251, #252). All five passed DRC at delivery and matched their schematic netlists in transistor-level LVS. [Delivery DRC record](verification/records/analog-layout/records/20261222-161617-4651e07e.md) and [LVS record](verification/records/analog-lvs/records/20261210-234437-3322fe24.md). Standalone DRC also recorded zero violations on the five committed streams. The manifest citation for `3.analog` awaits the receiver merge (#246). [Standalone DRC record and coverage](verification/records/analog-drc/records/20261207-015600-bd717d07.md). The frozen report grades `4.analog` (LVS) and `11.analog` (supply partition) `met`. The ERC envelopes carry `check_status: not_checked`. [Layout records](layout/README.md). In schematic simulation the driver passed the §6 signal-quality checks (#96), and the differential receiver passed at all three common-mode points (#97), each across 45 corners. The eight post-layout PVT experiments use netlists extracted from the committed streams (#51, #53). The receivers and D+ pull-up pass their limits. On the rerouted driver, rise time, fall time, rise/fall matching and crossover meet the original limits at all 45 corners (#484). [Driver record](sim/driver-signal-quality/records/20261207-010219-330eed6.md). The pinned `klt` reproduces the extracted netlists byte for byte. The block testbenches use the reordered subcircuit pins, and the shared-pad test combines all five subcircuits. |
+| Digital (UTMI-side logic, §2/§3) | The digital section has cocotb protocol tests and a routed, DRC-clean, LVS-matched layout. At ±2500 ppm relative to the nominal device clock, the receiver failed 64-byte packets at every tested phase. [Open §7 failure](https://github.com/2AMLogic/gf180-usb2-phy/issues/604) |
+| Analog (driver, receivers, D+ pull-up) | All five routed streams replay at klayout-tools 0.10.10. DRC reports zero violations, transistor-level LVS matches, and supply ERC found zero issues. T1 items `4.analog` and `11.analog` grade `met`. Publication of the analog DRC citations awaits the receiver merge (#246). [Layout and records](layout/README.md) |
 
-Read `sim/spec-coverage.md` for the per-spec-row pass/fail index; it is the
-authority, and it records failures rather than hiding them.
+Nine 45-corner campaigns measured the delivered extracted DUTs on open_pdks
+`f6eeac7d`. The §4 receivers, §5 pull-up and §6 driver remain **unconfirmed**
+at the repository pin, `c6d73a35`. Differential receiver mismatch on this
+extraction and pull-up tolerance with one trim code held per die also await
+confirmation. [Electrical coverage and measurements](sim/spec-coverage.md)
 
 This block's gap to the T1 (design-evidence) tier is **graded, not
 hand-read**: the `klt signoff` block manifest at

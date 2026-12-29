@@ -279,8 +279,22 @@ exactly zero, which all 45 corners meet. §8.2 driver-output timing jitter
 **PASSES** 45/45 on the extracted driver: consecutive at most 16.38 ps
 (`fs_27c_2.97v`, limit 2000 ps), paired at most 2.16 ps (`ss_125c_2.97v`,
 limit 1000 ps). This is the ideal-stimulus driver contribution only (DR-0009
-Decision 3). `5.analog` renders `met`.
+Decision 3). The run used the [two PDK inputs](../sim/driver-jitter/corners/20261229-134323-735cb87/pdk-provenance.md)
+documented in #608. On the 0.9.2 delivery, `5.analog` rendered `met`.
+The 0.10.10 extraction changed the driver DUT from `46b1247c…` to
+`9d547064…`. The new delivery needs the same checks at the pinned PDK,
+so the current manifest retains the jitter gap.
 
 | Evidence record | sha256 |
 |---|---|
 | `sim/driver-jitter/records/20261229-134323-735cb87.md` | `f08c01c272669bb44896aea9b09504fcafe2a08400cfe8f13bb5f6b2cfb14365` |
+
+## Addendum (2026-12-29, PR #540) — full-speed signal quality
+
+The August table's monotonicity claim is withdrawn. The crossover check
+passed at 45/45 corners, and the §6 numeric failures stand. The driver
+bench checks the last differential crossover against the first falling
+crossover and measures the D+ extrema. A reversal within the rails can
+escape these checks. Monotonicity remains unverified for the schematic
+and both extractions. The [coverage index](../sim/spec-coverage.md#the-table)
+and the T1 manifest now record this gap.

@@ -446,6 +446,12 @@ verification/records/
     issues filed upstream. Current state is the committed streams
     (`layout/analog/provenance.json`, all five routed), measured by the
     later `analog-layout` records (e.g. `20261115-175500-5279711`).
+    **Issue #538, 2026-12-26.** Version 0.10.0 failed replay and remained
+    an intermediate measurement. After #539, the selected release 0.10.10
+    delivered all five fully routed, DRC-clean streams and regenerated their
+    hashes. The [delivery record](records/analog-layout/records/20261226-063502-39be4407.md)
+    identifies the stream hashes. The [extraction record](records/analog-extraction/records/20261226-063504-39be4407.md)
+    identifies the new DUTs that need post-layout simulation.
   - `post-layout-functional` (issue #93) — the gate-level, SDF-annotated
     regression behind T1 item `7.digital`. The early records are **negative
     results** (the then-pinned `klt` rejected the SDF annotation,

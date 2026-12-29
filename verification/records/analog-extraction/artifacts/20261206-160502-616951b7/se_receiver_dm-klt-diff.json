@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "top": null,
+  "status": "equivalent",
+  "equivalent": true,
+  "stream_identical": false,
+  "a": {
+    "file": "/tmp/issue538-eq/old/se_receiver_dm.gds",
+    "stream_sha256": "653fd721daf443512c589ce4fa7bb1b5f606b7b4c5d2aa37e196f15924ea2784",
+    "canonical_hash": "454db5b2a2fcc8c5293cb6a5fec7468ff18ccaa6a100391c502fe0c5cf760164",
+    "dbu_um": 0.0005,
+    "cell_count": 27
+  },
+  "b": {
+    "file": "layout/analog/se_receiver_dm.gds",
+    "stream_sha256": "282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc",
+    "canonical_hash": "454db5b2a2fcc8c5293cb6a5fec7468ff18ccaa6a100391c502fe0c5cf760164",
+    "dbu_um": 0.0005,
+    "cell_count": 27
+  },
+  "dbu_equal": true,
+  "cells_only_in_a": [],
+  "cells_only_in_b": [],
+  "different_cell_count": 0,
+  "differences": [],
+  "truncated": false,
+  "max_items": 50
+}

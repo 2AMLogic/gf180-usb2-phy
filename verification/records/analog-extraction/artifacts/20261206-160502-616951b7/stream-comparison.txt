@@ -1,0 +1,126 @@
+Stream comparison and re-extraction evidence for record 20261206-160502-616951b7 (issue #538, klt pin move 0.9.2 -> 0.10.0)
+==========================================================================================================================
+
+A = layout/analog/<block>.gds as committed at git 5ad97605134da274e4b43309f90e5d6f123b8a3d
+    (the merge of PR #432, issue #51): the klt 0.9.0-era stream that the
+    2026-11-15/17 parasitic extractions measured and that the post-layout
+    45-corner records of issue #51 were run from, through its extracted netlist.
+B = layout/analog/<block>.gds committed at git 616951b7be2beeb2ffa772064fb0f203a2df2d92
+    plus issue #538's pin edit: still the klt 0.9.2 re-emission of issue #483
+    (delivery record 20261120-191504-372cca1d). No stream was re-delivered by the
+    pin move; layout/analog/provenance.json pins B per block.
+
+Tooling: the pinned environment -- klayout-tools 0.10.0, klayout
+0.30.13 -- provisioned in the worktree by ./scripts/setup-env.sh --tool-light;
+PDK gf180mcuD at open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b (a scratch $PDK_ROOT
+fetched with volare 0.20.6). The host's own klt was not used.
+
+--------------------------------------------------------------------------
+1. Stream digests (sha256)
+
+block                  A: sha256 at 5ad97605                                             B: sha256 committed                                               bytes A/B
+differential_driver    8db96dcd4eef2d388293298b948f25f765b48d80d3340892d06ca1051a76d010  77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d  138138/138138
+dplus_pullup           69a6310d5fbf2b29ba39e3ec4c581b29860f6df2ba8794afc46973b5d42d5ed9  8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c  189318/189318
+se_receiver_dm         653fd721daf443512c589ce4fa7bb1b5f606b7b4c5d2aa37e196f15924ea2784  282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc  40268/40268
+se_receiver_dp         4ef694777f5ce99b485c2f3024137918c0d82730e023129485afcbb25317cd2e  132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15  40268/40268
+
+The A digests equal the `layout/analog/<block>.gds` content hashes the superseded record
+records for the same git object, and the B digests equal `gds_sha256` in
+layout/analog/provenance.json.
+
+--------------------------------------------------------------------------
+2. klt diff A B --format json   (klt 0.10.0; ignores stream timestamps, element
+   order and library name; never coordinates, path widths, text, instance
+   transforms, the database unit or cell names. Exit 0 = equivalent.)
+
+block                  exit status     equiv stream-ident cells A/B  diff cells differences canonical_hash shared
+differential_driver    0    equivalent  True  False        81/81      0          0           bb69eb58ce17605aae9f03da23ffe8609a67c5c2ba05fdf53a1c2a2d02b3f055
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+dplus_pullup           0    equivalent  True  False        49/49      0          0           473463e99d36145a04a90f97851b08c2fab6a95029f387061b9b9b7d7ad74860
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+se_receiver_dm         0    equivalent  True  False        27/27      0          0           454db5b2a2fcc8c5293cb6a5fec7468ff18ccaa6a100391c502fe0c5cf760164
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+se_receiver_dp         0    equivalent  True  False        27/27      0          0           70af7c347830d819d7e308440ef11a99bde6767ea69d8ce3e615ef35a7eeeaeb
+                       cells_only_in_a=[] cells_only_in_b=[] dbu_um=0.0005/0.0005
+
+Full output per block: `<block>-klt-diff.json`.
+
+--------------------------------------------------------------------------
+3. klayout.db comparison, xor_check.py A B   (independent of klt: dbu, top-cell
+   name, cell-name sets, per-cell bbox; top-cell-flattened per-layer shape
+   count / area / Boolean XOR area; per cell own shapes, instance list, text
+   list). Exit 0 only when every comparison is equal.)
+
+block                  exit result    cells A/B  layers bbox-diff XOR area (dbu^2) content-diff order-only instances texts
+differential_driver    0    OK    EQUAL    81/81  15    0         0         0            0           80        7
+dplus_pullup           0    OK    EQUAL    49/49  14    0         0         0            0           48        9
+se_receiver_dm         0    OK    EQUAL    27/27  15    0         0         0            0           26        4
+se_receiver_dp         0    OK    EQUAL    27/27  15    0         0         0            0           26        4
+
+Full per-layer output per block: `<block>-xor.txt`. The script itself is frozen
+beside this file as `xor_check.py` (byte-identical to the superseded record's).
+
+--------------------------------------------------------------------------
+4. Fresh extraction at the pin: klt extract <request> --format json on B,
+   compared with the committed as-written netlist under layout/analog/extracted/
+
+block                  exit status     dev/net/pin R/C/CC     integrity fresh==committed cmp as-written sha256
+differential_driver    0    extracted  40/22/7     152/22/74  0         True             0   99b9926c6193788ef7b4f5481659d4bcc69822bfb9a96e808af4176acd16a84e
+dplus_pullup           0    extracted  78/21/9     306/21/46  0         True             0   4eda63c14d0bc17435c78cbd756052ba732de02d6b14d2a0d61a73eca9dc7e35
+se_receiver_dm         0    extracted  13/10/4     49/10/30  0         True             0   110e5985d8675ab3ea8997ce11d8443d9b3066cbc03822b496f3ad73ecba9e16
+se_receiver_dp         0    extracted  13/10/4     49/10/30  0         True             0   cf3526decde73d937958e768b9aaf8878e19f61b8f27ff3af8eabd97ea6b2320
+
+integrity = nets_with_findings + open_nets + island_components + orphan_nodes +
+suspicious_resistors + short_candidates + capacitance_mismatches from the report's
+`parasitics.integrity` block. One warning on every block, the same one the frozen
+0.9.0 and 0.9.2 reports carry: the deck's '06v0' MOS flavour marker layer 55/0 has
+no shapes, so every MOS device binds to the deck's default flavour.
+`unsupported_devices` is empty.
+
+klt provenance reported by the extraction: klt 0.10.0 (git 9152898a2cde84ba0ec2d95b1053ba3274053108),
+klayout 0.30.13 (klayout_version_mismatch: False), deck gf180mcu content hash sha256:09232d1d451d53937b8796d243788049c5f3b124531b0d089f9e37b1fe1c5ea9,
+PDK gf180mcuD open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b.
+`provenance.pdk.compatibility` reads `mismatch` (the deck expects open_pdks
+f6eeac7d..., the pinned volare PDK is c6d73a35...) -- the disclosure the superseded
+record already carries, and true at klt 0.9.2 too; not new to this run. Extraction
+stderr was empty on every block.
+
+Reproduction (repository root, pinned klt, PDK_ROOT set, a scratch directory for $OUT);
+the frozen request names the scratch path this session used, so either create it or
+re-point `output`:
+
+  klt extract verification/records/analog-extraction/artifacts/20261206-160502-616951b7/differential_driver/extract-request.json --format json > $OUT/differential_driver-extract-report.json
+  cmp layout/analog/extracted/differential_driver_parasitic.spice /tmp/issue538-extract/20261206-160502-616951b7/differential_driver_parasitic.spice
+  klt extract verification/records/analog-extraction/artifacts/20261206-160502-616951b7/dplus_pullup/extract-request.json --format json > $OUT/dplus_pullup-extract-report.json
+  cmp layout/analog/extracted/dplus_pullup_parasitic.spice /tmp/issue538-extract/20261206-160502-616951b7/dplus_pullup_parasitic.spice
+  klt extract verification/records/analog-extraction/artifacts/20261206-160502-616951b7/se_receiver_dm/extract-request.json --format json > $OUT/se_receiver_dm-extract-report.json
+  cmp layout/analog/extracted/se_receiver_dm_parasitic.spice /tmp/issue538-extract/20261206-160502-616951b7/se_receiver_dm_parasitic.spice
+  klt extract verification/records/analog-extraction/artifacts/20261206-160502-616951b7/se_receiver_dp/extract-request.json --format json > $OUT/se_receiver_dp-extract-report.json
+  cmp layout/analog/extracted/se_receiver_dp_parasitic.spice /tmp/issue538-extract/20261206-160502-616951b7/se_receiver_dp_parasitic.spice
+
+--------------------------------------------------------------------------
+5. What binds this record to the 2026-11-17 extraction and the post-layout
+   records of issue #51
+
+The as-written and reordered netlist hashes below equal the superseded record's
+(same committed files, unchanged by the pin move). Checked by digest while writing
+this file: each post-layout record named pins its reordered DUT by sha256.
+
+block                  as-written sha256                                                 reordered sha256                                                  differing lines post-layout record(s) pin the reordered sha256
+differential_driver    99b9926c6193788ef7b4f5481659d4bcc69822bfb9a96e808af4176acd16a84e  020a7168bdde2ee6180c7c82958298d541855f9284bd2bdf00ce0aa54d42c303  1 (the .SUBCKT header)  True
+dplus_pullup           4eda63c14d0bc17435c78cbd756052ba732de02d6b14d2a0d61a73eca9dc7e35  265e02b8a575a83b5c6385464808b694da9b3ff7341c1411d6a4a135c1b29a35  1 (the .SUBCKT header)  True
+se_receiver_dm         110e5985d8675ab3ea8997ce11d8443d9b3066cbc03822b496f3ad73ecba9e16  096ef31dca92f25a3094792e1e77d7b5ea068485c9c8ba42d703f09ba31f2e5c  1 (the .SUBCKT header)  True
+se_receiver_dp         cf3526decde73d937958e768b9aaf8878e19f61b8f27ff3af8eabd97ea6b2320  85477af5d624ec2cd6d355b69a54833b49acfb5a0b056036085017918ed9cfec  1 (the .SUBCKT header)  True
+
+--------------------------------------------------------------------------
+6. Instrument controls (run in the same session, frozen under controls/ in the
+   four-block record's directory)
+
+`klt diff` of two different committed streams (se_receiver_dp vs se_receiver_dm): exit 3,
+status `different`, 0 differing cells;
+of one stream against itself: exit 0, `stream_identical: True`, `equivalent: True`;
+of the committed stream against a copy whose every top-cell instance is moved 5 nm:
+exit 3, status `different`, `equivalent: False`, 1 differing cell.
+`xor_check.py` reports that shifted copy `RESULT: DIFFERENT` (total XOR area over all layers (dbu^2): 44386000, exit 3)
+and two different streams `RESULT: DIFFERENT` (exit 3). A real geometry change is
+therefore not invisible to Result 2.

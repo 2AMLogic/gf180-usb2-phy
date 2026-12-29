@@ -19,6 +19,7 @@ is a human decision, not a script's.
 
 from __future__ import annotations
 
+import copy
 import datetime as _dt
 import getpass
 import platform
@@ -26,6 +27,7 @@ import re
 import socket
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 from . import HARNESS_VERSION
@@ -505,6 +507,48 @@ def _result_lines(record: dict) -> list[str]:
     return lines
 
 
+def worker_reports(remote: dict) -> Iterator[tuple[dict, dict]]:
+    """Pair each job with its worker environment, including split deck summaries."""
+    if "shards" in remote:
+        for shard in remote["shards"]:
+            shard = shard or {}
+            yield shard, {
+                "pdk": shard.get("worker_pdk"),
+                "pdk_stamp_comparison": shard.get("pdk_stamp_comparison"),
+            }
+    else:
+        for job in remote.get("fleet", [remote]):
+            job = job or {}
+            yield job, job.get("worker_environment") or {}
+
+
+def worker_pdk(remote: dict) -> tuple[str, str] | None:
+    """Return the executed identity only when all workers report the same PDK."""
+    if "shard_count" in remote and remote["shard_count"] != len(remote.get("shards", [])):
+        return None
+    identities = set()
+    for _, environment in worker_reports(remote):
+        worker = environment.get("pdk") or {}
+        stamp = re.fullmatch(r"open_pdks ([0-9a-f]{40})", worker.get("stamp_text") or "")
+        if worker.get("stamp_scope") != "executed" or not stamp or not worker.get("variant"):
+            return None
+        identities.add((worker["variant"], stamp[1]))
+    return identities.pop() if len(identities) == 1 else None
+
+
+def pdk_lines(pdk: dict, klt_sim: dict | None) -> list[str]:
+    """Identify the executing PDK separately from the submitter's installation."""
+    local = f"{pdk['variant']} @ open_pdks `{pdk['open_pdks_version']}`"
+    if not klt_sim or klt_sim.get("backend") not in ("batch", "remote"):
+        return [f"- PDK: {local}"]
+    identity = worker_pdk(klt_sim.get("remote") or {})
+    worker = "worker revision unavailable"
+    if identity:
+        variant, revision = identity
+        worker = f"{variant} @ open_pdks `{revision}` (worker)"
+    return [f"- PDK: {worker}", f"- Submitter PDK: {local}"]
+
+
 def render_record(record: dict, experiment: str) -> str:
     """Render the ratified ``records/<record-id>.md`` summary.
 
@@ -563,15 +607,20 @@ def render_record(record: dict, experiment: str) -> str:
         "",
         "Everything needed to re-run this record:",
         "",
-        f"- PDK: {pdk.get('variant')} @ open_pdks `{pdk.get('open_pdks_version')}`"
-        f" ({pdk.get('path')}, found via {pdk.get('discovered_via')})",
+        *pdk_lines(pdk, env.get("klt_sim")),
         f"- ngspice: {env['ngspice']}",
     ]
     if env.get("klt_sim"):
         ks = env["klt_sim"]
+        # Preserve execution metadata without publishing worker installation paths.
+        remote = copy.deepcopy(ks.get("remote"))
+        for _, environment in worker_reports(remote or {}):
+            worker = environment.get("pdk") or {}
+            worker.pop("root", None)
+            worker.pop("install", None)
         lines.append(
             f"- klt sim: version {ks.get('klt_version')}, backend `{ks.get('backend')}`, "
-            f"klt status `{ks.get('klt_status')}`, remote `{ks.get('remote')}`"
+            f"klt status `{ks.get('klt_status')}`, remote `{remote}`"
         )
     lines += [
         f"- Harness: sim/harness {env['harness_version']}, python {env['python']}",

@@ -394,6 +394,26 @@ class TestCheckRecords(unittest.TestCase):
         self.assertEqual(0, exit_code, f"linter output:\n{output}")
         self.assertIn("PASS: all records valid", output)
 
+    def test_merge_checks_both_successors_of_the_same_record(self) -> None:
+        repo = build_fixture_repo(self.tmp)
+        # A pin change and a layout change each superseded the common record.
+        # The layout branch's measurement still cites the old design at merge.
+        sibling = record_path(repo, "demo", "20260102-000000-abc1234")
+        sibling.write_text(
+            make_record(
+                sibling.stem,
+                "demo",
+                inputs=[("rtl/dut.v", _sha256_text(DUMMY_RTL))],
+                supersedes="20260101-000000-abc1234",
+            ),
+            encoding="utf-8",
+        )
+        case_superseded_record_exempt_from_freshness(repo)
+        exit_code, output = run_linter(repo)
+        self.assertEqual(1, exit_code, output)
+        self.assertIn(f"FAIL: {sibling.relative_to(repo)}", output)
+        self.assertIn("OK:   verification/records/demo/records/20260103-000000-abc1234.md", output)
+
     def test_supersession_is_scoped_to_experiment(self) -> None:
         repo = build_fixture_repo(self.tmp)
         shared_id = "20260101-000000-abc1234"

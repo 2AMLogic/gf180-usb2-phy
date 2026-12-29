@@ -34,7 +34,7 @@ BENCHES = {
     "diff-receiver-sensitivity": ("receiver-thresholds", "20261008-193113-2e9f63e", "20261017-194653-49d005c"),
     "se-receiver-dp-thresholds": ("receiver-thresholds", "20260817-203631-a408cb6", "20261017-194832-49d005c"),
     "se-receiver-dm-thresholds": ("receiver-thresholds", "20260817-203654-a408cb6", "20261017-195101-49d005c"),
-    "driver-signal-quality": ("rise-fall-time, crossover-voltage, full-speed-signal-quality", "20261015-104027-d109790", "20261015-104027-d109790"),
+    "driver-signal-quality": ("rise-fall-time, crossover-voltage", "20261015-104027-d109790", "20261015-104027-d109790"),
     "dplus-pullup-tolerance": ("dplus-pullup-tolerance", "20260905-185112-6bfe679", "20261017-195431-49d005c"),
 }
 
@@ -48,7 +48,8 @@ bench:
 - **`diff-receiver-sensitivity`, `driver-signal-quality`**: identical to the
   record to printed precision (relative delta at the level of floating-point
   rounding). The driver envelope *is* the run the record transcribes, so that
-  comparison checks the transcription only.
+  comparison checks the transcription only. The crossover and rail measurements
+  leave monotonicity unverified for the full-speed signal-quality row.
 - **`se-receiver-dp-thresholds`, `se-receiver-dm-thresholds`**:
   `vth_v` and `out_at_vih` identical. `out_at_vil` differs by ~9e-4 relative
   at the worst corner, but the quantity is ~2e-9 of the rail (leakage level,

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "top": null,
+  "status": "equivalent",
+  "equivalent": true,
+  "stream_identical": false,
+  "a": {
+    "file": "/tmp/issue538-eq/old/differential_driver.gds",
+    "stream_sha256": "8db96dcd4eef2d388293298b948f25f765b48d80d3340892d06ca1051a76d010",
+    "canonical_hash": "bb69eb58ce17605aae9f03da23ffe8609a67c5c2ba05fdf53a1c2a2d02b3f055",
+    "dbu_um": 0.0005,
+    "cell_count": 81
+  },
+  "b": {
+    "file": "layout/analog/differential_driver.gds",
+    "stream_sha256": "77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d",
+    "canonical_hash": "bb69eb58ce17605aae9f03da23ffe8609a67c5c2ba05fdf53a1c2a2d02b3f055",
+    "dbu_um": 0.0005,
+    "cell_count": 81
+  },
+  "dbu_equal": true,
+  "cells_only_in_a": [],
+  "cells_only_in_b": [],
+  "different_cell_count": 0,
+  "differences": [],
+  "truncated": false,
+  "max_items": 50
+}

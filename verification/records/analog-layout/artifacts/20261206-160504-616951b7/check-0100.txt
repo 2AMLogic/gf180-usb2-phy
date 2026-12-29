@@ -1,0 +1,55 @@
+CHECK FAILED: differential_driver: gds_sha256 62ceb2507458942297dc3cf2ff4055f5b8037189973bfb35f99fe068ea7bf026 != recorded 77dbedb0312c1461e8c5d33af2f08f7f7e591a4e34b2c3f89e3b32ffcf9f201d
+CHECK FAILED: differential_receiver: gds_sha256 15d304ec900046bacd286aee71a4fe30a5181c3c0a35f524a730335d83a6d23e != recorded d577baf5c33b3d01ff8b128f525e16544fbd6d1f098b24f2e2a538529dcbc6be
+CHECK FAILED: dplus_pullup: gds_sha256 3e3e8d25aed74b294657d356ca41a670659f1f37c57a32bf01283c1a602cab10 != recorded 8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c
+CHECK FAILED: se_receiver_dm: gds_sha256 2a3990b8f5fa793d1795d76c0fd9733e1ac39239346acdbf86b9b06bd99f54d6 != recorded 282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc
+CHECK FAILED: se_receiver_dp: gds_sha256 8673612ddd072918bc9eb7a56ebe44cb6880a4bc5d84538a175e5642f3c4c061 != recorded 132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15
+klt: 0.10.0   plans: layout/analog/plans
+out: /tmp/loom-nt/cc2c7b14125b4796/gen-analog-layout-98xsj86v
+
+== differential_driver
+   status: executed (klt exit 3), 40 device groups
+   nets routed: 4/20   unrouted: DM_GATEN, DM_NX, DM_OUTINT, DM_PREN, DM_PREP, DP_GATEN, DP_GATEP, DP_NX, DP_OUTINT, DP_PREN, DP_PREP, TXDP, TXOE, TXOEB, VDD, VSS
+   routing: 12 nets by klt-plan, 8 scripted
+   cross-check: KLayout LayoutToNetlist finds 12 wired nets (plan has 20)
+   SHORT: DM_GATEN <-> DM_NX <-> DM_OUTINT <-> DM_PREN <-> DM_PREP <-> DP_GATEN <-> DP_GATEP <-> DP_NX <-> DP_OUTINT <-> DP_PREN <-> DP_PREP <-> TXOE <-> TXOEB <-> VDD <-> VSS
+   drc: violations (11 violations)
+           11  metal2.space.1
+
+== differential_receiver
+   status: executed (klt exit 3), 11 device groups
+   nets routed: 0/8   unrouted: AMPOUT, BUF1, IBIASN, LOADDIODE, RXD, TAIL, VDD, VSS
+   routing: 2 nets by klt-plan, 6 scripted
+   cross-check: KLayout LayoutToNetlist finds 3 wired nets (plan has 8)
+   SHORT: AMPOUT <-> BUF1 <-> LOADDIODE <-> RXD <-> TAIL <-> VDD <-> VSS
+   drc: violations (1 violations)
+            1  metal1.space.1
+
+== dplus_pullup
+   status: executed (klt exit 3), 24 device groups
+   nets routed: 11/21   unrouted: DP, NODE3, PU_ENB, TRIM0B, TRIM1B, TRIM2B, TRIM3B, TRIM4B, VPU_REG, VSS
+   routing: 10 nets by klt-plan, 11 scripted
+   cross-check: KLayout LayoutToNetlist finds 12 wired nets (plan has 21)
+   SHORT: DP <-> NODE3 <-> PU_ENB <-> TRIM0B <-> TRIM1B <-> TRIM2B <-> TRIM3B <-> TRIM4B <-> VPU_REG <-> VSS
+   drc: violations (5 violations)
+            5  via1.width.1
+
+== se_receiver_dm
+   status: executed (klt exit 3), 13 device groups
+   nets routed: 1/9   unrouted: AMPOUT, BUF1, IBIASN, LOADDIODE, RXDM, TAIL, VDD, VSS
+   routing: 3 nets by klt-plan, 6 scripted
+   cross-check: KLayout LayoutToNetlist finds 4 wired nets (plan has 9)
+   SHORT: AMPOUT <-> BUF1 <-> LOADDIODE <-> RXDM <-> TAIL <-> VDD <-> VSS
+   drc: violations (1 violations)
+            1  metal1.space.1
+
+== se_receiver_dp
+   status: executed (klt exit 3), 13 device groups
+   nets routed: 1/9   unrouted: AMPOUT, BUF1, IBIASN, LOADDIODE, RXDP, TAIL, VDD, VSS
+   routing: 3 nets by klt-plan, 6 scripted
+   cross-check: KLayout LayoutToNetlist finds 4 wired nets (plan has 9)
+   SHORT: AMPOUT <-> BUF1 <-> LOADDIODE <-> RXDP <-> TAIL <-> VDD <-> VSS
+   drc: violations (1 violations)
+            1  metal1.space.1
+
+SUMMARY: 5/5 blocks executed, 0 fully routed, 0 DRC-clean; of the four child-A blocks 0/5 fully routed, 0/5 also DRC-clean
+VERDICT: analog layout NOT delivered -- see layout/README.md

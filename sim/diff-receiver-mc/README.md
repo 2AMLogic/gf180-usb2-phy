@@ -166,8 +166,9 @@ exact grid and individual draws. Read the recorded results in that
 historical scope. Reports from jobs run without model staging still yield
 per-point diagnostics and leave the model gate open.
 
-Both December 28 campaigns used the selected extraction and recorded verdicts
-for all seventeen schema-2 gate families. In the first campaign
+Both December 28 campaigns used the klt 0.9.2 delivery of the receiver
+(DUT SHA-256 `d308795d1b3ed5eac3152b9ca8783ff4247f7f016a4d31777ba6cbb16a1fd74d`)
+and recorded verdicts for all seventeen schema-2 gate families. In the first campaign
 (`results/20261228-extracted-n100/`), 97 single-leg `degraded` draws errored
 at the sweep edge. Its `complete` and `negative_control` gates failed for
 that variant. The repeat with split offsets
@@ -178,7 +179,9 @@ limit failures and zero errors for `degraded`. All seventeen gates passed.
 
 The fleet runner checks the submitting client's klt major.minor version.
 The split-offset campaign used klt 0.10.0 for both submission and grading.
-Use that version of `klt` on `PATH` to reproduce the run.
+To reproduce that historical run, use that version of `klt` on `PATH` and
+the builder and DUT from `aac0b39c`. Running the commands below in the
+current tree instead measures the klt 0.10.10 delivery.
 
 ```bash
 set -e
@@ -235,23 +238,25 @@ available artifacts and writes a summary of the measured points and open gates.
 
 ## Differential receiver evidence for `6.analog`
 
-The manifest grades `6.analog` as `met` using the 2026-11-05 schematic
-regrade for the differential receiver (#189). That run corrected the threshold
-limits to match the measured units (volts) and used known-bad controls.
+The [2026-11-05 schematic regrade](results/20261105-n100-regrade/) (#189)
+previously contributed to the `6.analog` verdict. The 0.10.10 delivery
+withdraws the schematic citations and grades the item `unmet` / `no_evidence`.
+That run corrected the threshold limits to match the measured units (volts)
+and used known-bad controls.
 DR-0011 classifies the pull-up and single-ended rows separately (#212).
 
-The latest post-layout Monte Carlo result is the December 28 split-offset
-campaign in `results/20261228-extracted-n100-controls/` (#600). Each of
-its four variants covers all 45 PVT points at N=100.
+**Post-layout mismatch coverage is pending for the klt 0.10.10 delivery.**
+The current `differential_receiver_parasitic_reordered.spice` has SHA-256
+`7e3e3bc5eff6a7097e58a83421284997183f93eb3c56928f99f5129964da6536`.
+Its [differential sensitivity record](../diff-receiver-sensitivity/records/20261229-180628-39ca034.md)
+covers the 45 deterministic PVT corners.
 
-| Evidence | Source or result |
-|---|---|
-| Post-layout sensitivity at 45 corners | `sim/diff-receiver-sensitivity/` (#51) |
-| Post-layout mismatch and deterministic control | 4,500 passing draws each |
-| Pooled mismatch comparison with the schematic | All nine rows in the split-offset campaign summary |
-| Post-layout negative control on `hi_*` | `degraded_neg` detected on all three rows |
-| Post-layout negative control on `vth_*` and `lo_*` | `degraded` detected on all six rows |
-| Current `6.analog` citation in `manifests/gf180-usb2-phy.json` | `results/20261105-n100-regrade/` |
+The two December 28 Monte Carlo campaigns measured the earlier extraction
+(`d308795d…1fd74d`). On that DUT the [split-offset repeat](results/20261228-extracted-n100-controls/summary.json)
+recorded 4,500 passing draws each for mismatch and deterministic control
+(100 per PVT point), compared all nine measurements with the schematic,
+and detected the injected offset on all six `vth_*`/`lo_*` rows and all
+three `hi_*` rows.
 
 Attempts, newest first (append-only; N=100, 4500 units per variant unless noted):
 

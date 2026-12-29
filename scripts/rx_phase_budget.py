@@ -2,9 +2,8 @@
 """Receive phase-error budget for DR-0003 gate 1 (issue #572).
 
 DR-0003's "Phase-error budget" is a hand analysis with the receiver skew
-left out. This script computes the budget from a committed skew record so
-gate 1 has a number that can be re-run when the characterization changes
-(#573).
+left out. This script computes the budget from the shared-pad record and
+receiver edge/crossover sweep so it can be re-run when either changes (#573).
 
 Model (DR-0003, "Phase-error budget"). The receiver re-centers its phase
 counter on every J/K transition and samples `d` fast ticks after the tick
@@ -15,8 +14,8 @@ synchronizer sees it. With `T_f` the fast-clock period:
     early margin  E = d * T_f              strobe after the reference edge
     late margin   L = (N - d - u) * T_f    strobe before the next boundary
 
-The S1 clock allowance (1.0 ns, once: the interval-error limit's one-tick
-window is the cycle-to-cycle limit) comes off both sides. Receiver skew comes
+The S1 interval-error allowance (1.0 ns) comes off both sides once. The
+adjacent-period change has a separate pin limit. Receiver skew comes
 off the late side only, because the reference edge opens the eye and the
 next transition closes it sooner or later by the difference between the two
 polarities' receiver delays. Whichever polarity has the shorter bit cell loses
@@ -40,12 +39,17 @@ Three accountings, none of which subtracts a term twice:
 
 How each skew term enters, for a J/K source of RXD (DR-0003's proposal):
 
-    abs(rxd fall - rise)       bit-timing margin, late side
-    dp_dm skew                SE0/SE1 qualification: how long the
-                               single-ended outputs overlap low or high
+    abs(rxd fall - rise)       bit-timing margin, late side; timed from the
+                               D+/D- differential crossover (sweep). The
+                               shared-pad record times RXD from
+                               D+ VDD/2, so its figure is a bench comparison
+                               and its contribution is unverified
+    dp_dm skew                 SE0/SE1 qualification: how long both outputs
+                               are low or high. The record uses separate pad
+                               triggers and leaves this interval unmeasured
     rxd_to_se skew             qualification only: how long the SE pair stays
-                               transient after the RXD edge, and when SE0
-                               appears at the SE outputs after the pad
+                               transient after the RXD edge (unmeasured). The
+                               record times genuine SE0 on the switching pad
 
 `--zero-skew` is an explicit reproduction mode for DR-0003's hand figures.
 It is never a fallback: without it a readable skew record is required.
@@ -55,7 +59,7 @@ one-sample-per-bit RTL, so it is compared with this model's N = 1 prediction
 only and is not evidence for or against any oversampled candidate.
 
 Usage:
-    python3 scripts/rx_phase_budget.py [--skew-record PATH] [--zero-skew]
+    python3 scripts/rx_phase_budget.py [--skew-record PATH] [--receiver-skew-record PATH] [--zero-skew]
         [--matrix PATH | --no-matrix] [--duty-allowance-ns X] [--json]
 Exit codes: 0 budget computed, 1 input error (missing or malformed skew
 record, hash mismatch, matrix mismatch), 2 usage error.
@@ -64,10 +68,12 @@ record, hash mismatch, matrix mismatch), 2 usage error.
 from __future__ import annotations
 
 import argparse
+import ast
 import dataclasses
 import hashlib
 import importlib.util
 import json
+import math
 import random
 import re
 import sys
@@ -76,7 +82,16 @@ from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SKEW_RECORD = "sim/shared-pad-bus/records/20261207-014325-684912b.md"
+sys.path.insert(0, str(ROOT / "sim"))
+from harness.report import worker_pdk, worker_reports  # noqa: E402
+
+LOADED_DUT = "layout/analog/extracted/shared_pad_dut_extracted.spice"
+# Only a reviewed (path, SHA-256) pair can establish that the bench connects
+# all five cells and times RXD from crossover. Neither current bench does both.
+LOADED_CROSSOVER_BENCHES: frozenset[tuple[str, str]] = frozenset()
+TESTBENCH_INVENTORY = "signoff/evidence/inventory-testbenches.json"
+DEFAULT_SKEW_RECORD = "sim/shared-pad-bus/records/20261229-180628-39ca034.md"
+DEFAULT_RECEIVER_SKEW_RECORD = "sim/receiver-skew/records/20261229-180628-39ca034.md"
 DEFAULT_MATRIX = (
     "verification/records/utmi-framing-functional/artifacts/"
     "20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json"
@@ -91,6 +106,17 @@ HOST_ENDPOINT_RATIOS = (
     (1 - Fraction(HOST_PPM, 10**6)) / (1 + Fraction(FS_FUNCTION_PPM, 10**6)),
 )
 STRESS_RATIOS = (Fraction(401, 399), Fraction(399, 401))
+
+# Coverage a loaded sweep needs before it can close a candidate. Held
+# here, not read from the record: a subset record declares a subset grid.
+# Stimuli: sim/receiver-skew/testbench (edge time x crossover, plus the repeated
+# shared-pad case). Grid: spec/usb2-device-phy.md §8.1.
+REQUIRED_STIMULI = ("e4_x13", "e4_x20", "e20_x13", "e20_x20", "spb")
+REQUIRED_CORNERS = tuple(
+    f"{process}_{temp}c_{supply}v"
+    for process in ("tt", "ss", "ff", "fs", "sf")
+    for temp in ("-40", "27", "125")
+    for supply in ("2.97", "3.30", "3.63"))
 
 
 class BudgetInputError(Exception):
@@ -176,10 +202,10 @@ def clock_allowance_ns(t: dict[str, Term]) -> float:
     """The S1 allowance, deducted once.
 
     DR-0003 requires `abs(t[i+k] - t[i] - k*T_fast) <= 1.0 ns` for every
-    window of 1 to 7*N ticks; the one-tick window is the cycle-to-cycle
-    limit, so the interval limit already contains it.
+    window of 1 to 7*N ticks. This bounds accumulated phase error directly.
+    The separate cycle-to-cycle limit constrains adjacent period differences.
     """
-    return max(t["s1_jitter_cycle_ns"].value, t["s1_jitter_interval_ns"].value)
+    return t["s1_jitter_interval_ns"].value
 
 
 def duty_allowance_from_limit_ns(reference_mhz: float, t: dict[str, Term]) -> float:
@@ -191,25 +217,8 @@ def duty_allowance_from_limit_ns(reference_mhz: float, t: dict[str, Term]) -> fl
 
 # ----------------------------------------------------------------- skew record
 
-REQUIRED_COLUMNS = (
-    "pass/fail",
-    "t_host_k_a_dp_rxdp_ns",
-    "t_host_k_a_dm_rxdm_ns",
-    "t_host_k_a_dp_rxd_ns",
-    "t_host_k_b_dp_rxd_ns",
-    "t_host_j_c_dp_rxdp_ns",
-    "t_host_j_c_dm_rxdm_ns",
-    "t_host_j_c_dp_rxd_ns",
-    "t_host_j_b_dp_rxd_ns",
-    "t_host_se0_b_dm_rxdm_ns",
-    "t_host_se0_c_dp_rxdp_ns",
-)
-
-
 @dataclass(frozen=True)
-class Skew:
-    """Receiver skew bounds, one value per quantity, all in ns."""
-
+class RecordSource:
     record_id: str
     source: str
     netlist_kind: str
@@ -217,21 +226,16 @@ class Skew:
     dut_sha256: str
     testbench_path: str
     testbench_sha256: str
+
+
+@dataclass(frozen=True)
+class Skew(RecordSource):
+    """Skew and line-state measurements from the shared-pad bus."""
+
     n_corners: int
     conditions: dict[str, object]
     rxd_asymmetry_max: float
     rxd_asymmetry_corner: str
-    rxd_asymmetry_comparison_max: float
-    false_se1_jk_max: float
-    false_se1_jk_corner: str
-    false_se1_kj_max: float
-    false_se1_kj_corner: str
-    false_se0_max: float
-    false_se0_corner: str
-    se_settle_after_rxd_jk_max: float
-    se_settle_after_rxd_jk_corner: str
-    se_settle_after_rxd_kj_max: float
-    se_settle_after_rxd_kj_corner: str
     se0_from_j: tuple[float, float]
     se0_from_k: tuple[float, float]
     provisional_reasons: tuple[str, ...]
@@ -303,8 +307,17 @@ def _corner_grid(text: str, path: Path) -> dict[str, object]:
     return out
 
 
+def _declared_corner_ids(text: str, path: Path) -> set[str]:
+    """Every process x temperature x supply corner-id the record declares."""
+    grid = _corner_grid(text, path)
+    values = {key: [v.split()[0] for v in str(grid[key]).split(",") if v.strip()]
+              for key in ("process", "temperature", "supply")}
+    return {f"{p}_{temp}c_{volt}v" for p in values["process"]
+            for temp in values["temperature"] for volt in values["supply"]}
+
+
 def zero_skew() -> Skew:
-    """Explicit reproduction mode: every skew bound is exactly zero."""
+    """Omit receiver skew from the timing model to reproduce the hand figures."""
     reasons = (
         "zero skew is an explicit reproduction mode for DR-0003's hand "
         "figures, not a budget: the committed receiver skew is omitted",
@@ -314,19 +327,13 @@ def zero_skew() -> Skew:
         dut_path="", dut_sha256="", testbench_path="", testbench_sha256="",
         n_corners=0, conditions={},
         rxd_asymmetry_max=0.0, rxd_asymmetry_corner="",
-        rxd_asymmetry_comparison_max=0.0,
-        false_se1_jk_max=0.0, false_se1_jk_corner="",
-        false_se1_kj_max=0.0, false_se1_kj_corner="",
-        false_se0_max=0.0, false_se0_corner="",
-        se_settle_after_rxd_jk_max=0.0, se_settle_after_rxd_jk_corner="",
-        se_settle_after_rxd_kj_max=0.0, se_settle_after_rxd_kj_corner="",
         se0_from_j=(0.0, 0.0), se0_from_k=(0.0, 0.0),
         provisional_reasons=reasons,
     )
 
 
-def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
-    """Read receiver skew from a record; fail if anything needed is absent."""
+def _read_skew_record(record_path: Path, root: Path) -> tuple[RecordSource, str, list[dict[str, str]]]:
+    """Read a passing result table and verify its DUT and testbench."""
     path = record_path if record_path.is_absolute() else root / record_path
     if not path.is_file():
         raise BudgetInputError(
@@ -361,78 +368,87 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
                 f"record {record.group(1)} says {want}")
 
     names, rows = _parse_markdown_table(text, path)
-    missing = [c for c in REQUIRED_COLUMNS if c not in names]
-    if missing:
-        raise BudgetInputError(f"{path}: result table lacks columns {missing}")
-    idx = {n: i for i, n in enumerate(names)}
+    declared = _declared_corner_ids(text, path)
+    for required in ("corner-id", "pass/fail"):
+        if required not in names:
+            raise BudgetInputError(f"{path}: result table lacks {required}")
+    data = []
     for row in rows:
         if len(row) != len(names):
             raise BudgetInputError(f"{path}: corner row {row[:1]} has "
                                    f"{len(row)} cells, header has {len(names)}")
-        if row[idx["pass/fail"]].upper() != "PASS":
-            raise BudgetInputError(
-                f"{path}: corner {row[0]} is not PASS, so its skew is not "
-                "usable")
-    corners = [row[0] for row in rows]
+        values = dict(zip(names, row))
+        if values["pass/fail"].upper() != "PASS":
+            raise BudgetInputError(f"{path}: corner {row[0]} is not PASS, so its skew is not usable")
+        data.append(values)
+    ids = [values["corner-id"] for values in data]
+    duplicates = sorted({c for c in ids if ids.count(c) > 1})
+    missing = sorted(declared - set(ids))
+    unexpected = sorted(set(ids) - declared)
+    if duplicates or missing or unexpected:
+        raise BudgetInputError(
+            f"{path}: result table does not match the declared "
+            f"{len(declared)}-corner PVT grid (missing {missing}, duplicate "
+            f"{duplicates}, undeclared {unexpected})")
+    source = RecordSource(record.group(1), str(record_path), netlist_kind, dut_rel,
+                          dut_sha, tb_rel, tb_sha)
+    return source, text, data
 
-    def col(name: str) -> list[float]:
-        try:
-            return [float(row[idx[name]]) for row in rows]
-        except ValueError as exc:
-            raise BudgetInputError(f"{path}: column {name} has a non-numeric "
-                                   f"cell ({exc})") from None
 
-    def spread(values: list[float]) -> dict[str, object]:
-        lo = min(range(len(values)), key=values.__getitem__)
-        hi = max(range(len(values)), key=values.__getitem__)
-        return {"min": values[lo], "min_corner": corners[lo],
-                "max": values[hi], "max_corner": corners[hi]}
+def _measurement(row: dict[str, str], name: str, path: Path) -> float:
+    if name not in row:
+        raise BudgetInputError(f"{path}: result table lacks column {name}")
+    try:
+        value = float(row[name])
+    except ValueError:
+        raise BudgetInputError(f"{path}: non-numeric {name} at {row['corner-id']}") from None
+    if not math.isfinite(value):
+        raise BudgetInputError(f"{path}: non-finite {name} at {row['corner-id']}")
+    return value
 
-    k_a_rxdp = col("t_host_k_a_dp_rxdp_ns")
-    k_a_dm_rxdm = col("t_host_k_a_dm_rxdm_ns")
-    k_a_rxd = col("t_host_k_a_dp_rxd_ns")
-    k_b_rxd = col("t_host_k_b_dp_rxd_ns")
-    j_c_rxdp = col("t_host_j_c_dp_rxdp_ns")
-    j_c_dm_rxdm = col("t_host_j_c_dm_rxdm_ns")
-    j_c_rxd = col("t_host_j_c_dp_rxd_ns")
-    j_b_rxd = col("t_host_j_b_dp_rxd_ns")
-    asymmetry_a = [abs(fall - rise) for fall, rise in zip(k_a_rxd, j_c_rxd)]
-    asymmetry_b = [abs(fall - rise) for fall, rise in zip(k_b_rxd, j_b_rxd)]
-    # A falling SE output that switches first produces a both-low overlap.
-    overlap_jk = [fall - rise for fall, rise in zip(k_a_rxdp, k_a_dm_rxdm)]
-    overlap_kj = [fall - rise for fall, rise in zip(j_c_dm_rxdm, j_c_rxdp)]
-    metrics = {
-        "rxd_asymmetry": spread([max(a, b) for a, b in zip(asymmetry_a, asymmetry_b)]),
-        "false_se1_jk": spread([max(0.0, gap) for gap in overlap_jk]),
-        "false_se1_kj": spread([max(0.0, gap) for gap in overlap_kj]),
-        "false_se0": spread([max(0.0, -jk, -kj) for jk, kj in zip(overlap_jk, overlap_kj)]),
-        "se_settle_after_rxd_jk": spread([max(dp, dm) - rxd
-                                         for dp, dm, rxd in zip(k_a_rxdp, k_a_dm_rxdm, k_a_rxd)]),
-        "se_settle_after_rxd_kj": spread([max(dp, dm) - rxd
-                                         for dp, dm, rxd in zip(j_c_rxdp, j_c_dm_rxdm, j_c_rxd)]),
-        "se0_from_j": spread(col("t_host_se0_c_dp_rxdp_ns")),
-        "se0_from_k": spread(col("t_host_se0_b_dm_rxdm_ns")),
-    }
+
+def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
+    """Read the shared-pad bit-timing and qualification measurements."""
+    source, text, rows = _read_skew_record(record_path, root)
+    corners = [row["corner-id"] for row in rows]
+
+    def delay_range(name: str) -> tuple[float, float]:
+        delays = [_measurement(row, name, record_path) for row in rows]
+        return min(delays), max(delays)
+
+    def rxd_asymmetry(row: dict[str, str]) -> float:
+        # Both polarities use D+ at VDD/2. RXDM's D- trigger has an
+        # unknown offset from that origin and cannot enter this comparison.
+        def delay(event: str) -> float:
+            return _measurement(row, f"t_host_{event}_dp_rxd_ns", record_path)
+
+        return max(abs(delay("k_a") - delay("j_c")), abs(delay("k_b") - delay("j_b")))
+
+    asymmetries = [rxd_asymmetry(row) for row in rows]
+    worst = max(range(len(corners)), key=asymmetries.__getitem__)
+    tb_file = root / source.testbench_path
     conditions = dict(_testbench_conditions(tb_file.read_text(encoding="utf-8"), tb_file))
-    conditions.update(_corner_grid(text, path))
+    conditions.update(_corner_grid(text, record_path))
     conditions["pvt_points"] = len(corners)
     reasons = (
-        "one input condition: host ramp {ramp:g} ns linear, 0 to {level:g} V "
-        "full swing behind {ohm:g} ohm, both pads switching together (no "
-        "pad-side DP/DM skew); the driver limits of spec/usb2-device-phy.md "
+        "the shared-pad bus has one input condition: host ramp {ramp:g} ns linear, 0 to {level:g} V "
+        "full swing behind {ohm:g} ohm, with simultaneous source ramps and "
+        "unmeasured pad-crossing skew. The driver limits of spec/usb2-device-phy.md "
         "§6 span 4-20 ns (10-90 %) and crossover 1.3-2.0 V, and #573 sweeps "
-        "them".format(
+        "them on the receivers alone".format(
             ramp=conditions["host_edge_ramp_ns"],
             level=conditions["host_level_v"],
             ohm=conditions["host_series_ohm"]),
         "delays are measured at VDD/2 crossings only; output transition "
         "durations and the synchronizer flop's input threshold are not in "
         "the record",
-        "the #573 sweep must bound false SE0 and SE1 on data transitions "
-        "before the effect on data strobes and line-state qualification can "
-        "be verified",
-        "RXD was not driven through the 2.4/2.1 V and 2.1/2.4 V differential "
-        "range where the SE pair reads 1/1 (DR-0004 decision 4 unsettled)",
+        "false SE0 and SE1 still need to be bounded on the loaded shared pads "
+        "across edge rates and crossovers for the data strobe and line-state qualifier",
+        "the shared-pad record covers full swing. The receiver-only sweep tests "
+        "the static 2.4/2.1 V and 2.1/2.4 V cases. Dynamic differential-range "
+        "timing and DR-0004 decision 4 remain open",
+        "the shared-pad comparison times RXD from D+ crossing VDD/2. "
+        "Only delays from the D+/D- differential crossover enter the budget",
         "RXD's response to SE0 is not measured (no `t_host_se0_*_dp_rxd` "
         "column)",
         "u = 2 is an assumption: no characterized GF180 flip-flop "
@@ -445,27 +461,137 @@ def load_skew(record_path: Path, root: Path = ROOT) -> Skew:
         "analog partition needs for T1 item 6",
     )
     return Skew(
-        record_id=record.group(1), source=str(record_path),
-        netlist_kind=netlist_kind, dut_path=dut_rel, dut_sha256=dut_sha,
-        testbench_path=tb_rel, testbench_sha256=tb_sha,
+        **dataclasses.asdict(source),
         n_corners=len(corners), conditions=conditions,
-        rxd_asymmetry_max=metrics["rxd_asymmetry"]["max"],
-        rxd_asymmetry_corner=metrics["rxd_asymmetry"]["max_corner"],
-        rxd_asymmetry_comparison_max=min(max(asymmetry_a), max(asymmetry_b)),
-        false_se1_jk_max=metrics["false_se1_jk"]["max"],
-        false_se1_jk_corner=metrics["false_se1_jk"]["max_corner"],
-        false_se1_kj_max=metrics["false_se1_kj"]["max"],
-        false_se1_kj_corner=metrics["false_se1_kj"]["max_corner"],
-        false_se0_max=metrics["false_se0"]["max"],
-        false_se0_corner=metrics["false_se0"]["max_corner"] if metrics["false_se0"]["max"] else "",
-        se_settle_after_rxd_jk_max=metrics["se_settle_after_rxd_jk"]["max"],
-        se_settle_after_rxd_jk_corner=metrics["se_settle_after_rxd_jk"]["max_corner"],
-        se_settle_after_rxd_kj_max=metrics["se_settle_after_rxd_kj"]["max"],
-        se_settle_after_rxd_kj_corner=metrics["se_settle_after_rxd_kj"]["max_corner"],
-        se0_from_j=(metrics["se0_from_j"]["min"], metrics["se0_from_j"]["max"]),
-        se0_from_k=(metrics["se0_from_k"]["min"], metrics["se0_from_k"]["max"]),
+        rxd_asymmetry_max=asymmetries[worst], rxd_asymmetry_corner=corners[worst],
+        se0_from_j=delay_range("t_host_se0_c_dp_rxdp_ns"),
+        se0_from_k=delay_range("t_host_se0_b_dm_rxdm_ns"),
         provisional_reasons=reasons,
     )
+
+
+@dataclass(frozen=True)
+class Asymmetry:
+    corner: str
+    asymmetry_ns: float
+
+
+@dataclass(frozen=True)
+class ReceiverSweep(RecordSource):
+    pvt_points: int
+    cases: dict[str, Asymmetry]
+    d_plus_referenced_cases: dict[str, Asymmetry]
+    missing_stimuli: tuple[str, ...]
+    missing_corners: tuple[str, ...]
+    worker_pdk: str | None
+    submitter_pdk: str | None
+    pdk_pin: str
+    model_comparison: str
+    stamp_conflict: bool
+
+    @property
+    def complete(self) -> bool:
+        return not (self.missing_stimuli or self.missing_corners)
+
+    @property
+    def loaded(self) -> bool:
+        return (self.netlist_kind == "extracted" and self.dut_path == LOADED_DUT
+                and (self.testbench_path, self.testbench_sha256) in LOADED_CROSSOVER_BENCHES)
+
+    @property
+    def verified_models(self) -> bool:
+        return (self.worker_pdk is not None and self.worker_pdk == self.submitter_pdk == self.pdk_pin
+                and not self.stamp_conflict and self.model_comparison == "match")
+
+
+def _execution_provenance(text: str, path: Path) -> tuple[str | None, str, bool]:
+    """Require a library match from every job and preserve unavailable reasons."""
+    match = re.search(r"^- klt sim: .*?, remote `(.+)`$", text, re.M)
+    if not match:
+        return None, "unavailable", False
+    try:
+        remote = ast.literal_eval(match[1]) or {}
+        identity = worker_pdk(remote)
+        statuses = set()
+        reason = "unavailable"
+        stamp_conflict = False
+        for job, environment in worker_reports(remote):
+            stamp = environment.get("pdk_stamp_comparison")
+            if stamp is not None and stamp.get("status") != "match":
+                stamp_conflict = True
+            comparison = job.get("models_lib_comparison") or {}
+            status = comparison.get("status")
+            statuses.add(status)
+            if status == "not_comparable":
+                reason = comparison.get("reason") or "unavailable"
+    except (ValueError, SyntaxError, TypeError, AttributeError) as exc:
+        raise BudgetInputError(f"{path}: malformed worker provenance") from exc
+    revision = identity[1] if identity and identity[0] == "gf180mcuD" else None
+    if "mismatch" in statuses:
+        return revision, "mismatch", stamp_conflict
+    if statuses == {"match"}:
+        return revision, "match", stamp_conflict
+    return revision, reason, stamp_conflict
+
+
+def load_receiver_sweep(record_path: Path, root: Path = ROOT) -> ReceiverSweep:
+    """Largest same-corner RXD polarity difference per sweep stimulus.
+
+    `cases` time RXD from the D+/D- differential crossover, the instant the
+    USB jitter limits refer to, and feed the budget. The D+ VDD/2 offset
+    changes sign with edge polarity, so referring to D+ changes the width of
+    the modeled bit cell: `d_plus_referenced_cases` are for comparison with
+    D+-timed bench measurements only.
+
+    A sweep short of `REQUIRED_STIMULI` or `REQUIRED_CORNERS` still loads, for
+    diagnostic margins, and names what it lacks.
+    """
+    source, text, rows = _read_skew_record(record_path, root)
+    revision, comparison, stamp_conflict = _execution_provenance(text, record_path)
+    submitter = re.search(r"^- Submitter PDK: gf180mcuD @ open_pdks `([0-9a-f]{40})`$", text, re.M)
+    try:
+        pin = json.loads((root / TESTBENCH_INVENTORY).read_text())["pins"]["gf180mcu_open_pdks"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise BudgetInputError(f"{TESTBENCH_INVENTORY}: cannot read the PDK pin") from exc
+    # Either polarity, from its switching check or its RXD delay, identifies a
+    # stimulus. A missing partner then fails the measurement read instead of
+    # dropping a case.
+    stimuli = dict.fromkeys(
+        match[1] or match[2] for name in rows[0]
+        if (match := re.fullmatch(
+            r"sw_(.+)_(?:jk|kj)|dly_rxd_(?:fall|rise)_(.+)_(?:jk|kj)_ns", name)))
+    if not stimuli:
+        raise BudgetInputError(f"{record_path}: no receiver-skew transition cases")
+    cases, d_plus_cases = {}, {}
+    for case in stimuli:
+        differences, d_plus = [], []
+        for row in rows:
+            fall = _measurement(row, f"dly_rxd_fall_{case}_jk_ns", record_path)
+            rise = _measurement(row, f"dly_rxd_rise_{case}_kj_ns", record_path)
+            differences.append(Asymmetry(row["corner-id"], abs(fall - rise)))
+            if case == "spb":
+                # The repeated shared-pad stimulus records D+ delays directly.
+                fall = _measurement(row, "pad_rxd_fall_spb_jk_ns", record_path)
+                rise = _measurement(row, "pad_rxd_rise_spb_kj_ns", record_path)
+            else:
+                fall -= _measurement(row, f"ref_dp_{case}_jk_ns", record_path)
+                rise -= _measurement(row, f"ref_dp_{case}_kj_ns", record_path)
+            d_plus.append(Asymmetry(row["corner-id"], abs(fall - rise)))
+        cases[case] = max(differences, key=lambda entry: entry.asymmetry_ns)
+        d_plus_cases[case] = max(d_plus, key=lambda entry: entry.asymmetry_ns)
+    # Both polarities must actually switch all three outputs (bit mask 7).
+    missing_stimuli = tuple(
+        case for case in REQUIRED_STIMULI
+        if not all(f"sw_{case}_{edge}" in row
+                   and _measurement(row, f"sw_{case}_{edge}", record_path) == 7
+                   for row in rows for edge in ("jk", "kj")))
+    present = {row["corner-id"] for row in rows}
+    return ReceiverSweep(**dataclasses.asdict(source), pvt_points=len(rows), cases=cases,
+                         d_plus_referenced_cases=d_plus_cases,
+                         worker_pdk=revision, submitter_pdk=submitter[1] if submitter else None,
+                         pdk_pin=pin, model_comparison=comparison, stamp_conflict=stamp_conflict,
+                         missing_stimuli=missing_stimuli,
+                         missing_corners=tuple(c for c in REQUIRED_CORNERS if c not in present))
 
 
 # ------------------------------------------------------------------ candidates
@@ -526,12 +652,13 @@ class Budget:
     endpoint_residual_ns: float
     first_k_margin_ns: float
     first_k_rule: str
-    max_se1_samples: int
     reference_mhz: float
     divider: int
     new_reference_vs_48mhz: bool
     clock_pin_edge_ratio: float
     fast_period_below_archived_tt_critical: bool
+    # The measured per-pad delays do not bound the both-high interval.
+    max_se1_samples: int | None = None
 
     @property
     def bit_budget_margin_ns(self) -> float:
@@ -590,8 +717,6 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
                       "previous transition, so its full allowance would "
                       "count the SOP displacement again. First-K recognition "
                       "remains open pending a SYNC acquisition rule and validation."),
-        max_se1_samples=(int(skew.false_se1_jk_max // tf) + 1
-                         if skew.false_se1_jk_max > 0 else 0),
         reference_mhz=cand.reference_mhz, divider=cand.divider,
         new_reference_vs_48mhz=(cand.reference_mhz != 48.0),
         clock_pin_edge_ratio=((t["flops_stay_12mhz"].value
@@ -829,28 +954,49 @@ METASTABILITY_OPEN = (
 
 
 def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None,
-                 matrix_result: dict | None, matrix_path: str) -> dict:
+                 matrix_result: dict | None, matrix_path: str,
+                 receiver_sweep: ReceiverSweep | None = None) -> dict:
     budgets = []
     verdicts = {}
-    bit_closing, unresolved, not_closing = [], [], []
-    comparison_margins = {}
-    comparison_skew = dataclasses.replace(
-        skew, rxd_asymmetry_max=skew.rxd_asymmetry_comparison_max)
+    bit_closing, not_closing, incomplete, diagnostic = [], [], [], []
+    zero = skew.record_id == "zero-skew"
+    if zero:
+        stimuli = {"zero_skew": skew}
+    elif receiver_sweep is None:
+        raise BudgetInputError("no sweep of crossover-referenced RXD delays")
+    else:
+        stimuli = {case: dataclasses.replace(skew, rxd_asymmetry_max=entry.asymmetry_ns)
+                   for case, entry in receiver_sweep.cases.items()}
+    # One strobe must work for every stimulus. Only the late margin depends
+    # on asymmetry, and it decreases monotonically with its magnitude.
+    worst_case = max(stimuli, key=lambda case: stimuli[case].rxd_asymmetry_max)
+    stimulus_margins = {case: {} for case in stimuli}
     for cand in CANDIDATES:
-        d = choose_d(cand, skew, t, duty_allowance_ns)
-        budget = budget_for(cand, d, skew, t, duty_allowance_ns)
-        comparison = budget_for(cand, d, comparison_skew, t, duty_allowance_ns)
+        d = choose_d(cand, stimuli[worst_case], t, duty_allowance_ns)
+        for case, stimulus in stimuli.items():
+            stimulus_margins[case][cand.key] = budget_for(
+                cand, d, stimulus, t, duty_allowance_ns).table74_consecutive_ns
+        budget = budget_for(cand, d, stimuli[worst_case], t, duty_allowance_ns)
         budgets.append(budget)
-        comparison_margins[cand.key] = comparison.table74_consecutive_ns
-        if budget.bit_budget_closes():
-            bit_closing.append(cand.key)
-            verdicts[cand.key] = "closes the bit budget (provisional)"
-        elif comparison.bit_budget_closes():
-            unresolved.append(cand.key)
-            verdicts[cand.key] = "unresolved (depends on the observed RXD delays)"
-        else:
+        # A negative margin stands on partial coverage: more stimuli or corners
+        # can only raise the worst asymmetry. A passing one does not.
+        if zero:
+            verdicts[cand.key] = "zero-skew reproduction"
+        elif not budget.bit_budget_closes():
             not_closing.append(cand.key)
             verdicts[cand.key] = "does not close"
+        elif not receiver_sweep.complete:
+            incomplete.append(cand.key)
+            verdicts[cand.key] = "incomplete coverage (diagnostic margin, no verdict)"
+        elif not receiver_sweep.loaded:
+            diagnostic.append(cand.key)
+            verdicts[cand.key] = "positive on receiver-only stimuli (provisional; shared-pad unverified)"
+        elif not receiver_sweep.verified_models:
+            diagnostic.append(cand.key)
+            verdicts[cand.key] = "positive on loaded pad (provisional; pinned models unverified)"
+        else:
+            bit_closing.append(cand.key)
+            verdicts[cand.key] = "closes the steady-state bit budget (provisional)"
     hand_rows = []
     for ticks, d, u, note in ((2, 1, 1, "rejected"), (3, 1, 1, ""),
                                (3, 1, 2, "fails if late resolution is credited"),
@@ -867,8 +1013,14 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "after_stress_drift_ns": window * tf - 7 * t["ui_ns"].value * abs(_rel_ppm(STRESS_RATIOS[0])) * 1e-6,
             "after_clock_allowance_ns": window * tf - clock_allowance_ns(t),
         })
+    reasons = list(skew.provisional_reasons)
+    loaded = receiver_sweep is not None and receiver_sweep.loaded
+    if receiver_sweep and not loaded:
+        reasons.append("the loaded shared-pad crossover delays are unverified")
+    if receiver_sweep and not receiver_sweep.verified_models:
+        reasons.append("the sweep has no verified model-library match at the repository PDK pin")
     return {
-        "reproduction_mode": skew.record_id == "zero-skew",
+        "reproduction_mode": zero,
         "skew": {
             "record_id": skew.record_id, "source": skew.source,
             "netlist_kind": skew.netlist_kind, "dut_path": skew.dut_path,
@@ -877,20 +1029,16 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             "pvt_points": skew.n_corners, "conditions": skew.conditions,
             "rxd_asymmetry_max_ns": skew.rxd_asymmetry_max,
             "rxd_asymmetry_corner": skew.rxd_asymmetry_corner,
-            "rxd_asymmetry_comparison_max_ns": skew.rxd_asymmetry_comparison_max,
-            "false_se1_jk_max_ns": skew.false_se1_jk_max,
-            "false_se1_jk_corner": skew.false_se1_jk_corner,
-            "false_se1_kj_max_ns": skew.false_se1_kj_max,
-            "false_se1_kj_corner": skew.false_se1_kj_corner,
-            "false_se0_max_ns": skew.false_se0_max,
-            "false_se0_corner": skew.false_se0_corner,
-            "se_settle_after_rxd_jk_max_ns": skew.se_settle_after_rxd_jk_max,
-            "se_settle_after_rxd_jk_corner": skew.se_settle_after_rxd_jk_corner,
-            "se_settle_after_rxd_kj_max_ns": skew.se_settle_after_rxd_kj_max,
-            "se_settle_after_rxd_kj_corner": skew.se_settle_after_rxd_kj_corner,
+            # Keep the report keys. Per-pad delays cannot establish absolute
+            # output order, even for the single recorded host stimulus.
+            "false_se1_jk_max_ns": None, "false_se1_jk_corner": None,
+            "false_se1_kj_max_ns": None, "false_se1_kj_corner": None,
+            "false_se0_max_ns": None, "false_se0_corner": None,
+            "se_settle_after_rxd_jk_max_ns": None, "se_settle_after_rxd_jk_corner": None,
+            "se_settle_after_rxd_kj_max_ns": None, "se_settle_after_rxd_kj_corner": None,
             "se0_from_j_ns": list(skew.se0_from_j),
             "se0_from_k_ns": list(skew.se0_from_k),
-            "provisional_reasons": list(skew.provisional_reasons),
+            "provisional_reasons": reasons,
         },
         "terms": {k: {"value": v.value, "unit": v.unit, "source": v.source}
                   for k, v in t.items()},
@@ -899,9 +1047,13 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
         "hand_table_reproduction": hand_rows,
         "budgets": [dataclasses.asdict(b) for b in budgets],
         "budget_verdicts": verdicts,
-        "comparison_table74_consecutive_ns": comparison_margins,
-        "closing_bit_budget": bit_closing, "unresolved_bit_budget": unresolved,
+        "receiver_sweep": dataclasses.asdict(receiver_sweep) if receiver_sweep else None,
+        "stimulus_table74_consecutive_ns": {} if zero else stimulus_margins,
+        "shared_pad_crossover_asymmetry": "measured" if loaded else "unverified",
+        "closing_bit_budget": bit_closing,
+        "diagnostic": diagnostic,
         "not_closing": not_closing,
+        "incomplete": incomplete,
         "first_k_rule": budgets[0].first_k_rule,
         "metastability": METASTABILITY_OPEN,
         "matrix": ({**matrix_result, "path": matrix_path}
@@ -922,7 +1074,7 @@ def render_markdown(report: dict) -> str:
     out.append("")
     if report["reproduction_mode"]:
         out.append("**Reproduction mode (`--zero-skew`).** The figures below are "
-                   "DR-0003's hand model with every receiver skew set to zero. "
+                   "DR-0003's hand timing model with zero receiver-delay asymmetry. "
                    "They reproduce the record's figures; they are not a budget.")
         out.append("")
     if s["netlist_kind"] != "none":
@@ -938,25 +1090,16 @@ def render_markdown(report: dict) -> str:
                    f"{c['pad_and_output_crossing']}; process {c['process']}; "
                    f"temperature {c['temperature']}; supply {c['supply']}.")
         out.append("")
-        out.append("## Skew read from the record (ns)")
+        out.append("## Shared-pad skew (ns)")
         out.append("")
         out.append("| quantity | worst value | corner | enters as |")
         out.append("|---|---:|---|---|")
         out.append(f"| RXD rise/fall delay difference (magnitude) | {s['rxd_asymmetry_max_ns']:.2f} | "
-                   f"`{s['rxd_asymmetry_corner']}` | bit-timing margin, late side |")
-        out.append(f"| false SE1 run after J-to-K (RXDP fall minus RXDM rise) | "
-                   f"{s['false_se1_jk_max_ns']:.2f} | `{s['false_se1_jk_corner']}` | SE0/SE1 qualification |")
-        out.append(f"| false SE1 run after K-to-J (RXDM fall minus RXDP rise) | "
-                   f"{s['false_se1_kj_max_ns']:.2f} | `{s['false_se1_kj_corner']}` | SE0/SE1 qualification |")
-        se0_corner = f"`{s['false_se0_corner']}`" if s["false_se0_corner"] else "none observed"
-        out.append(f"| false SE0 on measured J/K transitions | {s['false_se0_max_ns']:.2f} | "
-                   f"{se0_corner} | SE0/SE1 qualification |")
-        out.append(f"| SE pair settles after the RXD edge, J-to-K | "
-                   f"{s['se_settle_after_rxd_jk_max_ns']:.2f} | `{s['se_settle_after_rxd_jk_corner']}` | "
-                   "qualification |")
-        out.append(f"| SE pair settles after the RXD edge, K-to-J | "
-                   f"{s['se_settle_after_rxd_kj_max_ns']:.2f} | `{s['se_settle_after_rxd_kj_corner']}` | "
-                   "qualification |")
+                   f"`{s['rxd_asymmetry_corner']}` | D+-referenced bench comparison, not a budget input |")
+        out.append("| false SE1 after J-to-K | unmeasured | — | SE0/SE1 qualification |")
+        out.append("| false SE1 after K-to-J | unmeasured | — | SE0/SE1 qualification |")
+        out.append("| false SE0 on J/K transitions | unmeasured | — | SE0/SE1 qualification |")
+        out.append("| SE pair settling after RXD on J-to-K and K-to-J | unmeasured | — | qualification |")
         out.append(f"| SE0 at the SE outputs after the pad | J-to-SE0 {s['se0_from_j_ns'][0]:.2f} to "
                    f"{s['se0_from_j_ns'][1]:.2f}; K-to-SE0 {s['se0_from_k_ns'][0]:.2f} to "
                    f"{s['se0_from_k_ns'][1]:.2f} | see record | EOP qualifier (gate 3) |")
@@ -976,12 +1119,34 @@ def render_markdown(report: dict) -> str:
                "the clock-explicit accounting the source terms are inside the Table 7-9 "
                "limits and only the receiver clock's drift is modeled, over 7 UI "
                "for both patterns because a rule that re-centers on every "
-               "transition never free-runs 14 UI. The two S1 "
-               "jitter limits are one 1.0 ns deduction, because the interval limit's "
-               "one-tick window is the cycle-to-cycle limit.")
+               "transition never free-runs 14 UI. The S1 interval-error bound "
+               "costs 1.0 ns once. A one-tick window measures period error "
+               "relative to the mean. Cycle-to-cycle jitter measures the change "
+               "between adjacent periods and needs a separate pin check.")
     out.append("")
-    out.append("## Candidates (ns of margin)")
+    loaded = report["shared_pad_crossover_asymmetry"] == "measured"
+    scope = "loaded shared pad" if loaded else "receiver-only stimuli"
+    scope += ", timed from differential crossover"
+    if report["reproduction_mode"]:
+        scope = "zero skew"
+    out.append(f"## Candidates ({scope}, ns of margin)")
     out.append("")
+    sweep = report["receiver_sweep"]
+    if sweep:
+        out.append(f"Sweep worker open_pdks `{sweep['worker_pdk'] or 'unknown'}`, "
+                   f"submitter `{sweep['submitter_pdk'] or 'unknown'}`, "
+                   f"repository pin `{sweep['pdk_pin']}`, model library comparison "
+                   f"`{sweep['model_comparison']}`. Closure requires a verified loaded "
+                   "crossover bench and matching models at the pin.")
+        if sweep["stamp_conflict"]:
+            out.append("A worker reported a conflicting or unverified PDK stamp comparison.")
+        out.append("")
+    if sweep and (sweep["missing_stimuli"] or sweep["missing_corners"]):
+        out.append("**Incomplete receiver sweep: the margins below are diagnostic and "
+                   "no candidate closes on them.** Missing stimuli: "
+                   f"{', '.join(sweep['missing_stimuli']) or 'none'}. Missing §8.1 "
+                   f"corners: {len(sweep['missing_corners'])} of {len(REQUIRED_CORNERS)}.")
+        out.append("")
     out.append("| candidate | d | duty allowance | early E | late L | binding side | Table 7-4 consecutive | Table 7-4 paired | clock-explicit consecutive / paired | first K (SOP-only) | bit-budget verdict |")
     out.append("|---|---:|---:|---:|---:|---|---:|---:|---|---:|---|")
     for b in budgets:
@@ -993,18 +1158,10 @@ def render_markdown(report: dict) -> str:
                    f"{_fmt(b['first_k_margin_ns'])} | {report['budget_verdicts'][b['candidate']['key']]} |")
     out.append("")
     out.append(f"Closes the bit budget: {', '.join(report['closing_bit_budget']) or 'none'}. "
-               f"Unresolved: {', '.join(report['unresolved_bit_budget']) or 'none'}. Does not close: "
-               f"{', '.join(report['not_closing']) or 'none'}. No candidate is selected.")
-    if report["unresolved_bit_budget"]:
-        comparison = ", ".join(
-            f"{key} {_fmt(report['comparison_table74_consecutive_ns'][key])} ns"
-            for key in report["unresolved_bit_budget"])
-        out.append("")
-        out.append("The two recorded RXD fall/rise comparisons have PVT maxima of "
-                   f"{s['rxd_asymmetry_max_ns']:.2f} and "
-                   f"{s['rxd_asymmetry_comparison_max_ns']:.2f} ns. The table charges "
-                   "the larger value. At the same d with the smaller value, the "
-                   f"unresolved rows have these Table 7-4 consecutive margins: {comparison}.")
+               f"Positive diagnostic margins: {', '.join(report['diagnostic']) or 'none'}. "
+               f"Does not close: "
+               f"{', '.join(report['not_closing']) or 'none'}. Incomplete coverage: "
+               f"{', '.join(report['incomplete']) or 'none'}. No candidate is selected.")
     out.append("")
     out.append("Early E is `d` ticks after the reference edge less the clock allowance; "
                "late L is the ticks before the next boundary less the clock allowance "
@@ -1012,6 +1169,29 @@ def render_markdown(report: dict) -> str:
                "duty-cycle allowance from both. First K: "
                f"{report['first_k_rule']}")
     out.append("")
+    if sweep:
+        out.append("## Table 7-4 consecutive margin by stimulus (ns)")
+        out.append("")
+        out.append(f"Sweep `{sweep['source']}` on `{sweep['dut_path']}`, {sweep['pvt_points']} PVT points. "
+                   "RXD delays are timed from the D+/D- differential crossover. The D+ "
+                   "column refers the same delays to D+ VDD/2, for bench comparison only. "
+                   "The sweep's spb case repeats the shared-pad stimulus.")
+        out.append("")
+        keys = [b["candidate"]["key"] for b in budgets]
+        out.append("| stimulus | max asymmetry (ns) | corner | D+-referenced (ns) | "
+                   + " | ".join(keys) + " |")
+        out.append("|---|---:|---|---:|" + "---:|" * len(keys))
+        for case, entry in sweep["cases"].items():
+            margins = report["stimulus_table74_consecutive_ns"][case]
+            out.append(f"| {case} | {entry['asymmetry_ns']:.4f} | `{entry['corner']}` | "
+                       f"{sweep['d_plus_referenced_cases'][case]['asymmetry_ns']:.4f} | "
+                       + " | ".join(_fmt(margins[key]) for key in keys) + " |")
+        out.append("")
+        out.append("Each column uses one strobe delay across all rows. Each polarity pair "
+                   "comes from one stimulus at one corner.")
+        if not loaded:
+            out.append("The loaded five-block shared pad's crossover-referenced delays are unverified.")
+        out.append("")
     out.append("## Clock generation and distribution cost")
     out.append("")
     out.append("| candidate | reference | divider | new reference vs 48 MHz | fast tick (ns) | clock-pin edges vs baseline | fast tick below archived tt critical period |")
@@ -1037,12 +1217,9 @@ def render_markdown(report: dict) -> str:
     out.append("")
     out.append("## Qualification for the recorded stimulus")
     out.append("")
-    out.append("| candidate | false SE1 samples after the measured J-to-K edge at nominal tick spacing |")
-    out.append("|---|---:|")
-    for b in budgets:
-        out.append(f"| {b['candidate']['name']} | up to {b['max_se1_samples']} |")
-    out.append("")
-    out.append("The overlap measurements cover the recorded transitions. Whether "
+    out.append("The false SE1 sample count is unmeasured for every candidate. "
+               "The shared-pad result table times RXDP and RXD from D+ and RXDM from D−. "
+               "It gives no time difference between the pad crossings. Whether "
                "false SE0 or SE1 can affect a data strobe or UTMI LineState across "
                "USB edge rates and crossovers remains open (#573). Genuine SE0 "
                "onset at the single-ended outputs is a separate measurement. "
@@ -1095,7 +1272,9 @@ def render_markdown(report: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--skew-record", default=DEFAULT_SKEW_RECORD)
+    parser.add_argument("--skew-record", default=DEFAULT_SKEW_RECORD, help="shared-pad-bus record")
+    parser.add_argument("--receiver-skew-record", default=DEFAULT_RECEIVER_SKEW_RECORD,
+                        help="receiver-skew edge and crossover sweep record")
     parser.add_argument("--zero-skew", action="store_true")
     parser.add_argument("--matrix", default=DEFAULT_MATRIX)
     parser.add_argument("--no-matrix", action="store_true")
@@ -1104,6 +1283,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         skew = zero_skew() if args.zero_skew else load_skew(Path(args.skew_record), args.root)
+        sweep = (None if args.zero_skew
+                 else load_receiver_sweep(Path(args.receiver_skew_record), args.root))
         t = terms()
         matrix_result, bit_model = None, None
         if not args.no_matrix:
@@ -1111,7 +1292,7 @@ def main(argv: list[str] | None = None) -> int:
             bit_model = _load_bit_model()
             matrix_result = compare_matrix(cases, doc["device_period_ps"], bit_model)
         report = build_report(skew, t, args.duty_allowance_ns, matrix_result,
-                              args.matrix)
+                              args.matrix, sweep)
     except BudgetInputError as exc:
         print(f"rx_phase_budget: {exc}", file=sys.stderr)
         return 1

@@ -8,9 +8,9 @@ script re-renders the report from the manifest right now and refuses to
 let the frozen one rot:
 
   exit 0   fresh render succeeded (exit 0 or 3 -- both are clean runs,
-           see below) AND equals the committed report semantically.
-  exit 1   anything else: the render errored (exit 1), OR the fresh
-           output diverges from the committed report.
+           see below), equals the committed report semantically, and
+           passes the layout-stream and digital LVS input checks.
+  exit 1   the render failed, the reports differ, or an evidence check failed.
 
 Exit 3 from `klt signoff --manifest` means "report rendered fine, the
 block is not yet at tier T1" -- that is this repo's *expected* state and
@@ -182,6 +182,14 @@ def main() -> int:
         return 1
 
     for item in fresh["items"]:
+        if item.get("reason") == "layout_stream_mismatch":
+            print(
+                f"FAIL: {item['tier']} {item['id']}.{item['partition']}: layout_stream_mismatch. "
+                "See detail.layout_stream_mismatch.conflicts for the physical citations "
+                "that refer to a different layout.",
+                file=sys.stderr,
+            )
+            return 1
         if item["tier"] != "T1" or item["partition"] != "digital":
             continue
         citation = item.get("citation") or {}

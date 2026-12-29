@@ -1,0 +1,7 @@
+Negative-control input for both instruments (klt diff and xor_check.py).
+A copy of layout/analog/se_receiver_dp.gds in which every one of the
+13 instances of top cell se_receiver_dp is moved by (10 dbu, 0) = 5 nm at dbu 0.0005,
+written with klayout.db 0.30.13 (the pinned engine) to a scratch path that is not
+committed. Nothing else was changed. Both instruments must report the copy
+DIFFERENT from the committed stream; if either reports EQUAL the instrument
+cannot detect a real geometry change and the five per-block results are void.

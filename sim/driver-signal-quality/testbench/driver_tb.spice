@@ -4,16 +4,17 @@
 * gf180mcu models, the corner .lib sections, .temp, the .control block and
 * .end. Parameters provided by the harness: vdd_val, vdd_nom, temp_c.
 *
-* DUT: design/netlist/differential_driver.spice (named by tb.json's "dut"),
+* Default DUT: design/netlist/differential_driver.spice (named by tb.json's "dut"),
 * the schematic-level export of design/differential_driver.sch.
 *
-* What this substantiates (spec/usb2-device-phy.md):
+* Measurements against spec/usb2-device-phy.md:
 *   §6  rise time 10-90 %          4-20 ns into 50 pF
 *   §6  fall time 90-10 %          4-20 ns into 50 pF
 *   §6  rise/fall matching         within 10 % of each other
 *   §6  output crossover voltage   1.3-2.0 V
-*   §8.2 full-speed signal quality  the three rows above checked as a set,
-*        plus a monotonic, single-zero-crossing transition (see below)
+*   §8.2 signal-quality checks compare the last differential crossing with
+*        the first falling crossing and measure the D+ rail excursions.
+*        An in-rail reversal on either pad can pass. Monotonicity is unverified.
 *
 * Load: 50 pF from each of D+/D- to ground, which is exactly the test-load
 * condition §6 ratifies ("Test load: 50 pF, into which rise/fall times above
