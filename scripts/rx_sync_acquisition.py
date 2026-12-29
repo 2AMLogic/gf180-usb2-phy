@@ -15,7 +15,7 @@ import json
 from collections import Counter
 from fractions import Fraction
 from itertools import groupby, pairwise, product
-from math import ceil
+from math import ceil, lcm
 from pathlib import Path
 
 import rx_phase_budget as budget
@@ -158,24 +158,105 @@ def se_code(at, direction, dp, dm):
     return 2 * dp_high + dm_high
 
 
-def exercise_se_strobes(offsets, tick, d):
-    """Replay the measured triples at constant period with independent late captures."""
-    totals = dict.fromkeys(("first_strobes", "first_se0", "first_se1", "data_strobes",
-                            "data_se0", "data_se1", "qualified_se0"), 0)
-    for direction, dp_ns, dm_ns in offsets:
-        times = [Fraction(0), Fraction(str(dp_ns)) / tick, Fraction(str(dm_ns)) / tick]
-        for phase in phase_classes(times):
-            captures = [observed_ticks((v, v), phase) for v in times]
-            for rxd, dp, dm in product(*captures):
-                samples = [("data", rxd + d)]
-                if direction == "jk":
-                    samples.append(("first", rxd + 1))
-                for kind, at in samples:
-                    code = se_code(at, direction, dp, dm)
-                    totals[kind + "_strobes"] += 1
-                    totals[kind + "_se0"] += code == 0
-                    totals[kind + "_se1"] += code == 3
-                    totals["qualified_se0"] += code == 0 and se_code(at - 1, direction, dp, dm) == 0
+def se_outcomes(direction, opening, closing, first, d, n):
+    """Outcomes reachable from one pair of on-time (RXD, RXDP, RXDM) captures.
+
+    `direction` is the opening transition. The closing one is its opposite.
+    All six captures are independently on time or one tick late, on one clock.
+    """
+    other = "kj" if direction == "jk" else "jk"
+    found = set()
+    for late in product((0, 1), repeat=6):
+        a = [tick + slip for tick, slip in zip(opening, late[:3])]
+        z = [tick + slip for tick, slip in zip(closing, late[3:])]
+
+        def code(at):
+            dp = se_code(at, direction, a[1], a[2]) if at < z[1] else se_code(at, other, z[1], z[2])
+            dm = se_code(at, direction, a[1], a[2]) if at < z[2] else se_code(at, other, z[1], z[2])
+            return (dp & 2) | (dm & 1)
+
+        # Confirmation, or the data strobe and every repeat that the closing
+        # RXD edge has not cancelled.
+        for at in run_strobes(a[0], z[0], first, d, n):
+            raw = code(at)
+            if raw == 0:
+                found.add("se0")
+                if code(at - 1) == 0:
+                    found.add("qualified_se0")
+            elif raw == 3:
+                found.add("se1")
+        # The qualifier runs on every tick, between strobes too.
+        lows = [code(at) == 0 for at in range(min(a), max(z) + 1)]
+        if any(x and y for x, y in pairwise(lows)):
+            found.add("qualified_se0_any_tick")
+    return frozenset(found)
+
+
+def on_time_captures(opening, closing, shortest, longest, one):
+    """Every distinct on-time capture pair over sampler phase and pad spacing.
+
+    Times are integers, `one` units per tick, all multiples of four so that
+    the representatives of open cells are exact. The opening pad crossing is
+    at zero and the closing one anywhere in [shortest, longest].
+    """
+    bounds = [*opening, *(edge + c for edge in (shortest, longest) for c in closing)]
+    stops = sorted({0, one, *(v % one for v in bounds)})
+    found = set()
+    for phase in (p for lo, hi in pairwise(stops) for p in (lo, (lo + hi) // 2)):
+        a = tuple(-((phase - v) // one) for v in opening)
+        lo, hi = shortest - phase, longest - phase
+        cuts = {lo, hi}
+        for c in closing:
+            cuts.update(range(lo + (-c - lo) % one, hi + 1, one))
+        cuts = sorted(cuts)
+        for u in (*cuts, *((x + y) // 2 for x, y in pairwise(cuts))):
+            found.add((a, tuple(-(-(u + c) // one) for c in closing)))
+    return found
+
+
+SE_OUTCOMES = ("se0", "qualified_se0", "se1", "qualified_se0_any_tick")
+
+
+def exercise_se_strobes(triples, tick, n, d, source_ui, distortion, shift):
+    """Replay adjacent measured triples at one PVT on the RXD strobe schedule.
+
+    The first-K run is centered on the nominal UI +/- `distortion` and ends in
+    its confirmation strobe. Payload runs of one and seven bits, of either
+    level, span the source period +/- `shift`. The clock period is constant.
+    Each count is of (PVT, stimulus pair, run) cases that can reach the outcome.
+    """
+    runs = [("first", "jk", UI - distortion, UI + distortion)]
+    runs += [("data", direction, bits * source_ui - shift, bits * source_ui + shift)
+             for bits, direction in product((1, 7), ("jk", "kj"))]
+    values = [Fraction(str(v)) / tick for corner in triples.values()
+              for times in corner.values() for triple in times for v in triple]
+    values += [Fraction(v) / tick for run in runs for v in run[2:]]
+    one = 4 * lcm(*(v.denominator for v in values))
+    scale = Fraction(one) / tick
+
+    def units(ns):
+        return int(Fraction(str(ns)) * scale)
+
+    totals = {kind: dict.fromkeys(("cases", *SE_OUTCOMES), 0) for kind in ("first", "data")}
+    cache = {}
+    for corner in triples.values():
+        times = {direction: [tuple(map(units, triple)) for triple in values]
+                 for direction, values in corner.items()}
+        for kind, direction, shortest, longest in runs:
+            other = "kj" if direction == "jk" else "jk"
+            lo, hi = int(shortest * scale), int(longest * scale)
+            for opening, closing in product(times[direction], times[other]):
+                reached = set()
+                for a, z in on_time_captures(opening, closing, lo, hi, one):
+                    # Shift to the opening RXD capture to share equal cases.
+                    key = (direction, tuple(v - a[0] for v in a), tuple(v - a[0] for v in z),
+                           kind == "first")
+                    if key not in cache:
+                        cache[key] = se_outcomes(*key, d, n)
+                    reached |= cache[key]
+                totals[kind]["cases"] += 1
+                for outcome in reached:
+                    totals[kind][outcome] += 1
     return totals
 
 
@@ -198,7 +279,9 @@ def sweep(skew, candidates, t):
                 duty = Fraction(str(frac)) * (2 * tick + jitter)
             row = {"candidate": candidate.key, "d": d, "grid": grid, "ratio": str(source / receiver),
                    **se_capture_bounds(skew.sweep.bounds, tick, jitter + 2 * duty),
-                   "se_strobes": exercise_se_strobes(skew.sweep.se_offsets, tick, d)}
+                   "se_strobes": exercise_se_strobes(
+                       skew.sweep.se_triples, tick, n, d, UI / source, distortion,
+                       Fraction(str(t["tjr_consecutive_ns"].value)) - 2 * abs(UI / source - UI))}
             # Longest consecutive interval in these words is two UI.
             # Reserve its source-frequency displacement inside TJR1.
             source_ui = UI / source

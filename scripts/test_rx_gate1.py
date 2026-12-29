@@ -30,7 +30,8 @@ class ReceiverSweepTests(unittest.TestCase):
         self.assertEqual(self.skew.false_se0_max, 0)
         self.assertAlmostEqual(self.skew.false_se1_kj_max, 21.091)
         self.assertIsNone(self.skew.se0_from_k)
-        self.assertEqual(len(self.skew.sweep.se_offsets), 450)
+        self.assertEqual(sum(len(times) for corner in self.skew.sweep.se_triples.values()
+                             for times in corner.values()), 450)
 
     def test_partial_duplicate_and_corrupt_records_fail(self):
         with self.assertRaisesRegex(b.BudgetInputError, "45 PVT"):
@@ -100,6 +101,18 @@ class ReceiverSweepTests(unittest.TestCase):
         one_fall = 0.05 * (1000 / 48 + 1)
         for delay, cost in ((3, one_fall), (2, 2 * one_fall)):
             self.assertAlmostEqual(b.span_duty_ns(ddr, delay, 48, b.terms(), None), cost)
+
+    def test_duty_override_is_the_displacement_of_each_falling_edge(self):
+        ddr = next(c for c in b.CANDIDATES if c.needs_duty_cycle_limit)
+        t = b.terms()
+        d = b.choose_d(ddr, self.skew, t)
+        _, source, receiver = next(b.clock_endpoints())  # H+
+        one_fall = b.span_duty_ns(ddr, 1, ddr.reference_mhz * float(receiver), t, None)
+        self.assertAlmostEqual(one_fall, 1.0942773600668338)
+        self.assertEqual(b.span_duty_ns(ddr, 2, 48, t, one_fall), 2 * one_fall)
+        default, explicit = (b.endpoint_budget(ddr, d, self.skew, source, receiver, t, override)
+                             for override in (None, one_fall))
+        self.assertEqual(default, explicit)
 
     def test_run_window_boundaries_against_captured_strobes(self):
         # One ns/tick and a uniform clock. Check both sides of every
@@ -197,9 +210,43 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(sync.se_code(0, "jk", dp=0, dm=1), 0)
         self.assertEqual(sync.se_code(1, "jk", dp=0, dm=1), 1)
         # Delaying the fall instead can leave the pair high on a strobe.
-        result = sync.exercise_se_strobes([("jk", 1, -1)], Fraction(10), d=1)
-        self.assertGreater(result["first_se1"], 0)
-        self.assertEqual(result["qualified_se0"], 0)
+        result = sync.se_outcomes("jk", (0, 1, -1), (8, 9, 7), True, 3, 8)
+        self.assertIn("se1", result)
+        self.assertNotIn("qualified_se0", result)
+
+    def measured_triples(self, corner, stimulus):
+        skew = b.load_skew(b.ROOT / b.DEFAULT_SKEW_RECORD)
+        order = ("e4_x13", "e4_x20", "e20_x13", "e20_x20", "spb")
+        return [[Fraction(str(v)) for v in skew.sweep.se_triples[corner][way][order.index(stimulus)]]
+                for way in ("jk", "kj")]
+
+    def test_next_transition_puts_raw_se0_on_the_first_k_confirmation(self):
+        # H+, 48 MHz rising, shortest first bit, both edges of one stimulus.
+        fall, rise = self.measured_triples("ff_27c_3.63v", "e20_x13")
+        _, _, receiver = next(b.clock_endpoints())
+        tick = sync.UI / (4 * receiver)
+        phase = Fraction("0.06")
+        opening = tuple(ceil(v / tick - phase) for v in fall)
+        closing = tuple(ceil((sync.UI - 25 + v) / tick - phase) for v in rise)
+        self.assertEqual((opening, closing), ((1, 1, 1), (3, 3, 3)))
+        # Allowed slips: (2,1,1) and (4,4,3). RXDM has fallen, RXDP not risen.
+        self.assertEqual(list(sync.run_strobes(2, 4, True, 1, 4)), [3])
+        self.assertEqual(sync.se_code(3, "kj", dp=4, dm=3), 0)
+        self.assertEqual(sync.se_code(2, "jk", dp=1, dm=1), 1)  # K, not low
+        result = sync.se_outcomes("jk", opening, closing, True, 1, 4)
+        self.assertIn("se0", result)
+        self.assertNotIn("qualified_se0", result)
+
+    def test_next_transition_puts_se1_on_a_repeat_strobe(self):
+        # The 96 MHz payload witness: J to K at 5U + 18 ns, RXD one tick late.
+        fall, _ = self.measured_triples("ss_-40c_2.97v", "e4_x20")
+        _, source, receiver = next(b.clock_endpoints())
+        tick = sync.UI / (8 * receiver)
+        captures = [ceil((5 * sync.UI / source + 18 + v) / tick - Fraction("0.22"))
+                    for v in fall]
+        self.assertEqual(captures, [43, 44, 42])  # RXD, RXDP, RXDM on time
+        self.assertIn(43, sync.run_strobes(32, captures[0] + 1, False, 3, 8))
+        self.assertEqual(sync.se_code(43, "jk", dp=44, dm=42), 3)
 
 
 if __name__ == "__main__":

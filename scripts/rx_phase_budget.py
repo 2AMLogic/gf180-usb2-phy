@@ -586,17 +586,18 @@ class Budget:
 def span_duty_ns(cand, ticks, reference_mhz, t, override):
     if not cand.needs_duty_cycle_limit:
         return 0.0
-    if override is not None:
-        return override
     # A fall can move on *both* ends of a falling-to-falling interval.
     # Rising-edge interval error bounds the difference of ideal midpoints
     # too (each midpoint is the average of its two rising edges).
-    duty_fraction = duty_allowance_from_limit_ns(reference_mhz, t) * reference_mhz / 1000
-    longest_period = 1000 / reference_mhz + t["s1_jitter_interval_ns"].value
+    # An override replaces the displacement of one falling edge.
+    per_edge = override
+    if per_edge is None:
+        duty_fraction = duty_allowance_from_limit_ns(reference_mhz, t) * reference_mhz / 1000
+        per_edge = duty_fraction * (1000 / reference_mhz + t["s1_jitter_interval_ns"].value)
     # For odd spans one endpoint is a rising edge. For even spans both
     # endpoints can fall.
     moved_ends = 1 if ticks % 2 else 2
-    return moved_ends * duty_fraction * longest_period
+    return moved_ends * per_edge
 
 
 def clock_endpoints():

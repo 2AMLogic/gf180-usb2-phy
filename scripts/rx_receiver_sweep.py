@@ -20,13 +20,14 @@ class Observation:
 class ReceiverSweep:
     # Each signed quantity has a measured minimum and maximum with witnesses.
     bounds: dict[str, tuple[Observation, Observation]]
-    # Correlated offsets of RXDP and RXDM from RXD on each measured transition.
-    se_offsets: list[tuple[str, float, float]]
+    # Correlated (RXD, RXDP, RXDM) crossings after the pad crossover on each
+    # measured transition, by PVT and direction. One entry per stimulus.
+    se_triples: dict[str, dict[str, list[tuple[float, float, float]]]]
     # Earliest/latest RXD VDD/2 crossing after the pad crossover, by PVT.
     rxd_windows: dict[str, dict[str, tuple[float, float]]]
 
 
-def reduce_corner(corner, cells, observations, se_offsets):
+def reduce_corner(corner, cells, observations, se_triples):
     # Include the repeated 10 ns ramp as well as the four USB endpoints.
     stimuli = ("e4_x13", "e4_x20", "e20_x13", "e20_x20", "spb")
 
@@ -59,7 +60,8 @@ def reduce_corner(corner, cells, observations, se_offsets):
         observe("rxdp_rxdm", gap, case)
         observe("rxd_rxdp", d_dp, case)
         observe("rxd_rxdm", d_dm, case)
-        se_offsets.append((direction, -d_dp, -d_dm))
+        delay = rxd[direction][-1][0]
+        se_triples[direction].append((delay, delay - d_dp, delay - d_dm))
         # Signed time both SEs are high (negative = both low).
         observe(f"se_overlap_{direction}", gap if direction == "jk" else -gap, case)
         observe(f"se_settle_{direction}", max(-d_dp, -d_dm), case)
@@ -79,14 +81,15 @@ def reduce_sweep(names, rows):
 
     observations = {}
     windows = {}
-    se_offsets = []
+    se_triples = {}
     for row in rows:
         corner = row[0]
         cells = dict(zip(names, row))
-        windows[corner] = reduce_corner(corner, cells, observations, se_offsets)
+        se_triples[corner] = {"jk": [], "kj": []}
+        windows[corner] = reduce_corner(corner, cells, observations, se_triples[corner])
 
     def ns(observation):
         return observation.ns
 
     return ReceiverSweep({key: (min(values, key=ns), max(values, key=ns))
-                          for key, values in observations.items()}, se_offsets, windows)
+                          for key, values in observations.items()}, se_triples, windows)

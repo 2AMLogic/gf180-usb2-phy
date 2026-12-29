@@ -120,7 +120,8 @@ longer than seven UI requires two windows and costs 2 ns. Both pin limits
 need measurement. For both-edge sampling the 45–55% high-time limit allows
 a fall to move by 5% of the longest reference period, or 1.09 ns at nominal
 48 MHz including period error. An odd tick span has one falling end. An
-even span can have two. Clock-tree duty distortion is unmeasured.
+even span can have two. `--duty-allowance-ns` overrides the displacement
+of one falling edge and follows the same count. Clock-tree duty distortion is unmeasured.
 
 **Payload witness.** At H+, use the measured 4 ns / 2.0 V transitions at
 ss/−40°C/2.97 V, 96 MHz, zero S1 jitter and phase 0.22 tick. With source
@@ -209,20 +210,44 @@ replays both capture outcomes.
 
 ### Single-ended qualification
 
-For each of #573's measured triples the replay enumerates capture phase
-and all eight independent on-time/late assignments. At constant clock period
-and 50% duty, SE1 coincides with 4,904 of 43,200 first-K confirmation
-strobes at 96 MHz across the four ratios. It reaches 7,232 of 86,400
-later-edge data strobes at 48 MHz rising. An immediate SE1 veto would
-discard valid differential data. Raw SE0 reaches zero of those strobes.
-It can occur at an earlier tick when the two SE edges enter the same capture
-interval and the physically earlier edge arrives one tick late.
+The replay pairs adjacent transitions from #573's measured triples at the
+same PVT, taking any of the five stimuli for each, and samples all three
+chains on one clock. It follows the RXD strobe schedule: the first-K
+confirmation, then for payload runs the data strobe and each repeat until
+the next RXD edge cancels them. All six captures are independently on time
+or one tick late. The first run is continuous over the nominal UI ± 25 ns.
+Payload runs are the shortest (one bit) and longest (seven bits), at either
+level, continuous over the source spacing ± the SYNC fixtures' displacement
+(`18.5 ns − 2 × |source UI − nominal UI|`). The replay uses a constant clock
+period and 50% duty. A case is one PVT point, stimulus pair and run. It
+counts once if any sampler phase, spacing and capture assignment reaches the
+outcome. Totals cover all four ratios: 4,500 first-K and 18,000 payload cases
+per candidate. They have no probability interpretation.
+
+| Candidate | First-K confirmation: raw SE0 / SE1 | Payload strobes: raw SE0 / SE1 | Qualified SE0, any tick |
+|---|---:|---:|---:|
+| 48 MHz rising | 1,768 / 4,500 | 17,920 / 18,000 | 0 |
+| 48 MHz both edges | 0 / 4,500 | 120 / 3,858 | 0 |
+| 72 MHz rising | 0 / 4,500 | 9,560 / 16,840 | 0 |
+| 96 MHz rising | 0 / 4,500 | 120 / 3,858 | 0 |
+| 144 MHz rising | 0 / 4,500 | 96 / 3,812 | 0 |
+
+**Raw SE0 does reach strobes**, because the following transition can move one
+SE chain while the RXD detector still holds the old level. At H+, 48 MHz
+rising, take the 20 ns / 1.3 V stimulus both ways at ff/27°C/3.63 V, a
+58⅓ ns first bit and phase 0.06 tick. The on-time (RXD, RXDP, RXDM) captures
+are (1,1,1) and (3,3,3). Allowed captures (2,1,1) and (4,4,3) give raw SE0 on
+the confirmation at tick 3. Tick 2 was K, so the two-low qualifier stays
+clear. SE1 also reaches a repeat: in the payload witness above, with both SE
+chains on time, RXDM rises at 42 and RXDP falls at 44, so the repeat at 43
+reads SE1. An immediate veto on either raw code would discard differential
+data. No replayed case produces two consecutive low samples.
 
 At either polarity the analog rising SE crosses before the falling SE.
 Quantization on the same monotone clock preserves that order until a chain
 slips, so each false both-low run from a J/K crossing lasts at most **one
 tick** under `u=2`. The two-low qualifier suppresses these transients in the
-replay. Allowing clock jitter, duty error where applicable and unequal
+replay, including between strobes. Allowing clock jitter, duty error where applicable and unequal
 capture, the upper bounds on both-high samples per crossing are respectively
 3, 4, 3, 4 and 5 ticks in the table's order. At the two static differential
 levels both-high can persist indefinitely. Genuine EOP onset/release, reset
