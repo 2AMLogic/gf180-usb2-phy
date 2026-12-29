@@ -1,8 +1,8 @@
 # Statistical claims (T1 item 6) — digital partition: not applicable
 
-<!-- statistical-na: spec_sha256=fdce389cc823c389c7207fc70c0de11dda26412aba25f51ad963a74eff76b0ae -->
+<!-- statistical-na: spec_sha256=a9a90c1fceb761b9f66593d78d80644317af718fcd1e1f799132cb8c89eb0ca7 -->
 
-## Current statement (2026-12-26) — supersedes the statements of record below
+## Current statement (2026-12-29) — supersedes the statements of record below
 
 **Why superseded.** PR #592 (issue #249) ratifies DR-0009 and carries its
 limit into `spec/usb2-device-phy.md`: the §8.2 driver-output timing-jitter
@@ -10,7 +10,9 @@ row and the note under the §8.2 table now state the limit (±2.0 ns
 consecutive, ±1.0 ns paired), the §11 signoff bullet and the §13 reference
 note say so, the DR-0009 row of the §12.1 index reads accepted, and the
 title's status line records the amendment. That changed the spec's SHA-256
-from `2eaa91de…` to `fdce389c…`. The binding check
+from `2eaa91de…` to `a9a90c1f…`. (2026-12-29: the §8.2 note
+also gained the specification's looser whole-source total, TDJ1/TDJ2, as
+context; it adds no row and changes no limit.) The binding check
 (`verification/check_statistical_na.py`) refuses a pin that no longer
 matches, so the statement is re-read and re-pinned here.
 

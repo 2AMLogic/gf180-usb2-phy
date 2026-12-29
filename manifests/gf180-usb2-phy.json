@@ -161,7 +161,7 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:2a8f124ec2e5d5aabacf22ce0bcd316a7a59165ee5786f4e62877a2ee1e804b7"
+      "content_hash": "sha256:5cbd56cc2989e8f4a8660d825ec7f9c89d17e550250465d7d4f89080713de91f"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
@@ -169,7 +169,7 @@
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
-      "content_hash": "sha256:37c5798db0b2fcbaaf7e3b509bb6c42730a32a4374a2b1f7e6f17eff2c4319ef"
+      "content_hash": "sha256:e2e03d10dce4c5abeb52bd763729d8772a9f103513f174b7e183b2ffba17cd21"
     },
     "11.analog": [
       {

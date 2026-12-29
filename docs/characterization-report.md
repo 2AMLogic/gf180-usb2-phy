@@ -122,7 +122,7 @@ spec's own design (see below) — both are recorded as-is, per `CLAUDE.md`
 | Crossover voltage | **FAIL** — 2/45 corners below the 1.3 V bound | `sim/driver-signal-quality/records/20260817-203552-a408cb6.md` |
 | Rise/fall matching | **FAIL** — 36/45 corners outside the ±10 % bound (dominant failure) | `sim/driver-signal-quality/records/20260817-203552-a408cb6.md` |
 | Full-speed signal quality | **FAIL** on the §6 numeric rows above; monotonicity/single-zero-crossing passes 45/45 | `sim/driver-signal-quality/records/20260817-203552-a408cb6.md` |
-| Driver-output timing jitter | **No pass/fail claimed** — §8.2's own note forbids a numeric bound absent from the ratified spec text; recorded as engineering data, 45/45 | `sim/driver-jitter/records/20260817-203915-5a963e7.md` |
+| Driver-output timing jitter | **No pass/fail claimed** — §8.2 sets ±2.0 ns consecutive / ±1.0 ns paired (DR-0009), and the run graded against it is pending (issue #249); the cited record was minted without limits and is engineering data, 45/45 | `sim/driver-jitter/records/20260817-203915-5a963e7.md` |
 | D+ pull-up tolerance | **PASS** 45/45 | `sim/dplus-pullup-tolerance/records/20260817-203609-a408cb6.md` |
 | Receiver thresholds — differential | **FAIL** — 30/45 corners fail at the 2.5 V common-mode point; 45/45 pass at 0.8 V and 1.65 V | `sim/diff-receiver-sensitivity/records/20260817-203852-5a963e7.md` |
 | Receiver thresholds — single-ended D+ | **PASS** 45/45 | `sim/se-receiver-dp-thresholds/records/20260817-203631-a408cb6.md` |

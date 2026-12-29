@@ -314,7 +314,11 @@ What a pass means is bounded (DR-0009 Decision 3): the USB figure also covers
 internal clock source jitter and noise, which `sim/driver-jitter` does not
 model, so a simulated pass is evidence about the driver's buffer delay and
 rise/fall mismatch only, and no claim made against this row may be worded as
-covering the whole source. `sim/` records minted before this amendment carry
+covering the whole source. The specification's electrical tables also give a
+looser whole-source total that includes frequency tolerance (TDJ1 ±3.5 ns to
+next transition, TDJ2 ±4.0 ns paired), and §7.1.15.1 lets driver jitter be
+traded against clock accuracy. This row is stricter than that total, so a
+failure against it is not by itself USB 2.0 non-compliance. `sim/` records minted before this amendment carry
 no limit by design and are not re-graded by it; the record graded against
 these limits is a new one (DR-0009 Decision 5).
 

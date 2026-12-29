@@ -63,6 +63,15 @@ budget is the Table 7-4 "Source Driver Jitter" row in full: no further
 apportioning. Hub jitter, destination frequency tolerance and the receive
 budget belong to other devices in the path.
 
+The specification's full-speed electrical table also states a looser bound for
+the source as a whole: "Source Jitter Total (including frequency tolerance)",
+TDJ1 ±3.5 ns to next transition and TDJ2 ±4.0 ns for paired transitions.
+§7.1.15.1 adds that "The output driver jitter can be traded off against the
+device clock accuracy in a particular implementation as long as the jitter
+specification is met." This record takes the stricter "Source Driver Jitter"
+figures and does not use that trade. A later failure against them is therefore
+a failure of this block's target, not by itself USB 2.0 non-compliance.
+
 ## Decisions
 
 1. **Branch taken: numeric limit** (not "not pass/fail"). Add to the §8.2
@@ -90,7 +99,8 @@ budget belong to other devices in the path.
    rise/fall mismatch only. The spec figure also includes internal clock
    source jitter and noise, which this block's simulation does not model.
    A pass is therefore evidence about the driver's contribution, not a claim
-   about the whole source. Any claim wording must say so.
+   about the whole source, and not about the TDJ1/TDJ2 total, which includes
+   frequency tolerance. Any claim wording must say so.
 4. **Expected margin (engineering data, not a verdict).** Across the 45
    corners of record 20261015-104027-d109790 the largest `jit_grid_max_ps` is
    0.163 ps and the largest `jit_cons_max_ps` is 0.143 ps (peak-to-peak
@@ -122,7 +132,9 @@ budget belong to other devices in the path.
    fourteen-bit-period pairs of both polarities (JK to next JK, KJ to next
    KJ); three consecutive seven-bit intervals provide all four. The
    testbench's indices and measurements change with the stimulus, and the
-   full 45-corner set is run again.
+   full 45-corner set is run again. The same step replaces the pre-amendment
+   claim text in `sim/driver-jitter/testbench/tb.json` and the header of
+   `driver_jitter_tb.spice`, which still say §8.2 has no confirmed limit.
 
 ## Alternatives rejected
 
@@ -179,3 +191,9 @@ timestamp, by revert or by reopening this decision
   `jit_pair_max_ps`, Decision 5 gains the seven- and fourteen-bit stimulus
   requirement, and Decision 4 gains the current record's figures. The limits, the quoted
   source text and the branch taken are unchanged.
+- **2026-12-29**: EE and market key findings at the previous head of PR #592.
+  The TDJ1/TDJ2 source total and the §7.1.15.1 trade are stated here and in
+  the §8.2 note, and Decision 5 gains the testbench claim text. The stale
+  "no limit" statements in `docs/chipalooza/challenge-5-proposal.md` (row J
+  and the bench plan) and `docs/characterization-report.md` are corrected. The
+  limits are unchanged.
