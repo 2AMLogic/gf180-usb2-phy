@@ -55,10 +55,10 @@ place-and-route produces. The fix was upstream: `klt` 0.3.0 added the optional
 All four analog blocks (`differential_driver`, `differential_receiver`,
 `dplus_pullup`, `se_receiver`) have committed, fully routed GDS under
 `layout/analog/`. DR-0013 combines the two former single-ended receivers.
-The [four-block replay at the delivery revision](../verification/records/analog-layout/records/20261221-145653-30dd27c7.md)
+The [four-block replay at the delivery revision](../verification/records/analog-layout/records/20261229-070253-f82e239b.md)
 reproduces every committed stream and reports zero DRC violations;
 [transistor-level LVS](../verification/records/analog-lvs/records/20261221-145443-d14cdf32.md)
-and [supply ERC](../verification/records/analog-erc/records/20261221-145652-30dd27c7.md) pass.
+and [supply ERC](../verification/records/analog-erc/records/20261229-070303-f82e239b.md) pass.
 
 Historically, four of the five streams were the klt 0.9.2 regeneration of
 2026-11-20 (issue #483); `differential_driver` is the re-routed stream of
@@ -122,8 +122,8 @@ GDS.
 > klt routed some nets, so `gen_analog_layout.py --check` **exits 3 on all
 > four blocks**. To reproduce the four committed streams, run `--check`
 > at revision `09edd840` with the pinned klt, KLayout and PDK.
-> The scripted-only runs write scratch streams. See
-> [`verification/records/analog-layout/`](../verification/records/analog-layout/records/).
+> The [four-block scratch replay](../verification/records/analog-layout/records/20261229-070258-f82e239b.md)
+> records routing, DRC, LVS and both regeneration hashes at klt 0.10.10.
 > The table and the track-width notes below describe the committed streams.
 
 | Block | GDS | Nets routed | By klt-plan / scripted | DRC (`klt drc --deck gf180mcu`) |
@@ -213,7 +213,7 @@ the DUT positionally, so the as-written file either errors the harness leg
 or returns confidently wrong numbers (e.g. `dplus_pullup` "measures" a
 5.8e59 Ω pull-up). The twin differs from the as-written file in that one
 `.SUBCKT` line only. The four-block extraction is recorded in
-`verification/records/analog-extraction/records/20261221-145659-30dd27c7.md`
+`verification/records/analog-extraction/records/20261229-070305-f82e239b.md`
 (`differential_receiver`'s earlier probe:
 `20261115-180500-5279711.md`), and
 `layout/analog/extracted/shared_pad_dut_extracted.spice` is the composite
