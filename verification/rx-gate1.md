@@ -75,7 +75,7 @@ ratios.
 | 48 MHz both edges | 4 | 3 | +0.48 / +8.48 | +0.33 / +8.33 | +0.56 / +11.56 | +3.33 / +14.33 | 2.94× plus any extra falling-edge bank |
 | 72 MHz rising | 6 | 2 | −1.91 / +6.09 | −2.05 / +5.95 | −1.83 / +9.17 | +0.95 / +11.95 | 3.99× |
 | 96 MHz rising | 8 | 3 | +1.57 / +9.57 | +1.42 / +9.42 | +1.66 / +12.66 | +4.42 / +15.42 | 5.03× |
-| 144 MHz rising | 12 | 4 | +6.85 / +14.85 | +6.71 / +14.71 | +7.96 / +18.96 | +6.79 / +17.79 | 7.12× |
+| 144 MHz rising | 12 | 4 | +6.85 / +14.85 | +6.71 / +14.71 | +9.85 / +20.85 | +6.79 / +17.79 | 7.12× |
 
 With `N` ticks/UI, tick period `T` and a one-tick late capture allowed
 (`u=2`), the two eye margins start at `dT` and `(N−d−2)T − |fall−rise|`.
