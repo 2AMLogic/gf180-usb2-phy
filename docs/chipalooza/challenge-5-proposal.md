@@ -633,14 +633,15 @@ The packaged part is measured on a daughterboard mated to the
 Chipalooza/Wafer.Space test board, with a **USB receptacle wired to the
 `DP`/`DM` dedicated pads** through a controlled-impedance differential pair
 as short as the board allows — that connector is what makes the interesting
-half of this plan possible. Minimum instrumentation: a programmable supply
-for `VDDA` (independently of the digital rail, per §2.5); a 12 MHz clock
-source for `clk`; a logic analyzer or FPGA capture fabric wide enough for
-the 12 digital test outputs and the 23 control inputs; a ≥ 500 MHz
-differential-capable oscilloscope on `DP`/`DM` with a defined 50 pF load
-fixture for Rows A–D; a real USB host; and a thermal chamber or hot/cold
-plate for any point beyond bench ambient, since every simulated row spans
-−40…+125 °C.
+half of this plan possible. Use a programmable supply for `VDDA`
+(independently of the digital rail, per §2.5), a 12 MHz source for `clk`,
+and a logic analyzer or FPGA capture fabric wide enough for the 12 digital
+test outputs and the 23 control inputs. For Rows A–D and J, connect a
+≥ 500 MHz differential-capable oscilloscope to `DP`/`DM` with the PHY
+spec §6 test load (50 pF per line). Row J also needs a simultaneous
+`clk` channel. The setup includes a real USB host and a thermal chamber
+or hot/cold plate for measurements beyond bench ambient, since every
+simulated row spans −40…+125 °C.
 
 ### 6.2 Per-row bring-up and closure plan
 
@@ -683,13 +684,27 @@ plate for any point beyond bench ambient, since every simulated row spans
 6. **Bus-reset and line-state behaviour (Row K, second half).** Have the
    host issue a bus reset (SE0 ≥ 2.5 µs) and confirm the block's reset
    detection fires; observe `LineState` on the scope at `DP`/`DM` per §2.3.
-7. **Jitter and propagation delay (Row J).** Measure edge-to-edge timing on
-   `DP` over a long pseudorandom pattern and compare against the 2.23 ns
-   corner spread of propagation delay (4.51–6.74 ns) and the 3.3–16.7 ps
-   data-dependent jitter in the extracted `sim/driver-jitter/` record
-   (`20261207-010219-330eed6`). Compare jitter with the §8.2 limits (±2.0 ns
-   consecutive, ±1.0 ns paired, DR-0009), measured at the D+/D− crossover;
-   propagation delay has no spec limit and is recorded as engineering data.
+7. **Jitter and propagation delay (Row J).** Transmit a known packet into
+   the §6.1 fixture. Include varied run lengths and three successive
+   seven-bit intervals so both crossing directions span a fourteen-bit pair.
+   Capture `DP − DM` and `clk` on the same timebase. Timestamp each
+   differential zero crossing during J/K data and label it with its bit
+   index in the transmitted pattern, including stuffed bits.
+
+   Measure the actual transmit bit period `T` from the mean period of
+   `clk` across the packet (one bit per clock). For crossings `N` bit
+   periods apart, the signed jitter is `(t_later − t_earlier) − N × T`
+   (USB 2.0 §7.1.13). This error must be within ±2.0 ns for every two
+   consecutive crossings and within ±1.0 ns from each crossing to the next
+   in the same direction (JK to JK or KJ to KJ, two crossings apart). As a
+   check on the calculation, ideal crossings fourteen bits apart at
+   12.030 MHz are 1163.757 ns apart to three decimals and yield zero
+   paired jitter. A nominal 12 MHz reference would give −2.909 ns.
+
+   Record the delay from the launching `clk` edge to its corresponding
+   crossover as engineering data. This includes the digital launch path.
+   The extracted 4.51–6.74 ns in Row J measures delay from the analog
+   driver's input.
 
 ### 6.3 What silicon cannot close
 

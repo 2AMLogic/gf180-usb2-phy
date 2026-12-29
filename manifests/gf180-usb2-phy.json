@@ -161,7 +161,7 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:5cbd56cc2989e8f4a8660d825ec7f9c89d17e550250465d7d4f89080713de91f"
+      "content_hash": "sha256:86cad1516ddda7f3055a2028bd571c2296e9f42a463e99ae579e6bafc7813d22"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
