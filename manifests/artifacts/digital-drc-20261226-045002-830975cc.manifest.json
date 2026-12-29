@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "6d463f0933f22bc7bf68bd639ea423939cf4ec6ff6e4e614b3c22cacafdb0b99",
+      "size": 1972550,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.9.2",
+        "loom.repo": "2AMLogic/gf180-usb2-phy",
+        "commit": "30bc9f09d9487ea654693df73ac11f7a7c61fab5"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-usb2-phy/6d/6d463f0933f22bc7bf68bd639ea423939cf4ec6ff6e4e614b3c22cacafdb0b99",
+      "name": "verification/records/digital-drc/artifacts/20261226-045002-830975cc/drc-report-default-tap-pitch.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "02b50b195f9140f0ac4b54764277fedd8e0e0228beec5dfaa32608c08d25d98d",
+      "size": 1957688,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.9.2",
+        "loom.repo": "2AMLogic/gf180-usb2-phy",
+        "commit": "30bc9f09d9487ea654693df73ac11f7a7c61fab5"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-usb2-phy/02/02b50b195f9140f0ac4b54764277fedd8e0e0228beec5dfaa32608c08d25d98d",
+      "name": "verification/records/digital-drc/artifacts/20261226-045002-830975cc/drc-report-pre582-layout.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "94e620abb61d133e5f3fb354ac1fbd4a31bb0ea2d2d04164510ec06ede1493a3",
+      "size": 1320189,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.9.2",
+        "loom.repo": "2AMLogic/gf180-usb2-phy",
+        "commit": "30bc9f09d9487ea654693df73ac11f7a7c61fab5"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-usb2-phy/94/94e620abb61d133e5f3fb354ac1fbd4a31bb0ea2d2d04164510ec06ede1493a3",
+      "name": "verification/records/digital-drc/artifacts/20261226-045002-830975cc/drc-report.json",
+      "media_type": "application/json"
+    }
+  ]
+}

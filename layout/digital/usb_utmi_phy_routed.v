@@ -312,6 +312,11 @@ module usb_utmi_phy (Reset,
  wire \u_sync_detector/_13_ ;
  wire \u_sync_detector/_14_ ;
  wire \u_sync_detector/_15_ ;
+ wire \u_sync_detector/_16_ ;
+ wire \u_sync_detector/_17_ ;
+ wire \u_sync_detector/_18_ ;
+ wire \u_sync_detector/_19_ ;
+ wire \u_sync_detector/_20_ ;
  wire \u_sync_detector/sync_valid ;
  wire clknet_3_5__leaf_clk;
  wire clknet_3_6__leaf_clk;
@@ -919,127 +924,127 @@ module usb_utmi_phy (Reset,
     .C(_054_),
     .ZN(_051_));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _337_ (.D(_051_),
-    .CLK(clknet_3_5__leaf_clk),
+    .CLK(clknet_3_6__leaf_clk),
     .Q(byte_reg[0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _338_ (.D(_049_),
-    .CLK(clknet_3_5__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_reg[1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _339_ (.D(_047_),
-    .CLK(clknet_3_4__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_reg[2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _340_ (.D(_045_),
-    .CLK(clknet_3_4__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_reg[3]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _341_ (.D(_043_),
-    .CLK(clknet_3_4__leaf_clk),
+    .CLK(clknet_3_6__leaf_clk),
     .Q(byte_reg[4]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _342_ (.D(_042_),
-    .CLK(clknet_3_5__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_reg[5]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _343_ (.D(_039_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_reg[6]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _344_ (.D(_016_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_6__leaf_clk),
     .Q(byte_reg[7]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _345_ (.D(_015_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(DataIn[0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _346_ (.D(_013_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(DataIn[1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _347_ (.D(_038_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(DataIn[2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _348_ (.D(_036_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(DataIn[3]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _349_ (.D(_035_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(DataIn[4]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _350_ (.D(_034_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(DataIn[5]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _351_ (.D(_033_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(DataIn[6]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _352_ (.D(_037_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(DataIn[7]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _353_ (.D(_101_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(RxValid));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _354_ (.D(_040_),
     .CLK(clknet_3_3__leaf_clk),
     .Q(RxError));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _355_ (.D(_032_),
-    .CLK(clknet_3_7__leaf_clk),
+    .CLK(clknet_3_5__leaf_clk),
     .Q(tx_state[0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _356_ (.D(_030_),
-    .CLK(clknet_3_7__leaf_clk),
+    .CLK(clknet_3_5__leaf_clk),
     .Q(tx_state[1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _357_ (.D(_048_),
-    .CLK(clknet_3_7__leaf_clk),
+    .CLK(clknet_3_5__leaf_clk),
     .Q(tx_state[2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _358_ (.D(_029_),
-    .CLK(clknet_3_7__leaf_clk),
+    .CLK(clknet_3_5__leaf_clk),
     .Q(sync_idx[0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _359_ (.D(_028_),
-    .CLK(clknet_3_7__leaf_clk),
+    .CLK(clknet_3_5__leaf_clk),
     .Q(sync_idx[1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _360_ (.D(_050_),
-    .CLK(clknet_3_7__leaf_clk),
+    .CLK(clknet_3_5__leaf_clk),
     .Q(sync_idx[2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _361_ (.D(_018_),
-    .CLK(clknet_3_5__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_idx[0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _362_ (.D(_017_),
-    .CLK(clknet_3_5__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_idx[1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _363_ (.D(_012_),
-    .CLK(clknet_3_5__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(byte_idx[2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _364_ (.D(_014_),
-    .CLK(clknet_3_4__leaf_clk),
+    .CLK(clknet_3_7__leaf_clk),
     .Q(first_byte));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _365_ (.D(_021_),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_1__leaf_clk),
     .Q(rx_receiving));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _366_ (.D(_031_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_assembly_en));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _367_ (.D(_026_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_bitcnt[0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _368_ (.D(_025_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_bitcnt[1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _369_ (.D(_041_),
     .CLK(clknet_3_2__leaf_clk),
     .Q(rx_bitcnt[2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _370_ (.D(_023_),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_shift[1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _371_ (.D(_022_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_shift[2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _372_ (.D(_020_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_shift[3]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _373_ (.D(_019_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_shift[4]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _374_ (.D(_027_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_shift[5]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _375_ (.D(_024_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(rx_shift[6]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _376_ (.D(_046_),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(rx_shift[7]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 _377_ (.D(_054_),
-    .CLK(clknet_3_3__leaf_clk),
+    .CLK(clknet_3_1__leaf_clk),
     .Q(rx_dec_mask));
  gf180mcu_fd_sc_mcu9t5v0__buf_4 clkbuf_0_clk (.I(clk),
     .Z(clknet_0_clk));
@@ -1059,13 +1064,13 @@ module usb_utmi_phy (Reset,
     .Z(clknet_3_6__leaf_clk));
  gf180mcu_fd_sc_mcu9t5v0__buf_4 clkbuf_3_7__f_clk (.I(clknet_0_clk),
     .Z(clknet_3_7__leaf_clk));
- gf180mcu_fd_sc_mcu9t5v0__inv_4 clkload0 (.I(clknet_3_1__leaf_clk));
- gf180mcu_fd_sc_mcu9t5v0__inv_4 clkload1 (.I(clknet_3_2__leaf_clk));
- gf180mcu_fd_sc_mcu9t5v0__inv_4 clkload2 (.I(clknet_3_3__leaf_clk));
- gf180mcu_fd_sc_mcu9t5v0__inv_8 clkload3 (.I(clknet_3_4__leaf_clk));
+ gf180mcu_fd_sc_mcu9t5v0__inv_3 clkload0 (.I(clknet_3_0__leaf_clk));
+ gf180mcu_fd_sc_mcu9t5v0__inv_4 clkload1 (.I(clknet_3_1__leaf_clk));
+ gf180mcu_fd_sc_mcu9t5v0__clkinv_3 clkload2 (.I(clknet_3_3__leaf_clk));
+ gf180mcu_fd_sc_mcu9t5v0__clkinv_8 clkload3 (.I(clknet_3_4__leaf_clk));
  gf180mcu_fd_sc_mcu9t5v0__clkinv_8 clkload4 (.I(clknet_3_5__leaf_clk));
- gf180mcu_fd_sc_mcu9t5v0__inv_4 clkload5 (.I(clknet_3_6__leaf_clk));
- gf180mcu_fd_sc_mcu9t5v0__clkinv_8 clkload6 (.I(clknet_3_7__leaf_clk));
+ gf180mcu_fd_sc_mcu9t5v0__clkinv_8 clkload5 (.I(clknet_3_6__leaf_clk));
+ gf180mcu_fd_sc_mcu9t5v0__inv_4 clkload6 (.I(clknet_3_7__leaf_clk));
  gf180mcu_fd_sc_mcu9t5v0__nand2_4 \u_decoder/_05_  (.A1(_008_),
     .A2(_008_),
     .ZN(\u_decoder/_04_ ));
@@ -1084,15 +1089,15 @@ module usb_utmi_phy (Reset,
     .Z(\u_decoder/_02_ ));
  gf180mcu_fd_sc_mcu9t5v0__dffsnq_1 \u_decoder/_10_  (.D(\u_decoder/_01_ ),
     .SETN(rst_n),
-    .CLK(clknet_3_3__leaf_clk),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_decoder/prev_level ));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_decoder/_11_  (.D(\u_decoder/_02_ ),
     .RN(rst_n),
-    .CLK(clknet_3_2__leaf_clk),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(dec_data_bit));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_decoder/_12_  (.D(\u_decoder/_00_ ),
     .RN(rst_n),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(dec_data_strobe));
  gf180mcu_fd_sc_mcu9t5v0__nand2_4 \u_destuffer/_16_  (.A1(\u_destuffer/ones_run [1]),
     .A2(\u_destuffer/ones_run [2]),
@@ -1151,27 +1156,27 @@ module usb_utmi_phy (Reset,
     .ZN(\u_destuffer/_05_ ));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_destuffer/_32_  (.D(\u_destuffer/_03_ ),
     .RN(rst_n),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_out_bit));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_destuffer/_33_  (.D(\u_destuffer/_05_ ),
     .RN(rst_n),
-    .CLK(clknet_3_2__leaf_clk),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_destuffer/ones_run [0]));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_destuffer/_34_  (.D(\u_destuffer/_02_ ),
     .RN(rst_n),
-    .CLK(clknet_3_2__leaf_clk),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_destuffer/ones_run [1]));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_destuffer/_35_  (.D(\u_destuffer/_04_ ),
     .RN(rst_n),
-    .CLK(clknet_3_2__leaf_clk),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_destuffer/ones_run [2]));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_destuffer/_36_  (.D(\u_destuffer/_00_ ),
     .RN(rst_n),
-    .CLK(clknet_3_0__leaf_clk),
+    .CLK(clknet_3_2__leaf_clk),
     .Q(rx_bit_valid));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_destuffer/_37_  (.D(\u_destuffer/_01_ ),
     .RN(rst_n),
-    .CLK(clknet_3_2__leaf_clk),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(rx_stuff_err));
  gf180mcu_fd_sc_mcu9t5v0__nor3_4 \u_encoder/_3_  (.A1(_001_),
     .A2(nrzi_level),
@@ -1186,7 +1191,7 @@ module usb_utmi_phy (Reset,
     .Z(\u_encoder/_0_ ));
  gf180mcu_fd_sc_mcu9t5v0__dffsnq_1 \u_encoder/_6_  (.D(\u_encoder/_0_ ),
     .SETN(rst_n),
-    .CLK(clknet_3_4__leaf_clk),
+    .CLK(clknet_3_6__leaf_clk),
     .Q(nrzi_level));
  gf180mcu_fd_sc_mcu9t5v0__nor2_1 \u_eop_detector/_27_  (.A1(line_state[0]),
     .A2(line_state[1]),
@@ -1283,28 +1288,28 @@ module usb_utmi_phy (Reset,
     .A2(\u_eop_detector/_26_ ),
     .Z(\u_eop_detector/_07_ ));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_54_  (.D(\u_eop_detector/_00_ ),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_4__leaf_clk),
     .Q(bus_reset));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_55_  (.D(\u_eop_detector/_07_ ),
-    .CLK(clknet_3_3__leaf_clk),
+    .CLK(clknet_3_1__leaf_clk),
     .Q(eop_pulse));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_56_  (.D(\u_eop_detector/_03_ ),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_4__leaf_clk),
     .Q(\u_eop_detector/se0_count [0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_57_  (.D(\u_eop_detector/_02_ ),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_4__leaf_clk),
     .Q(\u_eop_detector/se0_count [1]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_58_  (.D(\u_eop_detector/_01_ ),
-    .CLK(clknet_3_3__leaf_clk),
+    .CLK(clknet_3_1__leaf_clk),
     .Q(\u_eop_detector/se0_count [2]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_59_  (.D(\u_eop_detector/_05_ ),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_1__leaf_clk),
     .Q(\u_eop_detector/se0_count [3]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_60_  (.D(\u_eop_detector/_04_ ),
-    .CLK(clknet_3_3__leaf_clk),
+    .CLK(clknet_3_1__leaf_clk),
     .Q(\u_eop_detector/se0_count [4]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_eop_detector/_61_  (.D(\u_eop_detector/_06_ ),
-    .CLK(clknet_3_7__leaf_clk),
+    .CLK(clknet_3_4__leaf_clk),
     .Q(\u_eop_detector/se0_count [5]));
  gf180mcu_fd_sc_mcu9t5v0__inv_2 \u_line_state/_3_  (.I(rxdp),
     .ZN(\u_line_state/_2_ ));
@@ -1315,10 +1320,10 @@ module usb_utmi_phy (Reset,
     .A2(rxdm),
     .Z(\u_line_state/_1_ ));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_line_state/_6_  (.D(\u_line_state/_0_ ),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_3__leaf_clk),
     .Q(line_state[0]));
  gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_line_state/_7_  (.D(\u_line_state/_1_ ),
-    .CLK(clknet_3_1__leaf_clk),
+    .CLK(clknet_3_6__leaf_clk),
     .Q(line_state[1]));
  gf180mcu_fd_sc_mcu9t5v0__inv_3 \u_stuffer/_14_  (.I(\u_stuffer/run [0]),
     .ZN(\u_stuffer/_03_ ));
@@ -1387,85 +1392,105 @@ module usb_utmi_phy (Reset,
     .Q(\u_stuffer/run [0]));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_stuffer/_32_  (.D(\u_stuffer/_01_ ),
     .RN(rst_n),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_4__leaf_clk),
     .Q(\u_stuffer/run [1]));
  gf180mcu_fd_sc_mcu9t5v0__dffrnq_1 \u_stuffer/_33_  (.D(\u_stuffer/_02_ ),
     .RN(rst_n),
-    .CLK(clknet_3_6__leaf_clk),
+    .CLK(clknet_3_4__leaf_clk),
     .Q(\u_stuffer/run [2]));
- gf180mcu_fd_sc_mcu9t5v0__clkinv_1 \u_sync_detector/_16_  (.I(_004_),
+ gf180mcu_fd_sc_mcu9t5v0__nand3_4 \u_sync_detector/_21_  (.A1(\u_sync_detector/match [1]),
+    .A2(\u_sync_detector/match [2]),
+    .A3(\u_sync_detector/match [0]),
     .ZN(\u_sync_detector/_05_ ));
- gf180mcu_fd_sc_mcu9t5v0__nand3_4 \u_sync_detector/_17_  (.A1(\u_sync_detector/match [0]),
-    .A2(\u_sync_detector/match [1]),
-    .A3(\u_sync_detector/match [2]),
+ gf180mcu_fd_sc_mcu9t5v0__nand3_1 \u_sync_detector/_22_  (.A1(dec_data_bit),
+    .A2(_004_),
+    .A3(rx_dec_strobe),
     .ZN(\u_sync_detector/_06_ ));
- gf180mcu_fd_sc_mcu9t5v0__nand2_4 \u_sync_detector/_18_  (.A1(rx_dec_strobe),
-    .A2(dec_data_bit),
-    .ZN(\u_sync_detector/_07_ ));
- gf180mcu_fd_sc_mcu9t5v0__nor4_4 \u_sync_detector/_19_  (.A1(\u_sync_detector/match [3]),
+ gf180mcu_fd_sc_mcu9t5v0__nor3_2 \u_sync_detector/_23_  (.A1(\u_sync_detector/match [3]),
     .A2(\u_sync_detector/_05_ ),
     .A3(\u_sync_detector/_06_ ),
-    .A4(\u_sync_detector/_07_ ),
     .ZN(sync_next));
- gf180mcu_fd_sc_mcu9t5v0__clkinv_1 \u_sync_detector/_20_  (.I(\u_sync_detector/match [3]),
+ gf180mcu_fd_sc_mcu9t5v0__oai31_2 \u_sync_detector/_24_  (.A1(\u_sync_detector/match [3]),
+    .A2(dec_data_bit),
+    .A3(\u_sync_detector/_05_ ),
+    .B(rx_dec_strobe),
+    .ZN(\u_sync_detector/_07_ ));
+ gf180mcu_fd_sc_mcu9t5v0__nand2_1 \u_sync_detector/_25_  (.A1(\u_sync_detector/match [0]),
+    .A2(\u_sync_detector/_07_ ),
     .ZN(\u_sync_detector/_08_ ));
- gf180mcu_fd_sc_mcu9t5v0__nand3_4 \u_sync_detector/_21_  (.A1(_004_),
-    .A2(_055_),
-    .A3(\u_sync_detector/_07_ ),
+ gf180mcu_fd_sc_mcu9t5v0__aoi21_1 \u_sync_detector/_26_  (.A1(\u_sync_detector/match [0]),
+    .A2(\u_sync_detector/_05_ ),
+    .B(dec_data_bit),
     .ZN(\u_sync_detector/_09_ ));
- gf180mcu_fd_sc_mcu9t5v0__and3_2 \u_sync_detector/_22_  (.A1(\u_sync_detector/match [0]),
-    .A2(rx_dec_strobe),
-    .A3(\u_sync_detector/match [1]),
-    .Z(\u_sync_detector/_10_ ));
- gf180mcu_fd_sc_mcu9t5v0__and2_2 \u_sync_detector/_23_  (.A1(\u_sync_detector/match [2]),
+ gf180mcu_fd_sc_mcu9t5v0__oai211_1 \u_sync_detector/_27_  (.A1(\u_sync_detector/match [3]),
+    .A2(\u_sync_detector/_05_ ),
+    .B(\u_sync_detector/_09_ ),
+    .C(rx_dec_strobe),
+    .ZN(\u_sync_detector/_10_ ));
+ gf180mcu_fd_sc_mcu9t5v0__nand2_1 \u_sync_detector/_28_  (.A1(_004_),
+    .A2(_055_),
+    .ZN(\u_sync_detector/_11_ ));
+ gf180mcu_fd_sc_mcu9t5v0__aoi21_1 \u_sync_detector/_29_  (.A1(\u_sync_detector/_08_ ),
     .A2(\u_sync_detector/_10_ ),
-    .Z(\u_sync_detector/_11_ ));
- gf180mcu_fd_sc_mcu9t5v0__nor3_2 \u_sync_detector/_24_  (.A1(\u_sync_detector/_08_ ),
-    .A2(\u_sync_detector/_09_ ),
-    .A3(\u_sync_detector/_11_ ),
+    .B(\u_sync_detector/_11_ ),
     .ZN(\u_sync_detector/_00_ ));
- gf180mcu_fd_sc_mcu9t5v0__nor2_1 \u_sync_detector/_25_  (.A1(\u_sync_detector/match [2]),
-    .A2(\u_sync_detector/_10_ ),
+ gf180mcu_fd_sc_mcu9t5v0__clkinv_1 \u_sync_detector/_30_  (.I(\u_sync_detector/match [2]),
     .ZN(\u_sync_detector/_12_ ));
- gf180mcu_fd_sc_mcu9t5v0__nor3_2 \u_sync_detector/_26_  (.A1(\u_sync_detector/_09_ ),
-    .A2(\u_sync_detector/_11_ ),
-    .A3(\u_sync_detector/_12_ ),
-    .ZN(\u_sync_detector/_01_ ));
- gf180mcu_fd_sc_mcu9t5v0__and2_1 \u_sync_detector/_27_  (.A1(\u_sync_detector/match [0]),
-    .A2(rx_dec_strobe),
-    .Z(\u_sync_detector/_13_ ));
- gf180mcu_fd_sc_mcu9t5v0__nor2_1 \u_sync_detector/_28_  (.A1(\u_sync_detector/match [1]),
-    .A2(\u_sync_detector/_13_ ),
-    .ZN(\u_sync_detector/_14_ ));
- gf180mcu_fd_sc_mcu9t5v0__nor3_1 \u_sync_detector/_29_  (.A1(\u_sync_detector/_09_ ),
-    .A2(\u_sync_detector/_10_ ),
-    .A3(\u_sync_detector/_14_ ),
-    .ZN(\u_sync_detector/_02_ ));
- gf180mcu_fd_sc_mcu9t5v0__nor2_1 \u_sync_detector/_30_  (.A1(\u_sync_detector/match [0]),
-    .A2(rx_dec_strobe),
+ gf180mcu_fd_sc_mcu9t5v0__nand2_1 \u_sync_detector/_31_  (.A1(\u_sync_detector/match [1]),
+    .A2(\u_sync_detector/match [0]),
+    .ZN(\u_sync_detector/_13_ ));
+ gf180mcu_fd_sc_mcu9t5v0__or2_1 \u_sync_detector/_32_  (.A1(\u_sync_detector/_13_ ),
+    .A2(\u_sync_detector/_07_ ),
+    .Z(\u_sync_detector/_14_ ));
+ gf180mcu_fd_sc_mcu9t5v0__oai21_1 \u_sync_detector/_33_  (.A1(\u_sync_detector/match [3]),
+    .A2(\u_sync_detector/_05_ ),
+    .B(rx_dec_strobe),
     .ZN(\u_sync_detector/_15_ ));
- gf180mcu_fd_sc_mcu9t5v0__aoi211_1 \u_sync_detector/_31_  (.A1(\u_sync_detector/_06_ ),
-    .A2(\u_sync_detector/_13_ ),
-    .B(\u_sync_detector/_15_ ),
-    .C(\u_sync_detector/_09_ ),
-    .ZN(\u_sync_detector/_03_ ));
- gf180mcu_fd_sc_mcu9t5v0__and2_2 \u_sync_detector/_32_  (.A1(_055_),
+ gf180mcu_fd_sc_mcu9t5v0__aoi21_1 \u_sync_detector/_34_  (.A1(dec_data_bit),
+    .A2(rx_dec_strobe),
+    .B(\u_sync_detector/_11_ ),
+    .ZN(\u_sync_detector/_16_ ));
+ gf180mcu_fd_sc_mcu9t5v0__oai21_1 \u_sync_detector/_35_  (.A1(\u_sync_detector/_05_ ),
+    .A2(\u_sync_detector/_15_ ),
+    .B(\u_sync_detector/_16_ ),
+    .ZN(\u_sync_detector/_17_ ));
+ gf180mcu_fd_sc_mcu9t5v0__aoi21_2 \u_sync_detector/_36_  (.A1(\u_sync_detector/_12_ ),
+    .A2(\u_sync_detector/_14_ ),
+    .B(\u_sync_detector/_17_ ),
+    .ZN(\u_sync_detector/_01_ ));
+ gf180mcu_fd_sc_mcu9t5v0__aoi21_1 \u_sync_detector/_37_  (.A1(\u_sync_detector/match [0]),
+    .A2(rx_dec_strobe),
+    .B(\u_sync_detector/match [1]),
+    .ZN(\u_sync_detector/_18_ ));
+ gf180mcu_fd_sc_mcu9t5v0__oai21_1 \u_sync_detector/_38_  (.A1(\u_sync_detector/_13_ ),
+    .A2(\u_sync_detector/_15_ ),
+    .B(\u_sync_detector/_16_ ),
+    .ZN(\u_sync_detector/_19_ ));
+ gf180mcu_fd_sc_mcu9t5v0__nor2_1 \u_sync_detector/_39_  (.A1(\u_sync_detector/_18_ ),
+    .A2(\u_sync_detector/_19_ ),
+    .ZN(\u_sync_detector/_02_ ));
+ gf180mcu_fd_sc_mcu9t5v0__and2_1 \u_sync_detector/_40_  (.A1(_055_),
     .A2(sync_next),
-    .Z(\u_sync_detector/_04_ ));
- gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_33_  (.D(\u_sync_detector/_04_ ),
-    .CLK(clknet_3_3__leaf_clk),
+    .Z(\u_sync_detector/_03_ ));
+ gf180mcu_fd_sc_mcu9t5v0__clkinv_1 \u_sync_detector/_41_  (.I(\u_sync_detector/match [3]),
+    .ZN(\u_sync_detector/_20_ ));
+ gf180mcu_fd_sc_mcu9t5v0__nor2_1 \u_sync_detector/_42_  (.A1(\u_sync_detector/_20_ ),
+    .A2(\u_sync_detector/_17_ ),
+    .ZN(\u_sync_detector/_04_ ));
+ gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_43_  (.D(\u_sync_detector/_03_ ),
+    .CLK(clknet_3_1__leaf_clk),
     .Q(\u_sync_detector/sync_valid ));
- gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_34_  (.D(\u_sync_detector/_03_ ),
-    .CLK(clknet_3_2__leaf_clk),
+ gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_44_  (.D(\u_sync_detector/_00_ ),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_sync_detector/match [0]));
- gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_35_  (.D(\u_sync_detector/_02_ ),
-    .CLK(clknet_3_2__leaf_clk),
+ gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_45_  (.D(\u_sync_detector/_02_ ),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_sync_detector/match [1]));
- gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_36_  (.D(\u_sync_detector/_01_ ),
-    .CLK(clknet_3_2__leaf_clk),
+ gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_46_  (.D(\u_sync_detector/_01_ ),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_sync_detector/match [2]));
- gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_37_  (.D(\u_sync_detector/_00_ ),
-    .CLK(clknet_3_3__leaf_clk),
+ gf180mcu_fd_sc_mcu9t5v0__dffq_1 \u_sync_detector/_47_  (.D(\u_sync_detector/_04_ ),
+    .CLK(clknet_3_0__leaf_clk),
     .Q(\u_sync_detector/match [3]));
  assign LineState[0] = line_state[0];
  assign LineState[1] = line_state[1];

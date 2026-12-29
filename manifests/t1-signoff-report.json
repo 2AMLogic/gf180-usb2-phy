@@ -65,7 +65,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:fd687ad8cde4f90ac8fa2ef3ad27444046a5a48da7fe0943e613b057e7e7fd5a",
+        "content_hash": "sha256:7c1c62bb2003c28b75a7ebb32253ada8eb432574e887b5a602526d61f920c3cd",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -74,7 +74,7 @@
             "path": "signoff/evidence/inventory-design-sources-digital.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:fd687ad8cde4f90ac8fa2ef3ad27444046a5a48da7fe0943e613b057e7e7fd5a",
+          "content_hash": "sha256:7c1c62bb2003c28b75a7ebb32253ada8eb432574e887b5a602526d61f920c3cd",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 1 (Design sources (digital partition)): 4 RTL sources, 5 vendored files under rtl/common/, the synthesis request and the routed gate-level netlist item 4.digital LVS compares against (synthesis needs yosys and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-design-sources-digital.json"
@@ -96,7 +96,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:c35a2c7d91c3580cdfcc1193df9696045ee3c3ce1353939ef6b0db6b5f9a915b",
+        "content_hash": "sha256:f70b5fe25ee4b582b9e0a25ce52f8104b108a1b3943b873564086257dfd1c140",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -105,7 +105,7 @@
             "path": "signoff/evidence/inventory-analog-layout.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:c35a2c7d91c3580cdfcc1193df9696045ee3c3ce1353939ef6b0db6b5f9a915b",
+          "content_hash": "sha256:f70b5fe25ee4b582b9e0a25ce52f8104b108a1b3943b873564086257dfd1c140",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 2 (Layout (analog partition)): 4 routed analog GDS (differential_driver, differential_receiver, dplus_pullup, se_receiver) and the generator sidecar layout/analog/provenance.json, each stream listed with its sha256 alongside the layout plan and SPICE netlist it was built from. Every block is fully routed (routing_method accounts for all of its nets) and DRC-clean in the sidecar, which records the klt drc run made at delivery. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run. It asserts only that the routed analog streams exist, still hash to the values layout/analog/provenance.json recorded for them, and were DRC-clean when delivered. Byte-level regeneration is a separate gate (scripts/gen_analog_layout.py --check) that needs klt and the PDK and is run neither here nor in CI, so this envelope does not assert that regenerating a stream reproduces its committed bytes -- see verification/records/analog-layout/ for what that gate last measured. It does NOT claim LVS, ERC or extracted re-simulation of the analog partition, and makes no area, matching or timing claim.",
           "source": "signoff/evidence/inventory-analog-layout.json"
@@ -127,7 +127,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971",
+        "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -136,7 +136,7 @@
             "path": "layout/digital/usb_utmi_phy.gds",
             "scope": "repo"
           },
-          "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971",
+          "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d",
           "input_verified": true,
           "summary": "Routed layout of the digital partition: layout/digital/usb_utmi_phy.gds, bound by hash (the same GDS the item 3.digital DRC and item 11.digital supply-ERC citations were run on). Its committed P&R flow is flow/request-usb-utmi-phy-par.json (klt place-and-route; the pinned grader binds a single input path, so the flow request is named here and is not itself hash-bound; the item 11.digital place-and-route citation records the run). This asserts the routed layout artifact exists and is the one the committed DRC and ERC reports describe. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run. It does not assert area or timing, and says nothing about the analog partition: the routed analog streams are cited separately by item 2.analog.",
           "source": "layout/digital/usb_utmi_phy.gds"
@@ -166,35 +166,78 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-drc/artifacts/20261015-011502-32db02a/drc-report.json",
+        "file": "verification/records/digital-drc/artifacts/20261226-054917-a284deb5/drc-report.json",
         "command": null,
         "kind": "drc",
         "check_status": "clean",
-        "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971",
+        "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d",
         "input_verified": true,
         "exit_status": 0,
         "coverage": {
           "layers_in_stream_without_rules": [
             "0/0",
             "21/10",
-            "31/0",
-            "32/0",
             "34/10",
             "36/10",
             "63/63",
             "81/10",
-            "112/1",
-            "204/0",
             "204/10"
           ],
           "rules_skipped": [
             "bjt.separation.comp.1",
+            "cap_mk.ongrid.1",
+            "comp.separation.guard_ring_mk.1",
+            "comp.tap_distance.nwell.lv.1",
+            "comp.tap_distance.psub.lv.1",
+            "diode_mk.ongrid.1",
+            "dnwell.ongrid.1",
+            "drc_bjt.ongrid.1",
+            "efuse_mk.enclosing.lvs_source.1",
+            "efuse_mk.ongrid.1",
+            "efuse_mk.space.1",
+            "esd.area.1",
+            "esd.holes_area.1",
+            "esd.overlap.comp.1",
+            "esd.separation.nplus.1",
+            "esd.separation.pplus.1",
+            "esd.space.1",
+            "esd.width.1",
+            "fusetop.ongrid.1",
+            "ldmos_xtor.enclosing.mvpsd.1",
+            "metal1.separation.guard_ring_mk.1",
+            "metal2.separation.guard_ring_mk.1",
+            "metal3.separation.guard_ring_mk.1",
+            "metal4.separation.guard_ring_mk.1",
+            "metal5.separation.guard_ring_mk.1",
+            "metaltop.ongrid.1",
+            "metaltop.separation.guard_ring_mk.1",
             "metaltop.space.1",
             "metaltop.width.1",
             "mim.enclosing.fusetop.1",
             "mim.enclosing.via4.1",
             "mim.space.1",
-            "pad.enclosing.metal5.1"
+            "mim_l_mk.ongrid.1",
+            "mvpsd.ongrid.1",
+            "mvsd.ongrid.1",
+            "mvsd.separation.dnwell.1",
+            "mvsd.width.1",
+            "nwell.separation.guard_ring_mk.1",
+            "pad.enclosing.metal5.1",
+            "pad.ongrid.1",
+            "plfuse.ongrid.1",
+            "plfuse.separation.comp.1",
+            "plfuse.separation.esd.1",
+            "plfuse.separation.nplus.1",
+            "plfuse.separation.resistor.1",
+            "plfuse.separation.sab.1",
+            "poly2.enclosing.sab.1",
+            "poly2.separation.guard_ring_mk.1",
+            "res_mk.ongrid.1",
+            "resistor.ongrid.1",
+            "sab.ongrid.1",
+            "sab.separation.contact.1",
+            "sab.space.1",
+            "sab.width.1"
           ],
           "deck_scope": [
             "10.4.2 MIM Option B",
@@ -206,7 +249,16 @@
             "7.4 Nwell",
             "7.5 Comp",
             "7.7 Poly2",
-            "9.1 Bond Pad"
+            "7.8 Nplus",
+            "7.9 Pplus",
+            "9.1 Bond Pad",
+            "EF",
+            "ESD",
+            "GR",
+            "MDN",
+            "MDP",
+            "OFFGRID",
+            "SB"
           ]
         }
       }
@@ -304,11 +356,11 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-lvs/artifacts/20261015-011503-32db02a/lvs-report.json",
+        "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
         "command": null,
         "kind": "lvs",
         "check_status": "match",
-        "content_hash": "sha256:0c9650223a0698571b32ef8e6576712051bddd8e4c3d809fa64427834bbf4b28",
+        "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723",
         "input_verified": true,
         "exit_status": 0
       }
@@ -402,93 +454,93 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/post-layout-pvt/artifacts/20261015-011505-32db02a/sta-corners.json",
+        "file": "verification/records/post-layout-pvt/artifacts/20261226-054917-a284deb5/sta-corners.json",
         "command": null,
         "kind": "sta",
         "check_status": "ok",
-        "content_hash": "sha256:2bccf4bdddabd953f297d0d113253e802c3ad3750e0d56b5b3c87493c708964f",
+        "content_hash": "sha256:43369c91f488b1b781de837d3072ad84290ce51a8df969be5dae5cf4d8f2d7c8",
         "input_verified": true,
         "exit_status": 0
       },
       "citations_graded": [
         {
-          "citation": "verification/records/post-layout-pvt/artifacts/20261015-011505-32db02a/sta-corners.json",
+          "citation": "verification/records/post-layout-pvt/artifacts/20261226-054917-a284deb5/sta-corners.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/utmi-phy-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/nrzi-encoder-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-codec-loopback-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/nrzi-decoder-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-destuffer-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/bit-stuffer-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-stuffer-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/bit-destuffer-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/eop-detector-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/bit-codec-loopback-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/line-state-decode-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/line-state-decode-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/nrzi-decoder-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/sync-detector-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/nrzi-encoder-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/eop-detector-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/rx-clock-tolerance-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/utmi-phy-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/rx-sync-candidate-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/utmi-rx-during-tx-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/sync-detector-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/rx-clock-tolerance-output.json",
           "status": "met",
           "reason": null
         },
         {
-          "citation": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/utmi-txoe-output.json",
+          "citation": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/rx-sync-candidate-output.json",
           "status": "met",
           "reason": null
         }
       ],
       "citations": [
         {
-          "file": "verification/records/post-layout-pvt/artifacts/20261015-011505-32db02a/sta-corners.json",
+          "file": "verification/records/post-layout-pvt/artifacts/20261226-054917-a284deb5/sta-corners.json",
           "command": null,
           "kind": "sta",
           "check_status": "ok",
-          "content_hash": "sha256:2bccf4bdddabd953f297d0d113253e802c3ad3750e0d56b5b3c87493c708964f",
+          "content_hash": "sha256:43369c91f488b1b781de837d3072ad84290ce51a8df969be5dae5cf4d8f2d7c8",
           "input_verified": true,
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/utmi-phy-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/nrzi-encoder-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -497,7 +549,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-codec-loopback-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/nrzi-decoder-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -506,7 +558,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-destuffer-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/bit-stuffer-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -515,7 +567,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/bit-stuffer-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/bit-destuffer-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -524,7 +576,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/eop-detector-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/bit-codec-loopback-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -533,7 +585,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/line-state-decode-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/line-state-decode-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -542,7 +594,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/nrzi-decoder-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/sync-detector-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -551,7 +603,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/nrzi-encoder-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/eop-detector-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -560,7 +612,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/rx-clock-tolerance-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/utmi-phy-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -569,7 +621,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/rx-sync-candidate-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/utmi-rx-during-tx-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -578,7 +630,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/sync-detector-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/rx-clock-tolerance-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -587,7 +639,7 @@
           "exit_status": 0
         },
         {
-          "file": "verification/records/functional-smoke/artifacts/20261020-033000-4be8f5b/utmi-txoe-output.json",
+          "file": "verification/records/functional-smoke/artifacts/20261226-045008-830975cc/rx-sync-candidate-output.json",
           "command": null,
           "kind": "functional-verification",
           "check_status": "pass",
@@ -884,7 +936,7 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/post-layout-functional/artifacts/20261118-220000-9c307a3/response-gate-sdf-ss_125C_1v62-klt-0.9.0.json",
+        "file": "verification/records/post-layout-functional/artifacts/20261226-055102-af24b54f/response-gate-sdf-ss_125C_1v62-klt-0.9.2.json",
         "command": null,
         "kind": "functional-verification",
         "check_status": "pass",
@@ -954,7 +1006,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:47492821becaefa2ec7bb964af2d414b6e0a51019750476d72dbdd054c3c4684",
+        "content_hash": "sha256:50a4c6873d67bb9999a65b6c1ba5c3a88413bf6c0b7381a42fe4bfef40c76262",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -963,9 +1015,9 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:47492821becaefa2ec7bb964af2d414b6e0a51019750476d72dbdd054c3c4684",
+          "content_hash": "sha256:50a4c6873d67bb9999a65b6c1ba5c3a88413bf6c0b7381a42fe4bfef40c76262",
           "input_verified": true,
-          "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 8 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
+          "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 9 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
         }
       }
@@ -985,7 +1037,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:47492821becaefa2ec7bb964af2d414b6e0a51019750476d72dbdd054c3c4684",
+        "content_hash": "sha256:50a4c6873d67bb9999a65b6c1ba5c3a88413bf6c0b7381a42fe4bfef40c76262",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -994,9 +1046,9 @@
             "path": "signoff/evidence/inventory-testbenches.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:47492821becaefa2ec7bb964af2d414b6e0a51019750476d72dbdd054c3c4684",
+          "content_hash": "sha256:50a4c6873d67bb9999a65b6c1ba5c3a88413bf6c0b7381a42fe4bfef40c76262",
           "input_verified": true,
-          "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 8 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
+          "summary": "Audited inventory for T1 item 9 (Testbenches shipped): 12 cocotb tests mapped to 16 klt functional-verification requests, 9 analog sim/ experiments with their testbench files, the cold-start invocations and the klt/cocotb/PDK pins (the analog benches need ngspice and the PDK; not run in CI). Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-testbenches.json"
         }
       }
@@ -1016,7 +1068,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:a05538d26436aa295cc7fe6d0c1d3e673014ec01e15f0ce9f9dd524d95cf8a52",
+        "content_hash": "sha256:b4b5397ab8fec8c59c9d69de93533a3325616e561fcc98fd0c6b892b848e5461",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1025,7 +1077,7 @@
             "path": "signoff/evidence/inventory-repo-hygiene.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:a05538d26436aa295cc7fe6d0c1d3e673014ec01e15f0ce9f9dd524d95cf8a52",
+          "content_hash": "sha256:b4b5397ab8fec8c59c9d69de93533a3325616e561fcc98fd0c6b892b848e5461",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 10 (Repo hygiene): .github/workflows/ci.yml, LICENSE, README.md, docs/environment-setup.md, package.json, spec/usb2-device-phy.md with the stated assertions. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-repo-hygiene.json"
@@ -1047,7 +1099,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:a05538d26436aa295cc7fe6d0c1d3e673014ec01e15f0ce9f9dd524d95cf8a52",
+        "content_hash": "sha256:b4b5397ab8fec8c59c9d69de93533a3325616e561fcc98fd0c6b892b848e5461",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -1056,7 +1108,7 @@
             "path": "signoff/evidence/inventory-repo-hygiene.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:a05538d26436aa295cc7fe6d0c1d3e673014ec01e15f0ce9f9dd524d95cf8a52",
+          "content_hash": "sha256:b4b5397ab8fec8c59c9d69de93533a3325616e561fcc98fd0c6b892b848e5461",
           "input_verified": true,
           "summary": "Audited inventory for T1 item 10 (Repo hygiene): .github/workflows/ci.yml, LICENSE, README.md, docs/environment-setup.md, package.json, spec/usb2-device-phy.md with the stated assertions. Every member file is listed with its sha256 and signoff/check.py re-derives the inventory from the live tree, so the bound hash proves the inventory is current and the member hashes prove the files it describes are. It does not run a simulation, a synthesis or a flow, and re-derives no measured value. Gates that need xschem, the gf180mcu PDK, yosys or OpenROAD are not run by signoff/check.py or by the PDK-free CI job; they are named in the inventory, not claimed as having run.",
           "source": "signoff/evidence/inventory-repo-hygiene.json"
@@ -1140,38 +1192,38 @@
       "reason": null,
       "graded_by_build": true,
       "citation": {
-        "file": "verification/records/digital-erc/artifacts/20261015-011504-32db02a/erc-supply-report.json",
+        "file": "verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json",
         "command": null,
         "kind": "erc",
         "check_status": "not_checked",
-        "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971",
+        "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d",
         "input_verified": true,
         "exit_status": 0,
         "parts": [
           {
-            "file": "verification/records/digital-erc/artifacts/20261015-011504-32db02a/erc-supply-report.json",
+            "file": "verification/records/digital-erc/artifacts/20261226-054917-a284deb5/erc-supply-report.json",
             "command": null,
             "kind": "erc",
             "check_status": "not_checked",
-            "content_hash": "sha256:4491a5483d685c101f4a323511c8cea97d082873f1539d6fb2709e11d5fe5971",
+            "content_hash": "sha256:bc7e1a62806abbbb1c04ed1e432949edb08656bac521cd63bf3856a80c79544d",
             "input_verified": true,
             "exit_status": 0
           },
           {
-            "file": "verification/records/digital-lvs/artifacts/20261015-011503-32db02a/lvs-report.json",
+            "file": "verification/records/digital-lvs/artifacts/20261226-054917-a284deb5/lvs-report.json",
             "command": null,
             "kind": "lvs",
             "check_status": "match",
-            "content_hash": "sha256:0c9650223a0698571b32ef8e6576712051bddd8e4c3d809fa64427834bbf4b28",
+            "content_hash": "sha256:61fd8a1907359ef1a09d47719b5b8ad050c706c821d185a479f0b490539f2723",
             "input_verified": true,
             "exit_status": 0
           },
           {
-            "file": "verification/records/place-and-route/artifacts/20261015-011501-32db02a/place-and-route-output.json",
+            "file": "verification/records/place-and-route/artifacts/20261226-054917-a284deb5/place-and-route-output.json",
             "command": null,
             "kind": "place-and-route",
             "check_status": "ok",
-            "content_hash": "sha256:a6e1e9d7a6ef6cd5a5df1c61feab004d4e8057a0a6b7d071948ddcb31c31e5f1",
+            "content_hash": "sha256:7de2315845535c62378c0114718c28d26db4961a5208d3649bbf71e70ade70dd",
             "input_verified": null,
             "exit_status": 0
           }
@@ -1192,7 +1244,11 @@
           "power_connectivity_status": "match",
           "ties_checked_by_assertion": [],
           "ties_checked_by_well_assertion": [],
-          "supply_unlabelled_islands": {}
+          "supply_unlabelled_islands": {},
+          "substrate_continuity": {
+            "checked": true,
+            "by_assertion": false
+          }
         }
       }
     },

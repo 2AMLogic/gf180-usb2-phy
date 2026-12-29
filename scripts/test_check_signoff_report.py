@@ -209,6 +209,23 @@ class TestCheckSignoffReport(unittest.TestCase):
         )
         self.assertIn("OK:", result.stdout)
 
+    def test_digital_lvs_freshness_required_even_when_reports_match(self) -> None:
+        repo, bin_dir = build_fixture_repo(self.tmp)
+        report = json.loads(json.dumps(BASE_REPORT))
+        lvs = {
+            "kind": "lvs",
+            "file": "lvs-report.json",
+            "input_verified": None,
+        }
+        for item_id, citation in ((4, lvs), (11, {"parts": [lvs]})):
+            with self.subTest(item_id=item_id):
+                report["items"][0].update(id=item_id, citation=citation)
+                (repo / "manifests" / "t1-signoff-report.json").write_text(json.dumps(report))
+                _write_stub(bin_dir, "klt", 3, report)
+                result = run_checker(repo, bin_dir)
+                self.assertEqual(1, result.returncode)
+                self.assertIn(f"{item_id}.digital LVS input could not be rehashed", result.stderr)
+
     def test_exit_zero_render_accepted(self) -> None:
         """An exit-0 render (every T1 item met) is a clean run, not a failure."""
         repo, bin_dir = build_fixture_repo(self.tmp)

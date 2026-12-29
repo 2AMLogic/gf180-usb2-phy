@@ -1,0 +1,32 @@
+differential_driver: match (errors 0; devices 40/40/40; nets 22/22/22; pins 7/7)
+    ports only in layout: []
+    ports only in reference: []
+    unnamed layout nets: 15
+    bulk nets layout: {'nfet': ['VSS'], 'pfet': ['VDD']}
+    bulk nets reference: {'nfet': ['VSS'], 'pfet': ['VDD']}
+differential_receiver: match (errors 0; devices 11/11/11; nets 10/10/10; pins 5/5)
+    ports only in layout: []
+    ports only in reference: []
+    unnamed layout nets: 5
+    bulk nets layout: {'nfet': ['VSS'], 'pfet': ['VDD']}
+    bulk nets reference: {'nfet': ['VSS'], 'pfet': ['VDD']}
+dplus_pullup: match (errors 0; devices 78/78/78; nets 21/21/21; pins 9/9)
+    ports only in layout: []
+    ports only in reference: []
+    unnamed layout nets: 12
+    bulk nets layout: {'nfet': ['VSS'], 'pfet': ['VPU_REG']}
+    bulk nets reference: {'nfet': ['VSS'], 'pfet': ['VPU_REG']}
+se_receiver_dm: match (errors 0; devices 13/13/13; nets 10/10/10; pins 4/4)
+    ports only in layout: []
+    ports only in reference: []
+    unnamed layout nets: 6
+    bulk nets layout: {'nfet': ['VSS'], 'pfet': ['VDD']}
+    bulk nets reference: {'nfet': ['VSS'], 'pfet': ['VDD']}
+se_receiver_dp: match (errors 0; devices 13/13/13; nets 10/10/10; pins 4/4)
+    ports only in layout: []
+    ports only in reference: []
+    unnamed layout nets: 6
+    bulk nets layout: {'nfet': ['VSS'], 'pfet': ['VDD']}
+    bulk nets reference: {'nfet': ['VSS'], 'pfet': ['VDD']}
+
+5/5 blocks match

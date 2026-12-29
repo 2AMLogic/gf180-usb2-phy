@@ -332,20 +332,8 @@ def lint_record(path: Path, all_record_ids_by_experiment: dict) -> list[str]:
     return errors
 
 
-def check_hash_freshness(
-    path: Path, superseded_ids: set, base_dir_for_relpaths: Path
-) -> list[str]:
+def check_hash_freshness(path: Path, meta: dict) -> list[str]:
     errors = []
-    text = path.read_text(encoding="utf-8")
-    try:
-        meta = _extract_meta_block(text, path)
-    except LintError:
-        return errors  # already reported by lint_record
-
-    record_id = meta.get("record_id")
-    if record_id in superseded_ids:
-        return errors  # frozen history, exempt from freshness
-
     for item in meta.get("provenance", {}).get("inputs", []) or []:
         rel_path = item.get("path")
         recorded_hash = item.get("content_hash")
@@ -448,15 +436,17 @@ def main() -> int:
         except LintError:
             metas_by_path[path] = {}
 
-    superseded_ids = {
-        meta["supersedes"]
-        for meta in metas_by_path.values()
+    # A single run can mint the same record ID in several experiments.
+    superseded = {
+        (path.parent.parent.name, meta["supersedes"])
+        for path, meta in metas_by_path.items()
         if meta.get("supersedes") not in (None, "none")
     }
 
     for path in record_files:
         errors = lint_record(path, all_ids_by_experiment)
-        errors += check_hash_freshness(path, superseded_ids, path.parent.parent)
+        if not errors and (path.parent.parent.name, path.stem) not in superseded:
+            errors += check_hash_freshness(path, metas_by_path[path])
         if errors:
             print(f"FAIL: {path.relative_to(REPO_ROOT)}")
             for e in errors:

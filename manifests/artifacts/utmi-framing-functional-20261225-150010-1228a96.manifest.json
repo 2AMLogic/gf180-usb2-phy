@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "b06dbb4f38927fe26459b30192458eb000fe206a7ce04eb714b8e0cb997045c1",
+      "size": 1937,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.9.2",
+        "loom.repo": "2AMLogic/gf180-usb2-phy",
+        "commit": "1228a960fa137024413ead2e9117e9817d30ebea"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-usb2-phy/b0/b06dbb4f38927fe26459b30192458eb000fe206a7ce04eb714b8e0cb997045c1",
+      "name": "verification/records/utmi-framing-functional/artifacts/20261225-150010-1228a96/usb-rx-clock-tolerance-output.json",
+      "media_type": "application/json"
+    }
+  ]
+}

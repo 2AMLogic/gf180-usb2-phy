@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "cf309472439b47bb44e7ed4aada3a97803fad2fe8cab77c8f11bf2fe7519e13c",
+      "size": 6875,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.9.2",
+        "loom.repo": "2AMLogic/gf180-usb2-phy",
+        "commit": "1228a960fa137024413ead2e9117e9817d30ebea"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-usb2-phy/cf/cf309472439b47bb44e7ed4aada3a97803fad2fe8cab77c8f11bf2fe7519e13c",
+      "name": "verification/records/synthesis-smoke/artifacts/20261225-150001-1228a96/usb-utmi-phy-synthesize-output.json",
+      "media_type": "application/json"
+    },
+    {
+      "sha256": "7de2315845535c62378c0114718c28d26db4961a5208d3649bbf71e70ade70dd",
+      "size": 44113,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.9.2",
+        "loom.repo": "2AMLogic/gf180-usb2-phy",
+        "commit": "1228a960fa137024413ead2e9117e9817d30ebea"
+      },
+      "uri": "artifact:evidence/2AMLogic__gf180-usb2-phy/7d/7de2315845535c62378c0114718c28d26db4961a5208d3649bbf71e70ade70dd",
+      "name": "verification/records/synthesis-smoke/artifacts/20261225-150001-1228a96/usb_utmi_phy_synth.v"
+    }
+  ]
+}

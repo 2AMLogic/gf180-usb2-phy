@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "engine": "icarus",
+  "hdl_toplevel": "usb_utmi_phy",
+  "testbench": "test_usb_utmi_rx_during_tx",
+  "status": "pass",
+  "test_count": 5,
+  "passed_count": 5,
+  "failed_count": 0,
+  "skipped_count": 0,
+  "tests": [
+    {
+      "name": "test_rx_outputs_during_own_transmission",
+      "status": "passed",
+      "sim_time_ns": 85709.019,
+      "real_time_s": 0.094
+    },
+    {
+      "name": "test_turnaround_sweep",
+      "status": "passed",
+      "sim_time_ns": 1233218.199,
+      "real_time_s": 0.964
+    },
+    {
+      "name": "test_turnaround_without_device_eop_loses_host_packet",
+      "status": "passed",
+      "sim_time_ns": 1147467.513,
+      "real_time_s": 0.889
+    },
+    {
+      "name": "test_host_packet_at_gap_0_after_host_packet",
+      "status": "passed",
+      "sim_time_ns": 68708.88299999991,
+      "real_time_s": 0.043
+    },
+    {
+      "name": "test_utmi_reset_abort_ends_receive_side_clean",
+      "status": "passed",
+      "sim_time_ns": 1506137.049,
+      "real_time_s": 1.14
+    }
+  ],
+  "coverage": null,
+  "trace": null,
+  "environment": {
+    "engine": "icarus",
+    "engine_version": "13.0",
+    "tools": [],
+    "cocotb_version": "2.1.0",
+    "results_xml": {
+      "path": "verification/.klt/functional-verification/results_icarus.xml",
+      "scope": "repo",
+      "sha256": "sha256:0459db97d0bb2ff75bacfeb5826991ca053005abb4a285aae12514843ba6f8de"
+    },
+    "test_log": {
+      "path": "verification/.klt/functional-verification/test_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:3b824f1039ecb4f2c89a0930dfe5603239a1f4dccc6e0585894110c62151fd33"
+    },
+    "build_log": {
+      "path": "verification/.klt/functional-verification/build_icarus.log",
+      "scope": "repo",
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "random_seed": 1,
+    "source_defines": {},
+    "env": {},
+    "initial_state": null,
+    "sdf": null
+  }
+}

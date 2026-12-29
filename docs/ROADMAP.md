@@ -11,6 +11,12 @@ which has no statistical row). The three `unmet` rows are all in the analog
 partition; closing them gives 21 `met` and one `not_applicable`, and that is
 the target.
 
+**Since 2026-12-26 (#586):** the #582 RTL has a regenerated digital chain.
+The pinned deck reports zero DRC violations after removing the overlapping
+Metal3 via split, and the frozen report has all applicable digital rows
+`met` (18 of 22 overall).
+[Digital DRC record](../verification/records/digital-drc/records/20261226-054917-a284deb5.md)
+
 Status as of 2026-12-21, `main` @ `31fa9bef`.
 
 This file orders the work; it is not evidence. The verdict of record stays the
@@ -43,11 +49,28 @@ What has landed since the 2026-11-15 edition of this file:
   and crossover failed on its first routed layout and pass 45/45 on the
   re-routed stream (#484;
   `sim/driver-signal-quality/records/20261207-010219-330eed6.md`). No limit was
-  relaxed. `sim/spec-coverage.md` carries the per-row numbers. The two
+  relaxed. `sim/spec-coverage.md` carries the per-row numbers. Of the two
   receiver Monte Carlo campaigns (`sim/diff-receiver-mc/`,
-  `sim/se-receiver-mc/`) are not post-layout: their committed results date
-  from 2026-11-05, before the extracted-netlist runs, and their requests
-  inline the schematic netlists under `design/netlist/`.
+  `sim/se-receiver-mc/`), the differential one now has a post-layout repeat
+  (#579, closed 2026-12-28): all four variants at N=100 on the selected
+  extraction, graded with the schema-2 campaign grader
+  (`sim/diff-receiver-mc/results/20261228-extracted-n100/`). `mismatch` and
+  `control` are complete -- 4500 / 4500 units each at 45 / 45 points, control
+  sigma exactly 0 on all nine measurements, mismatch threshold sigma 0.0045 to
+  0.0076 V above 0 at every point -- and the pooled mismatch distribution
+  matches the schematic within 0.23 mV of mean and 4 % of sigma on all three
+  `vth_*` rows. `degraded_neg` is detected on all three `hi_*` rows. The
+  campaign is **not cited** for `6.analog`: the `degraded` (+0.25 V) control
+  errors on 97 of 4500 draws (96 at `fs/2.970V/125C`, 1 at `fs/2.970V/27C`)
+  because the offset pushes `vth_cm250_mv` past the bench's -0.5 V sweep
+  edge, so the schema-2 `complete` and `negative_control` gates stay open for
+  that one variant (#600). The manifest citation remains the schematic
+  regrade, and the single-ended campaign (`sim/se-receiver-mc/`) is still
+  schematic-only: its committed results date from 2026-11-05 and its
+  requests inline the schematic netlists under `design/netlist/`. The two
+  December partial runs (`20261226-extracted-pilot/`,
+  `20261226-extracted-n100-partial/`) are kept as historical schema-1
+  records.
 - **Resistor dimensions are checked** against the netlists (#370), closing
   the gap the analog LVS match declares (it compares MOS `L`/`W` only).
 - **The `klt` pin moved 0.9.0 to 0.9.2** (#483) and the streams, LVS, ERC and
@@ -123,10 +146,23 @@ receiver ruling).
   model, leading candidates for sample rate and clock source, and six gates
   before any RTL. Gate 1 is open: the rate is selected only if the phase
   budget closes at a candidate rate with the receiver skew and synchronizer
-  bounds in it. No RTL follows until all six close.
-- **Folds queued behind the next digital layout regeneration** (#320, #350,
-  and the first manifest-backed `post-layout-pvt` record, #375). All three
-  are decided and wait on that event; no issue schedules it.
+  bounds in it. No RTL follows until all six close. Gate 1's phase-error
+  budget is now a checked script (#572). With the larger recorded skew,
+  4x at 48 MHz misses by 7.22 ns. The 6x/72 MHz result is unresolved
+  because its margin changes sign between the two recorded RXD delay
+  comparisons. 8x, 12x and 8 ticks from both edges of 48 MHz (under the
+  proposed 45-55% duty limit) meet the steady-state budget provisionally.
+  First-K recognition is open. The earlier check counted the SOP shift
+  twice by stacking the Table 7-4 allowance on the first-bit distortion.
+  Gate 1 still needs a validated acquisition rule, the USB edge-rate and
+  crossover sweep (#573) including false SE0 and SE1, receiver mismatch
+  data, flip-flop metastability characterization and `RXD` verified in
+  the differential range.
+- **Close the folds the #586 regeneration carried.** #320 (one P&R request)
+  and #350 (the `txoe` tests in the main suite) are done in the tree and wait
+  only on their issues closing; #375 has its first manifest-backed
+  `post-layout-pvt` record (`20261226-045005-830975cc`) and still owes the
+  `klt artifact verify` and the DR-0008 amendment.
 - **Staged move of the sim harness onto the shared `klt sim` runner (#195).**
   Direction ruled, and the operator released the cutover on 2026-12-21: the
   four existing 45/45 batch records are accepted as parity evidence. The
@@ -147,7 +183,7 @@ receiver ruling).
 | #249 (`5.analog`) | ratification of DR-0009 (two key reviews, then the operator) |
 | #538 / PR #540, #461, #539 | an operator choice among the published klayout-tools releases that contain the fix (v0.10.1 to v0.10.9) and the lifting of the park on PR #540; then the five-block replay at that pin |
 | `7.analog` citation | an owner, and `klt pex` reports on the committed streams |
-| #320, #350, #375 | the next digital layout regeneration |
+| #320, #350, #375 | closing (#320 and #350 are in the #586 tree; #375 owes its verify and DR-0008 amendment) |
 | #195 / PR #561 | PR #561 landing (open, changes requested); the executor prerequisite was lifted by the operator ruling of 2026-12-21 |
 | #488 | a verified resolution of its decision block |
 | #98 | parked as an audit-only record; no Builder deliverable |
@@ -176,8 +212,12 @@ receiver ruling).
    2? Gate 1 is engineering work that no choice closes: it needs a
    phase-error budget that closes at the candidate sampling rate, with the
    receiver skew bounds and the synchronizer late-event bound in it, and the
-   rate is selected only if that budget closes. No open issue carries that
-   work; should one be opened? The remaining gates, then RTL, follow both.
+   rate is selected only if that budget closes. The 48 MHz reference can
+   supply eight ticks per bit using both edges, with provisional margin
+   under the proposed duty limit. Whether 6x at 72 MHz can close depends
+   on the receiver skew bounds. The skew sweep (#573), mismatch evidence,
+   metastability bound and SYNC acquisition validation are still needed
+   before any rate can be selected. The remaining gates then precede RTL.
 4. `VPU_REG`: does the block regulate the pull-up rail itself, or does the
    spec take a narrower supply guarantee?
 5. Once every applicable T1 row is `met`, is there a next deliverable (for

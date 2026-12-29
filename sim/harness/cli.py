@@ -327,6 +327,12 @@ def run(args: argparse.Namespace) -> int:
                         f"--klt-pdk-root {pdk_root!r} has no usable {pdk.variant} "
                         f"installation (expected {pdk.model_lib} and {pdk.design_include})"
                     )
+        elif pdk_root is not None:
+            raise klt_backend.KltError(
+                f"--klt-pdk-root {pdk_root!r} is honoured by the decks transport only; "
+                f"this run resolved --klt-transport {args.klt_transport!r} to {transport!r}. "
+                "Remove --klt-pdk-root or select --klt-transport decks."
+            )
     except klt_backend.KltError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ENVIRONMENT

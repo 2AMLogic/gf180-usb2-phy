@@ -9,6 +9,57 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #597**: Record the broker-verified first manifest-backed PVT record in DR-0008 (#375)
+- **PR #591**: Regenerate the digital physical chain from the #582 RTL (#586, #320, #350)
+- **Issue #320** (closed): Fold flow/request-usb-utmi-phy-par-sdf.json into request-usb-utmi-phy-par.json: 71-line unguarded duplicate
+- **Issue #350** (closed): Fold verification/test_usb_utmi_txoe.py into test_usb_utmi_phy.py: its stated reason (routed netlist has no txoe port) ended at #131
+- **Issue #586** (closed): Regenerate the digital physical chain: layout and gate-level evidence predate the #582 SYNC detector change
+
+### 2026-12-25
+
+- **PR #587**: rtl: receive a packet that starts at gap 0 after a K-ending packet (#582)
+- **PR #589**: fix(layout): route every analog net with the scripted pass
+- **Issue #582** (closed): RX misses a packet that starts with no idle bit after an EOP following a K-ending packet
+- **Issue #539** (closed): Analog layout replay gate fails at klt 0.10.0: the plan stage routes differently
+- **PR #584**: sim(diff-receiver-mc): let the MC build take an extracted-netlist DUT
+- **PR #583**: test(verification): trace RX during the device's own TX and at the turnaround
+- **Issue #580** (closed): Trace what the receiver reports while the device transmits, and at the turnaround
+- **PR #574**: feat(scripts): check DR-0003's gate 1 phase-error budget against a skew record
+- **Issue #572** (closed): Work out the receive phase-error budget that DR-0003 gate 1 asks for, as a checked script
+
+### 2026-12-24
+
+- **PR #577**: sim: receiver-skew: 45-corner record 20261224-132401-f4194dc, and a summary that names what it leaves out (#573)
+- **Issue #573** (closed): Measure single-ended and differential receiver skew over USB edge rates and crossover voltages
+- **PR #575**: sim: receiver-skew bench for DR-0003 gate 1: RX SE/differential skew over USB edge rates and crossover voltages (#573)
+
+### 2026-12-23
+
+- **PR #567**: Bump Repo Skills 0.29.20 -> 0.29.29
+
+### 2026-12-22
+
+- **PR #569**: fix(layout): preserve routing counts for single-method analog blocks
+- **PR #565**: fix(sim): refuse --klt-pdk-root on the klt request transport
+- **Issue #488** (closed): Keep routing-method counts for single-method analog layouts
+- **Issue #563** (closed): sim harness: --klt-pdk-root is silently ignored on the klt request transport
+
+### 2026-12-21
+
+- **PR #561**: refactor(sim): run all PVT grids through klt sim
+- **PR #560**: docs: refresh the roadmap to 2026-12-21
+- **PR #559**: fix: route, deliver and check every selected analog layout plan
+- **Issue #195** (closed): Remove in-process ngspice grid runner from sim harness: duplicates klt sim
+- **Issue #504** (closed): Remove obsolete DELIVERABLE_BLOCKS allow-list and non-scripted path from gen_analog_layout.py
+- **Issue #100** (closed): Auditor guard decision: keep linked-worktree raw stash redirect
+- **Issue #99** (closed): Auditor guard decision: keep unresolved worktree write variables fail-closed
+
+### 2026-12-19
+
+- **Issue #503** (closed): loom-daemon: quarantine reconciliation lifts dependency and human parks (loom:blocked -> loom:issue) on issues with old auto-quarantine history
+
 ### 2026-12-16
 
 - **PR #556**: Bump Repo Skills 0.27.3 -> 0.29.20
@@ -303,52 +354,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 - **PR #261**: fix(signoff): key item-5 spec_rows to 5.analog so 5.digital is not charged analog rows
 - **Issue #260** (closed): T1 item 5 (corner verification, digital): re-key spec_rows to "5.analog" so 5.digital stops being charged with analog rows
-
-### 2026-10-27
-
-- **PR #258**: build: pin klayout-tools to release 0.8.0 and re-render signoff evidence
-- **Issue #257** (closed): Bump klayout-tools pin 7ee09483b748 → 0.8.0
-- **PR #254**: feat: route and commit analog GDS for four blocks with scripted completion
-- **PR #253**: docs(spec): propose DR-0009 numeric limit for driver-output jitter row
-
-### 2026-10-24
-
-- **PR #242**: test(sim): record first stored-evidence campaign and live-verify manifest
-- **Issue #241** (closed): Confirm sim evidence store against a live broker: run klt artifact verify on first recorded campaign
-- **PR #238**: feat(sim): store corner-run evidence in the artifact store, commit manifests only
-- **Issue #237** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-- **PR #210**: chore: retire the bootstrap harness counter with explicit record supersession
-- **Issue #207** (closed): Remove harness_counter.v smoke vehicle: redundant with real PHY tests
-- **PR #190**: feat(signoff): cite artifact-anchored evidence for T1 items 1, 2.digital, 9, 10
-- **Issue #187** (closed): T1 items 1, 2 (digital), 9 and 10: cite artifact-anchored evidence now that klt signoff binds it
-
-### 2026-10-21
-
-- **PR #230**: docs: correct envelope-agreement note on dplus-pullup measure spelling
-- **Issue #194** (closed): analog-envelope-agreement: pull-up findings text says the local measure still uses '>' after #188 changed it to 'gt'
-- **PR #231**: chore: add source-only analog-layout records superseding stale-hash chain heads
-- **Issue #229** (closed): main CI red: analog-layout records have stale provenance hashes after #193
-- **PR #193**: feat(analog): cite five 45-corner klt sim envelopes as item 5.analog
-- **Issue #188** (closed): T1 item 5.analog: re-emit the 45-corner analog PVT suite as klt sim envelopes
-- **PR #226**: Bump Repo Skills 0.24.3 -> 0.24.7
-- **PR #224**: sim: record diff-receiver-mc campaign not run; no klt release has the capacity-wait fix
-- **PR #222**: sim: record failed batch attempt for driver-disabled-leakage grid (#114)
-- **PR #154**: feat(analog): TXOE high-Z enable for differential_driver (#114)
-- **PR #219**: sim: add --timeout-s to diff-receiver-mc builder; record fleet pilot and failed campaign attempts
-
-### 2026-10-20
-
-- **PR #217**: docs(sim): point run_corners --help examples at real bench and spec anchor
-- **Issue #216** (closed): Fix run_corners.py --help: examples cite smoke-bias and a bandgap spec left over from the harness port
-- **PR #215**: docs: record failed fleet attempts and limits for diff-receiver MC campaign
-- **PR #213**: feat(sim): klt_measure hooks and MC request builder for single-ended receivers
-- **PR #192**: docs: classify analog statistical rows and state digital item-6 N/A
-- **PR #206**: test: fail instead of skipping when DUT lacks trim[4:0]
-- **Issue #204** (closed): Remove dead legacy no-trim fallback from test_usb_utmi_phy.py (can silently skip the trim test)
-- **PR #208**: feat(sim): klt deck-list transport for all benches; refuse implicit local grid fan-out
-
-### 2026-10-18
-
-- **PR #171**: ci: cancel in-progress runs only for pull_request events
-- **Issue #138** (closed): CI: preserve started main verification runs with event-aware concurrency
 

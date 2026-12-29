@@ -108,13 +108,13 @@
       "toplevel": "usb_utmi_phy",
       "level": "rtl"
     },
-    "verification/request-usb-utmi-txoe-gate-zero-delay.json": {
-      "module": "test_usb_utmi_txoe",
+    "verification/request-usb-utmi-rx-during-tx-gate-zero-delay.json": {
+      "module": "test_usb_utmi_rx_during_tx",
       "toplevel": "usb_utmi_phy",
       "level": "gate"
     },
-    "verification/request-usb-utmi-txoe.json": {
-      "module": "test_usb_utmi_txoe",
+    "verification/request-usb-utmi-rx-during-tx.json": {
+      "module": "test_usb_utmi_rx_during_tx",
       "toplevel": "usb_utmi_phy",
       "level": "rtl"
     }
@@ -158,15 +158,15 @@
     },
     {
       "path": "verification/test_usb_sync_detector.py",
-      "sha256": "sha256:27603a53eb9715788a3b3c123c1819f17134f20397b0088cfd9bfd46490bb7f8"
+      "sha256": "sha256:edd238d059df9d13280c0d133d789deb3ad897fd6010ed7dda48e4cf0cb00f6a"
     },
     {
       "path": "verification/test_usb_utmi_phy.py",
-      "sha256": "sha256:19f9f6f58f808bdf18b329a16687a07dcf4f83947c470e36121100be564962c7"
+      "sha256": "sha256:9ccd9e44e88ca01b43223963ac5a3762ea47cec84b25176dfb720848a95b4fe4"
     },
     {
-      "path": "verification/test_usb_utmi_txoe.py",
-      "sha256": "sha256:dcd73671cc20bf72030546486e25b7ab3a10a43d57fb6f6f8c0c4975db39f1d6"
+      "path": "verification/test_usb_utmi_rx_during_tx.py",
+      "sha256": "sha256:5eac1546fc9686da633fdfd7a2d2d54a485d556d0160d4730a84f77fb965b619"
     }
   ],
   "cocotb_support": [
@@ -216,11 +216,11 @@
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-sdf-ss.json",
-      "sha256": "sha256:41b0b21a27eb1868f0acae6f1177eb51e79f5e9ee8577d24877b76cc5025d75d"
+      "sha256": "sha256:7f5c53e48cf945e139be420868c0dbdd54f19e4edd282150a98917b8c9e715ff"
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-sdf-tt.json",
-      "sha256": "sha256:a134a0c8e1d4cd52803560aa5999e58e7e1e21520d5bc68e6aef4e9379c59eff"
+      "sha256": "sha256:eccd20f2c6ceb2b7464824b9df32f7ea26297a80af21c06331053f0510fc45f8"
     },
     {
       "path": "verification/request-usb-utmi-phy-gate-zero-delay.json",
@@ -231,12 +231,12 @@
       "sha256": "sha256:67ae085b36887380c4f27b39ad3eb753d9039e175557238495ec7c6fb3714b92"
     },
     {
-      "path": "verification/request-usb-utmi-txoe-gate-zero-delay.json",
-      "sha256": "sha256:29e4b7adeca609f24af1866b9fc11af59e811236ce371b1ae7f03dba22617edf"
+      "path": "verification/request-usb-utmi-rx-during-tx-gate-zero-delay.json",
+      "sha256": "sha256:8713d0e7992d13f22f13b91908f891fd07389c3eb2014dfca70e343003bbbba2"
     },
     {
-      "path": "verification/request-usb-utmi-txoe.json",
-      "sha256": "sha256:d9b11dbc3c0845da75c3c214bd05fc88bc0c008a5a411f121377f819ce1725e6"
+      "path": "verification/request-usb-utmi-rx-during-tx.json",
+      "sha256": "sha256:13bea75d6b97071974da1522bfa6142c44dc58ebd20f478e0301d9c073f51b09"
     },
     {
       "path": "verification/rx_sync_candidate_summary.py",
@@ -252,7 +252,7 @@
     },
     {
       "path": "verification/test_check_records.py",
-      "sha256": "sha256:17f889ee4097704783c783d7bb66723a355e5c968960f0b62d7b66b0acc938c5"
+      "sha256": "sha256:7643ebadbf9b21a83d498a32e4c0dc7d9081076e0b8b2fadc508bab206d08be9"
     },
     {
       "path": "verification/test_check_statistical_na.py",
@@ -347,6 +347,25 @@
         }
       ]
     },
+    "receiver-skew": {
+      "testbench_dirs": [
+        "testbench"
+      ],
+      "files": [
+        {
+          "path": "sim/receiver-skew/summarize_skew.py",
+          "sha256": "sha256:96beeb79a74d62ccb792cbc7ec962c603d060832dd37fa3d3b1813fc494bcb4a"
+        },
+        {
+          "path": "sim/receiver-skew/testbench/receiver_skew_tb.spice",
+          "sha256": "sha256:843c8b8dbe68dd4e8ff0abeeb561313e7078de5ab65b9cb2b36cd9f588c5157d"
+        },
+        {
+          "path": "sim/receiver-skew/testbench/tb.json",
+          "sha256": "sha256:34eac9469821c9f560086d9d0e049f115d04289594f5d7d773a514611deab042"
+        }
+      ]
+    },
     "se-receiver-thresholds": {
       "testbench_dirs": [
         "testbench"
@@ -373,7 +392,7 @@
         },
         {
           "path": "sim/shared-pad-bus/testbench/shared_pad_tb.spice",
-          "sha256": "sha256:125d5abbdd7cfcee29bac1de77e4232877b47fd6f2c36253a6861cddff6d1b37"
+          "sha256": "sha256:43c6a3fbd6de5f1497a7ab9b70a8202ee5ffc1524dd078e31497d4d9a5551562"
         },
         {
           "path": "sim/shared-pad-bus/testbench/tb.json",
@@ -412,7 +431,7 @@
     },
     {
       "path": "sim/harness/cli.py",
-      "sha256": "sha256:c5be2d77be46c0395176504963bf9a02b1319e72b027d9c47a40b92c059b114d"
+      "sha256": "sha256:73c9297c1d8404751aa591d02c2bdd766e5be7cb7fc43313a66afc6a8a741420"
     },
     {
       "path": "sim/harness/corners.py",
@@ -432,7 +451,7 @@
     },
     {
       "path": "sim/harness/mc_requests.py",
-      "sha256": "sha256:94c70093adc820b5b3f142c0592f1900528fb8c5254b1cefe81a3a12e90fd77f"
+      "sha256": "sha256:d7d436bbde7cbab3eebf87b4523a07fad1e964ef7f0f51b4a696de001343c549"
     },
     {
       "path": "sim/harness/pdk.py",
@@ -468,7 +487,15 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:e6d4d0444f1e71b6b7cd14aa943a6f749a4e7ed79275f6313a79add5e1eb141c"
+      "sha256": "sha256:ab8e74aa7f017e2a1d85c3b32e852c44e4ccaa7dd4d0f904e9a110bcc06a20c7"
+    },
+    {
+      "path": "sim/tests/test_diff_receiver_mc_build.py",
+      "sha256": "sha256:8271435bac85aae1ef84c234d218a8ca43ee08f929dc24c1c64d38ffb05e04c7"
+    },
+    {
+      "path": "sim/tests/test_diff_receiver_mc_summarize.py",
+      "sha256": "sha256:f78fdc887d3a3fea5bf7bfe4573a459239e9e0fc387a40f4b5900cea05f75fb7"
     },
     {
       "path": "sim/tests/test_evidence_lint.py",
@@ -488,11 +515,19 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:91095fbf3314e904d18c53239a3178cabe55076e60f77a2e798928d33cbf345c"
+      "sha256": "sha256:3a9c629a34b76f532f71578b5d383b71354c97caf62b2c7e59fa3203232c27e2"
     },
     {
       "path": "sim/tests/test_port_lint.py",
       "sha256": "sha256:77e0d1e521c4341f3141f0b0352eedf83bbebda47b7ac9e0683658e0497d1b97"
+    },
+    {
+      "path": "sim/tests/test_receiver_dut.py",
+      "sha256": "sha256:c7244fa534f4cdb7031c78f5f107ab7ffcc4d0ef3006c7e6c1e292763b68c5b3"
+    },
+    {
+      "path": "sim/tests/test_receiver_skew_summary.py",
+      "sha256": "sha256:563b1c9b6b30da3838e79cbd3276c8ec86af25a2ac67f1676f70c4ad6360b939"
     },
     {
       "path": "sim/tests/test_selftest.py",

@@ -64,7 +64,6 @@ def _entry(block: str, status: str = "executed") -> dict:
         "device_group_count": 1,
         "net_count": 2,
         "routed_net_count": 2,
-        "klt_routed_net_count": 2,
         "unrouted_nets": [],
         "unmapped_netlist_nets": [],
         "bbox_um": None,
@@ -393,13 +392,25 @@ class _PlanExecutorStub:
     def __init__(self, block, extent_um):
         self.block = block
         self.extent_um = extent_um  # (x0, y0, x1, y1) of the fake klt stream
+        self.composed = []  # every request that reached klt's compose()
 
     def __enter__(self):
         import klayout.db as kdb
 
         executor = self
 
+        module = types.ModuleType("klayout_tools.layout_plan_execute")
+
         def fake_execute(request, request_dir=None, work_dir=None):
+            module.compose(
+                {
+                    "routing": {"width_um": 0.23},
+                    "connectivity": [
+                        {"net": "IN", "pins": []},
+                        {"net": "OUT", "pins": []},
+                    ],
+                }
+            )
             layout = kdb.Layout()
             layout.dbu = 0.001
             top = layout.create_cell(executor.block)
@@ -410,14 +421,15 @@ class _PlanExecutorStub:
             layout.write(request["options"]["output"])
             return {
                 "bbox_um": dict(zip(("x0", "y0", "x1", "y1"), executor.extent_um)),
-                "nets": [{"net": "IN"}, {"net": "OUT"}],
+                "nets": [],
             }
 
-        module = types.ModuleType("klayout_tools.layout_plan_execute")
         module.LayoutPlanExecuteError = type("LayoutPlanExecuteError", (Exception,), {})
         module.execute_layout_plan_document = fake_execute
         module.exit_code_for = lambda response: 0
-        module.compose = lambda *args, **kwargs: None
+        module.compose = lambda request, *args, **kwargs: executor.composed.append(
+            request
+        )
         plan_module = types.ModuleType("klayout_tools.layout_plan")
         plan_module.LayoutPlanError = type("LayoutPlanError", (Exception,), {})
         package = types.ModuleType("klayout_tools")
@@ -433,6 +445,54 @@ class _PlanExecutorStub:
 
     def __exit__(self, *exc):
         self.modules.stop()
+
+
+@unittest.skipUnless(_klayout_available(), "needs the real klayout.db")
+class KltPlacesOnlyTests(unittest.TestCase):
+    """klt draws no wire (issue #539): its ``compose()`` call loses the
+    netlist connectivity, and the scripted router receives it instead."""
+
+    def test_compose_gets_no_nets_and_the_router_gets_all_of_them(self):
+        handed = {}
+
+        def fake_routing(klt_gds, out_gds, response, compose_request, digest, hints=None):
+            handed["nets"] = response["nets"]
+            handed["request"] = compose_request
+            return {
+                "routed": {"IN": True, "OUT": True},
+                "l2n_net_count": 2,
+                "shorts": [],
+                "problems": [],
+                "methods": {"klt-plan": 0, "scripted": 2},
+                "body_ties": {},
+                "pin_labels": {},
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            plan_path = os.path.join(tmp, "blk.json")
+            with open(plan_path, "w", encoding="utf-8") as handle:
+                json.dump({}, handle)
+            with (
+                patch.object(gal, "_complete_routing", fake_routing),
+                patch.object(gal, "_run_drc", return_value={"status": "clean"}),
+                patch.object(gal, "_netlist_digest", return_value={}),
+                _PlanExecutorStub("blk", (0.0, 0.0, 4.0, 3.0)) as stub,
+            ):
+                result = gal._execute_plan(plan_path, tmp, keep_work=False)
+
+        self.assertEqual(stub.composed, [{"connectivity": []}])
+        self.assertEqual([net["net"] for net in handed["nets"]], ["IN", "OUT"])
+        # The observed request keeps what klt derived.
+        self.assertEqual(len(handed["request"]["connectivity"]), 2)
+        self.assertEqual(result["routed_net_count"], 2)
+
+    def test_a_tie_pin_klt_already_bound_is_not_doubled(self):
+        pad = {"block": "mn", "port": "TAP_PAD0"}
+        other = {"block": "mn", "port": "TAP_PAD1"}
+        nets = gal._augmented_nets(
+            {"nets": [{"net": "VSS", "pins": [pad]}]}, {"VSS": [pad, other]}
+        )
+        self.assertEqual(nets[0]["pins"], [pad, other])
 
 
 @unittest.skipUnless(
@@ -466,7 +526,7 @@ class PlanDeliveryTests(unittest.TestCase):
         import klayout.db as kdb
 
         def fake_routing(klt_gds, out_gds, response, compose_request,
-                         klt_routed, digest, hints=None):
+                         digest, hints=None):
             layout = kdb.Layout()
             layout.read(klt_gds)
             top = layout.top_cell()
@@ -601,7 +661,7 @@ class RoutingHintPlumbingTests(unittest.TestCase):
             seen = {}
 
             def fake_routing(
-                klt_gds, out_gds, response, compose_request, klt_routed, digest,
+                klt_gds, out_gds, response, compose_request, digest,
                 hints=None,
             ):
                 seen["hints"] = hints
@@ -644,7 +704,7 @@ class RoutingHintPlumbingTests(unittest.TestCase):
             seen = {}
 
             def fake_routing(
-                klt_gds, out_gds, response, compose_request, klt_routed, digest,
+                klt_gds, out_gds, response, compose_request, digest,
                 hints=None,
             ):
                 seen["hints"] = hints

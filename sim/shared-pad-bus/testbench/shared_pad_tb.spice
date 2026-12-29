@@ -4,7 +4,7 @@
 * gf180mcu models, the corner .lib sections, .temp, the .control block and
 * .end. Parameters provided by the harness: vdd_val, vdd_nom, temp_c.
 *
-* DUT: sim/shared-pad-bus/testbench/shared_pad_dut.spice -- the five cells of
+* DUT: sim/shared-pad-bus/testbench/shared_pad_dut.spice -- the four cells of
 * design/netlist/ concatenated verbatim (a unit test pins that); this bench
 * instantiates them, it does not copy or edit them.
 *

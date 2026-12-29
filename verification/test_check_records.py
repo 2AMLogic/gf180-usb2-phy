@@ -241,6 +241,37 @@ def case_stale_provenance_hash(repo: Path) -> None:
     _git(repo, "commit", "--quiet", "-m", "fixture: change the cited source")
 
 
+def case_swapped_sta_response(repo: Path) -> None:
+    """A corrected and a superseded SPEF can both time the same DEF."""
+    design = "layout/digital/dut.def"
+    response = "verification/records/demo/artifacts/20260102-000000-abc1234/sta.json"
+    (repo / design).parent.mkdir(parents=True)
+    (repo / response).parent.mkdir(parents=True)
+    def_text = "VERSION 5.8 ;\nDESIGN dut ;\nEND DESIGN\n"
+    def_hash = _sha256_text(def_text)
+    measured = json.dumps({
+        "provenance": {"input": {"content_hash": def_hash}},
+        "status": "ok",
+        "worst_slack_ns": 25.1597,
+    })
+    (repo / design).write_text(def_text, encoding="utf-8")
+    (repo / response).write_text(measured, encoding="utf-8")
+    record_id = "20260102-000000-abc1234"
+    record_path(repo, "demo", record_id).write_text(
+        make_record(
+            record_id,
+            "demo",
+            inputs=[(design, def_hash), (response, _sha256_text(measured))],
+        ),
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "--quiet", "-m", "fixture: pin the timing response")
+    swapped = json.loads(measured)
+    swapped["worst_slack_ns"] = 25.0863
+    (repo / response).write_text(json.dumps(swapped), encoding="utf-8")
+
+
 def case_superseded_record_exempt_from_freshness(repo: Path) -> None:
     """A superseded record is frozen history: it may legitimately cite a
     source that has since changed. Only the live record must be fresh."""
@@ -352,10 +383,33 @@ class TestCheckRecords(unittest.TestCase):
         self.assertEqual(1, exit_code, f"linter output:\n{output}")
         self.assertIn("is stale", output)
 
+    def test_swapped_sta_response_fails_with_same_def(self) -> None:
+        exit_code, output = self._run_case(case_swapped_sta_response)
+        self.assertEqual(1, exit_code, f"linter output:\n{output}")
+        self.assertIn("/sta.json` is stale", output)
+        self.assertNotIn("dut.def` is stale", output)
+
     def test_superseded_record_exempt_from_freshness(self) -> None:
         exit_code, output = self._run_case(case_superseded_record_exempt_from_freshness)
         self.assertEqual(0, exit_code, f"linter output:\n{output}")
         self.assertIn("PASS: all records valid", output)
+
+    def test_supersession_is_scoped_to_experiment(self) -> None:
+        repo = build_fixture_repo(self.tmp)
+        shared_id = "20260101-000000-abc1234"
+        live = record_path(repo, "other", shared_id)
+        live.parent.mkdir(parents=True)
+        live.write_text(
+            make_record(shared_id, "other", inputs=[("rtl/dut.v", _sha256_text(DUMMY_RTL))]),
+            encoding="utf-8",
+        )
+        # Both records cite the old RTL, but only demo gets a successor.
+        case_superseded_record_exempt_from_freshness(repo)
+        exit_code, output = run_linter(repo)
+        self.assertEqual(1, exit_code, f"linter output:\n{output}")
+        self.assertIn(f"FAIL: {live.relative_to(repo)}", output)
+        self.assertIn("provenance hash for `rtl/dut.v` is stale", output)
+        self.assertIn(f"OK:   verification/records/demo/records/{shared_id}.md", output)
 
     def test_bad_record_id_grammar_fails(self) -> None:
         exit_code, output = self._run_case(case_bad_record_id_grammar)
