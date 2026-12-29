@@ -239,13 +239,13 @@ infrastructure-error records (the fleet runner image's klt predated the
 client's request features) kept as append-only evidence of the failed
 submissions; they carry no design result.
 
-### Jitter — exact crossover-count grade pending
+### Jitter — exact crossover-count check on the earlier driver
 
 The December 28 sweep on the delivered driver reports peak-to-peak values
-over a pattern with intervals up to six bits. The December 29 run for #249
+over a pattern with intervals up to six bits. The December 29 runs for #249
 measured signed interval errors over seven-bit intervals and fourteen-bit
 pairs on the earlier driver (DUT SHA-256 `46b1247c…`, versus `9d547064…`
-in the table). Its result applies to that earlier extraction.
+in the table). Both results apply to that earlier extraction.
 
 §8.2 limits this row to ±2.0 ns consecutive and ±1.0 ns paired
 ([DR-0009](../spec/decisions/0009-driver-output-jitter-limit.md)). Record
@@ -253,8 +253,12 @@ in the table). Its result applies to that earlier extraction.
 driver, at 12 Mbps into 50 pF per line with TXOE enabled. All 45 corners
 reported zero separation between the twelfth and last crossover. The
 envelope allowed ±1 ps, which also admits a subpicosecond recrossing.
-The bench now requires exactly zero. The `5.analog` citation awaits an
-envelope with this check on the delivered driver at the repository PDK pin.
+The [repeat for #249](driver-jitter/records/20261229-134323-735cb87.md)
+required zero separation and passed all 45 corners with the same maxima.
+Its [PDK inputs](driver-jitter/corners/20261229-134323-735cb87/pdk-provenance.md)
+were `design.ngspice` from `c6d73a35` and the worker's model library from
+`f6eeac7d`. The `5.analog` citation awaits an envelope with this check on
+the delivered driver at the repository PDK pin.
 
 - **Consecutive** (deviation of each crossover interval from its bit count):
   2.57–16.38 ps, worst at `fs_27c_2.97v`, limit 2000 ps.

@@ -442,6 +442,6 @@ future bump appends the next move here and changes the table there.
     submitter. The frozen report now grades 17 of 22 T1 rows met. Item
     `6.analog` is unmet because the November schematic campaigns and the
     December mismatch runs on `d308795d…` do not establish mismatch on the
-    delivered receiver `7e3e3bc5…`. Issue #249's graded jitter measurements
-    used the earlier driver and allowed a 1 ps crossover-count tolerance.
-    The `5.analog` gap remains open.
+    delivered receiver `7e3e3bc5…`. The #249 repeat passed the exact
+    crossover-count check on the earlier driver using worker models from
+    `f6eeac7d`. The `5.analog` gap remains open on the new delivery.

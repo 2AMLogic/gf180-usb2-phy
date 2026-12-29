@@ -140,10 +140,10 @@ the exact crossover-count check. The path to
 ## Later
 
 - **Close `5.analog` (#249).** The only declared gap is the driver-output
-  timing jitter row. The December 29 DR-0009 run measured both maxima
-  within §8.2 on the earlier driver. Its 1 ps tolerance could admit a
-  subpicosecond recrossing. Rerun `sim/driver-jitter` with the exact check
-  on the delivered driver at the PDK pin before citing the envelope.
+  timing jitter row. The December 29 DR-0009 repeat (#608) passed
+  the exact crossover-count check and both jitter limits on the earlier
+  driver. Run `sim/driver-jitter` on the delivered driver at the PDK pin
+  before citing the envelope.
 - **RX sampling against independent host clocks (DR-0003).** `Proposed`:
   direction selected, not ratified. The operator selected
   transition-resynchronized oversampling; the record carries a phase-error

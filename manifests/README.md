@@ -390,10 +390,11 @@ repo's rule that an envelope must actually support the item to be cited:
   `driver-output-timing-jitter`. Record `20261229-111010-57f1618` measured
   both DR-0009 jitter maxima within their limits on the earlier driver
   (`46b1247c…`). The current extraction hashes to `9d547064…`.
-  Its last and twelfth crossover coincided in all 45 corners, but the
-  request allowed a ±1 ps difference. A 0.4 ps recrossing passes that
-  check. Issue #249 requires a zero difference at every corner. The
-  delivered driver needs that run at the repository PDK pin. The five
+  The first run allowed a ±1 ps difference between the twelfth and last
+  crossover. The [exact-count repeat](../sim/driver-jitter/records/20261229-134323-735cb87.md)
+  for #249 met the zero-difference check at all 45 corners on the same
+  earlier driver. Its [PDK inputs](../sim/driver-jitter/corners/20261229-134323-735cb87/pdk-provenance.md)
+  span two revisions. The delivered driver needs a run at the repository pin. The five
   cited envelopes cover the schematic benches and are
   compared with their Markdown records in `docs/analog-envelope-agreement.md`.
   **Historical side effect on 5.digital.** Before klt 0.8.0, `spec_rows` was keyed by item id, not by
@@ -627,8 +628,9 @@ diff /tmp/fresh.json manifests/t1-signoff-report.json   # regeneration = update 
 Exit `0` means every T1 item met. The current report returns exit `3` and
 `tier: null`, with 17 met rows, one `not_applicable` row (`6.digital`) and
 four unmet analog rows (`3.analog`, `5.analog`, `6.analog`, `7.analog`). The
-count was `18/22` before the 0.10.10 delivery withdrew the schematic
-yield citations,
+count on main reached `19/22` with #249's jitter citation. The 0.10.10
+delivery requires fresh jitter and mismatch evidence. The count was
+`18/22` before #249,
 `17/22` before issue #248 added the 11.analog citation,
 `16/22` before issue #247 added the 4.analog citation, `6/22` before issue
 #187, `7/22` before issue #188 (when 5.digital was also met, see the

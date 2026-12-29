@@ -438,7 +438,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:e71f4b51ea215588a228d14f6948b8bc2344dd3b7d861ffd29b3c1d0802fda3d"
+      "sha256": "sha256:08e79b5bfb051d4b4a28bd56722760e56c95939dd6a907f8852ef1d7320857fd"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -502,7 +502,7 @@
     },
     {
       "path": "sim/spec-coverage.md",
-      "sha256": "sha256:c231c9c3548efb93ca13715e105fcc68f9268cecea807671266dc8fc810f172e"
+      "sha256": "sha256:1bc34e58f0cbad3a2b913115b4d1a66d328dddce9e58caf0a04eb2ec51f65400"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
