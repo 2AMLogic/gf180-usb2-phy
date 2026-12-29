@@ -29,6 +29,7 @@ directories to run the packaged CLI at all.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import subprocess
@@ -212,16 +213,22 @@ class ParseFieldsTests(unittest.TestCase):
 
 
 class CoverageIndexTests(unittest.TestCase):
-    def test_coverage_distinguishes_current_duts_from_earlier_measurements(self):
+    def setUp(self):
         index = (SIM_DIR / "spec-coverage.md").read_text(encoding="utf-8")
-        rows = re.findall(
-            r"^\| .*?\| `sim/([\w-]+)/` \| `([^ `]+)`(.*)$", index, re.MULTILINE
-        )
-        self.assertTrue(rows, "No experiment rows found in the coverage index")
-        for experiment, citation, verdict in rows:
-            with self.subTest(experiment=experiment, citation=citation):
-                record = SIM_DIR / experiment / "records" / f"{Path(citation).stem}.md"
-                fields, _ = lint.parse_fields(record.read_text(encoding="utf-8"))
+        self.rows = {}
+        for line in index.splitlines():
+            if not line.startswith("| ") or "| `sim/" not in line:
+                continue
+            row, requirement, experiment, citation, verdict = line[2:-2].split(" | ")
+            record_id = Path(citation.split("`")[1]).stem
+            record = REPO_ROOT / experiment.strip("`") / "records" / f"{record_id}.md"
+            self.rows[row] = (requirement, record.read_text(encoding="utf-8"), verdict)
+        self.assertTrue(self.rows, "No experiment rows found in the coverage index")
+
+    def test_coverage_distinguishes_current_duts_from_earlier_measurements(self):
+        for row, (_, record, verdict) in self.rows.items():
+            with self.subTest(row=row):
+                fields, _ = lint.parse_fields(record)
                 provenance = fields["Netlist provenance"].value
                 match = re.search(r"DUT `([^`]+)` \(sha256 `([0-9a-f]{64})`\)", provenance)
                 self.assertIsNotNone(match, provenance)
@@ -232,6 +239,44 @@ class CoverageIndexTests(unittest.TestCase):
                     current_hash != measured_hash, pending,
                     f"{dut} currently hashes to {current_hash}, record cites {measured_hash}",
                 )
+
+    def test_off_pin_worker_measurements_cannot_confirm_electrical_rows(self):
+        inventory = REPO_ROOT / "signoff/evidence/inventory-testbenches.json"
+        pin = json.loads(inventory.read_text())["pins"]["gf180mcu_open_pdks"]
+        for row, (requirement, record, verdict) in self.rows.items():
+            if not requirement.startswith(("§4 ", "§5 ", "§6 ")):
+                continue
+            if not re.search(r"backend `(?:batch|remote)`", record):
+                continue
+            with self.subTest(row=row):
+                remote = re.search(r"^- klt sim: .*?, remote `(.+)`$", record, re.MULTILINE)
+                self.assertIsNotNone(remote, "Expected execution provenance in the worker record")
+                metadata = ast.literal_eval(remote[1]) or {}
+                worker = metadata.get("worker_environment") or {}
+                pdk = worker.get("pdk") or {}
+                stamp = (pdk.get("stamp_scope"), pdk.get("stamp_text"))
+                if stamp != ("executed", f"open_pdks {pin}"):
+                    self.assertTrue(
+                        verdict.startswith(("**Unconfirmed**", "**Pending on current DUT**", "**FAIL**")),
+                        f"{row} has no pinned worker measurement",
+                    )
+
+    def test_differential_mismatch_claim_uses_the_measured_extraction(self):
+        _, record, verdict = self.rows["Receiver thresholds — differential"]
+        # The sensitivity bench sweeps PVT. Only a mismatch campaign exercises offset variation.
+        campaigns = re.findall(r"\((diff-receiver-mc/results/[^)]+/summary\.json)\)", verdict)
+        self.assertTrue(campaigns, "Cite the mismatch evidence used to assess this row")
+        measured_dut = re.search(
+            r"^- DUT netlist: `([^`]+)` sha256 `([0-9a-f]{64})`", record, re.MULTILINE
+        )
+        self.assertIsNotNone(measured_dut)
+        for campaign in campaigns:
+            summary = json.loads((SIM_DIR / campaign).read_text())
+            measured = {(v["dut"], v["dut_sha256"]) for v in summary["dut_by_variant"].values()}
+            if summary["all_gates_pass"] and measured == {measured_dut.groups()}:
+                return
+        self.assertTrue(verdict.startswith(("**Unconfirmed**", "**Pending on current DUT**", "**FAIL**")))
+        self.assertIn("mismatch unconfirmed", verdict.lower())
 
 
 class CheckRecordTests(unittest.TestCase):

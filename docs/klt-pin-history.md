@@ -432,7 +432,7 @@ future bump appends the next move here and changes the table there.
     awaiting measurements on the new extraction. The three batch records
     disclose a PDK stamp mismatch between the submitting host and worker.
 
-    **2026-12-28.** The remaining six experiments ran on the new extraction
-    and pass 45/45 (`20261228-174900-662bffd`, `20261228-174901-662bffd`).
-    Host and workers both reported open_pdks `f6eeac7d`, not the pinned
-    `c6d73a35`.
+    **2026-12-28.** The remaining six experiments completed 45/45 worker corners
+    on the new extraction (`20261228-174900-662bffd`, `20261228-174901-662bffd`).
+    Host and workers both reported open_pdks `f6eeac7d`. The electrical
+    verdicts at the repository pin `c6d73a35` remain unconfirmed.

@@ -47,7 +47,8 @@ ppm fails at 64 bytes in every start phase; the +/-5000 ppm class (the
 Failures are mostly silent corruption (398 of 408 include a wrong byte;
 295 of the 408 never raised `RxError`). Pass/fail did not depend on
 payload pattern. +/-2500 ppm against a *nominal* device clock already
-fails at 64 bytes, so this is not only a worst-case-pair effect.
+fails at 64 bytes. [Issue #604](https://github.com/2AMLogic/gf180-usb2-phy/issues/604)
+tracks this open §7 failure through end-to-end verification.
 
 Consistent mechanism: with bit period equal to the sample period there is
 no sampling margin, so about one bit is dropped (host fast) or repeated
@@ -60,9 +61,9 @@ nonzero value implies a finite tolerated packet length for this sampler.
 
 ### What the evidence is, and is not
 
-The rerun `20261017-030001-10a29e9` matches all 12 input hashes at this
-revision and reproduces the original 864-case matrix byte for byte. The
-harness passed and the measured PHY tolerance failure carries forward.
+The October independent-host rerun and the [rerun on the #582 RTL](../../verification/records/utmi-framing-functional/records/20261225-150010-1228a96.md)
+both reproduced the original 864-case matrix byte for byte. The harness
+completed and the measured PHY tolerance failure carries forward.
 
 - **Result.** 456 of 864 cases pass and 408 fail (398 `corrupt_byte`, 6
   `extra_bytes`, 4 `truncated`); 295 of the 408 failures never asserted
@@ -437,13 +438,14 @@ enter any verdict.
 
 **The loaded shared pad is unverified.** The five-block record times `RXD`
 from D+ crossing VDD/2 and has no crossover-to-`RXD` columns, so its
-contribution to the bit budget is not known from committed evidence. A
-reviewer's single-corner replay at SS, −40 °C and 2.97 V added crossover
-probes to the generated five-block deck (`host_k_a` and `host_j_c`,
-original 10 ns ramp, open_pdks `c6d73a35`): 11.8078 ns fall and 4.3309 ns
-rise, 7.48 ns of asymmetry and −0.70 ns at 72 MHz, `d = 2`, where the
-D+ reference gives +0.37 ns. It is a diagnostic, not a record.
-[Review finding](https://github.com/2AMLogic/gf180-usb2-phy/pull/540)
+contribution to the bit budget is unmeasured. Loading can affect the two
+polarities differently. On the common 10 ns ramp at SS, −40 °C and 2.97 V,
+the two committed records give 6.41 ns of D+-referenced asymmetry on the
+loaded pad and 4.14 ns on the receiver-only DUT. This comparison points
+toward less margin under load. Both polarities must be timed from D+ = D−
+on the loaded pad to quantify the effect in the budget.
+[Shared-pad record](../../sim/shared-pad-bus/records/20261227-161030-05bb446.md) ·
+[Receiver-only record](../../sim/receiver-skew/records/20261227-161029-05bb446.md)
 
 **Receiver-only measurements.** The three-receiver DUT omits the disabled
 driver and the pull-up. Its sweep pairs J-to-K and K-to-J at each combination
@@ -522,14 +524,25 @@ steady-state timing check at that edge.
 the maximum RXD asymmetry that meets the steady-state budget is 9.21 ns
 for both edges of 48 MHz, 10.25 ns for 8x and 20.67 ns for 12x. The
 receiver-only sweep samples four edge/crossover pairs and the 10 ns ramp.
-The loaded bus still needs crossover-referenced characterization across
-those input conditions, and mismatch data.
+With 8.48 ns already observed, another 0.73 ns of asymmetry would consume
+the both-edge margin and 1.77 ns would consume the 96 MHz margin. The
+D+-referenced comparison above motivates checking both against the loaded
+bus. It supplies no crossover-referenced scale factor. Gate 1 still needs
+the loaded sweep and mismatch data.
 
 **Qualification at each rate.** At nominal tick spacing, the observed
 false SE1 after J-to-K can occupy 1 sample at 4x, 2 at 6 or 8 ticks, and
 3 at 12x. The full-swing record shows no false SE0 for those transitions.
-The sibling sky130 PHY observed both SE outputs low for up to 2.56 ns at
-20 ns and 1.3 V crossover. [Sibling receiver measurements, §7](https://github.com/2AMLogic/sky130-usb2-phy/blob/1b715d8f/docs/bit-sync-budget.md)
+The sky130 PHY observed both SE outputs low for up to 2.56 ns at
+20 ns and 1.3 V crossover. Its ratified DR-0018 bounds each single-ended
+output to within three `clk_144` cycles of `rxd`. The gf180 sampler clock
+and line-state qualifier are still open, so this decision has no equivalent
+cycle limit. The sky130 schematic's largest SE offsets and both-high
+interval grew from 4 ns / 1.3 V to 20 ns / 2.0 V. Here the measured
+quantity is differential `RXD` rise/fall delay asymmetry. It peaks at
+8.48 ns at 4 ns / 2.0 V and falls to 5.01 ns at 20 ns / 2.0 V (1.61 ns
+at 20 ns / 1.3 V). The sibling's trend cannot bound gf180's loaded bus.
+[Sibling receiver measurements, §7](https://github.com/2AMLogic/sky130-usb2-phy/blob/1b715d8f/docs/bit-sync-budget.md)
 
 Whether a data strobe or UTMI
 `LineState` can see a false SE0 or SE1 requires loaded-bus skew bounds

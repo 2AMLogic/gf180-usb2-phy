@@ -410,8 +410,8 @@ the delivered DUT hashes.
 The December 27 runs cover differential sensitivity, receiver skew and shared-pad
 ownership. The December 28 runs cover driver signal quality, jitter and disabled
 leakage, both single-ended thresholds and D+ pull-up tolerance. All nine runs
-used workers reporting open_pdks `f6eeac7d`. The repository pins `c6d73a35`, and the records
-omit worker model hashes. [Coverage index](../sim/spec-coverage.md)
+used workers reporting open_pdks `f6eeac7d`. The §4, §5 and §6 post-layout verdicts remain
+unconfirmed pending reruns at the repository pin, `c6d73a35`. [Coverage index](../sim/spec-coverage.md)
 
 [DRC](../verification/records/analog-drc/records/20261226-063503-39be4407.md) ·
 [LVS](../verification/records/analog-lvs/records/20261226-063500-39be4407.md) ·

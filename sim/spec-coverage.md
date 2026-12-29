@@ -13,19 +13,30 @@ changed all five netlists and both composite DUTs. The December 27 records
 (differential sensitivity, shared-pad ownership, receiver skew) and the
 December 28 records (driver signal quality, jitter and disabled leakage, D+ and
 D− single-ended thresholds, D+ pull-up tolerance) match the current DUT hashes.
-Rows also keep the earlier results as history.
+Historical verdicts below apply to the DUT and environment in each cited record.
 
 Every row below was run over the **full 45-corner matrix** of §8.1 — 5 process
 corners (`tt`, `ff`, `ss`, `fs`, `sf`) × 3 temperatures (−40, 27, 125 °C) × 3
 supplies (2.97, 3.30, 3.63 V). No subset justification is claimed by any of
 these records, because none of them is a subset.
 
-- **PDK**: The submitting host reports `gf180mcuD` at open_pdks
-  `c6d73a35f524070e85faff4a6a9eef49553ebc2b`. All three December 27 records
-  report the batch worker at `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
-  and flag a stamp mismatch. The worker did not supply model hashes. The
-  December 28 records report `f6eeac7d` on both the submitting host and the
-  worker, so they too ran on that revision rather than the pinned one.
+- **PDK used for post-layout PVT.** All nine runs report an executing worker with gf180mcuD at
+  open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`. The repository
+  and the T1 item 9 testbench inventory pin `c6d73a35f524070e85faff4a6a9eef49553ebc2b`.
+  The §4 receiver, §5 pull-up and §6 driver verdicts on the delivered
+  extraction are **unconfirmed** until rerun at the pin. The table retains
+  the values observed on the workers. Item 9 inventories the tools and
+  benches needed to reproduce a run. Its grade does not identify the models
+  that a batch worker executed.
+
+  - On December 27 the submitter used the repository pin. The differential
+    sensitivity worker returned a model-library hash (`f6f4a96e…`) that
+    **differed** from the submitter's. The shared-pad and receiver-skew
+    records report `runner_hash_unavailable`.
+  - On December 28 both submitter and workers reported `f6eeac7d`. The two
+    single-ended threshold records report matching worker and submitter
+    library hashes on that revision. The other four records report
+    `runner_hash_unavailable`. None establishes model equivalence to the pin.
 - **Simulator**: ngspice-47
 - **Netlist provenance**: Each record identifies its measured DUT by SHA-256.
   The testbenches instantiate positionally, so each single-block DUT uses the
@@ -110,17 +121,17 @@ predecessor in its **Supersedes** field.
 
 | §8.2 row | Verified against | Experiment | Record | Verdict |
 |---|---|---|---|---|
-| Rise/fall time | §6 (4–20 ns into 50 pF) | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **PASS** 45/45 post-layout — rise 10.10–14.68 ns, fall 9.93–14.53 ns (fastest `ff_-40c_3.63v`, slowest `ss_125c_2.97v`) against the 4–20 ns limits. History: Earlier extraction **PASS** 45/45 post-layout — rise 10.11–14.69 ns (fastest `ff_-40c_3.63v`, slowest `ss_125c_2.97v`), fall 9.92–14.52 ns (same corners) against the 4–20 ns limits. History: **FAIL** 45/45 on the previous routing (`20261117-005434-45b284d`: rise 27.7–32.1 ns, fall 28.5–33.0 ns; the star arm feeding the `rm1` series resistor 211 Ω on `DP_OUTINT`, 337 Ω on `DM_OUTINT` — 51 Ω and 48 Ω on the re-routed stream). Schematic verdict kept as history: **PASS** 45/45 — rise 4.04–8.65 ns, fall 4.12–8.77 ns (`20261104-204550-2d31f87`). No limit relaxed. |
-| Crossover voltage | §6 (1.3–2.0 V) | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **PASS** 45/45 post-layout — rise crossing 1.425–1.824 V, fall crossing 1.444–1.843 V (min `fs_-40c_2.97v`, max `sf_125c_3.63v`) against the 1.3–2.0 V window. History: Earlier extraction **PASS** 45/45 post-layout — rise crossing 1.414–1.817 V (min `fs_-40c_2.97v`, max `sf_125c_3.63v`), fall crossing 1.449–1.852 V (same corners) against the 1.3–2.0 V window. History: **FAIL** 29/45 corners on the previous routing (`20261117-005434-45b284d`: rise crossing up to 2.090 V, fall crossing down to 1.265 V). Schematic history: **PASS** 45/45 — 1.419–1.941 V (`20261104-204550-2d31f87`) |
-| Rise/fall matching | §6 (within 10 % of each other) | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **PASS** 45/45 post-layout — ratio 0.982–1.050 (min `sf_125c_2.97v`, max `fs_-40c_2.97v`). History: Earlier extraction **PASS** 45/45 post-layout — ratio 0.984–1.052 (min `sf_125c_2.97v`, max `fs_-40c_2.97v`); on the re-routed stream the series-resistor head arms of `DP_OUTINT` and `DM_OUTINT` match to 3 Ω, so the layout adds almost no rise/fall asymmetry of its own. History: **PASS** 45/45 on the previous routing (0.963–0.983). Schematic history: **PASS** 45/45 — 0.930–1.068 (`20261104-204550-2d31f87`, the issue #277 fix; [TXOE trf fix comparison note](notes/20261104-txoe-trf-fix-comparison.md)) |
-| Full-speed signal quality | §6 rows as a set + monotonic single-zero-crossing transition | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **PASS** 45/45 post-layout — every §6 row passes, `xing_extra_ps` = 0 everywhere, `dp_over_mv` 0.19 to 0.70, `dp_under_mv` −0.30 to −0.14. History: Earlier extraction **PASS** 45/45 post-layout — the set passes with every §6 row; monotonicity passes (`xing_extra_ps` = 0 everywhere) and overshoot/undershoot stay in limit (`dp_over_mv` 0.19 to 0.70, `dp_under_mv` −0.30 to −0.14). History: **FAIL** on the previous routing (`20261117-005434-45b284d`: the set failed because its rise/fall and crossover rows did). Schematic history: **PASS** 45/45 (`20261104-204550-2d31f87`) |
+| Rise/fall time | §6 (4–20 ns into 50 pF) | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. Across 45 worker corners, rise time was 10.10–14.68 ns and fall time was 9.93–14.53 ns (fastest `ff_-40c_3.63v`, slowest `ss_125c_2.97v`) against the 4–20 ns limits. History: Earlier extraction **PASS** 45/45 post-layout — rise 10.11–14.69 ns (fastest `ff_-40c_3.63v`, slowest `ss_125c_2.97v`), fall 9.92–14.52 ns (same corners) against the 4–20 ns limits. History: **FAIL** 45/45 on the previous routing (`20261117-005434-45b284d`: rise 27.7–32.1 ns, fall 28.5–33.0 ns; the star arm feeding the `rm1` series resistor 211 Ω on `DP_OUTINT`, 337 Ω on `DM_OUTINT` — 51 Ω and 48 Ω on the re-routed stream). Schematic verdict kept as history: **PASS** 45/45 — rise 4.04–8.65 ns, fall 4.12–8.77 ns (`20261104-204550-2d31f87`). No limit relaxed. |
+| Crossover voltage | §6 (1.3–2.0 V) | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. Across 45 worker corners, rise crossover was 1.425–1.824 V and fall crossover was 1.444–1.843 V (min `fs_-40c_2.97v`, max `sf_125c_3.63v`) against the 1.3–2.0 V window. History: Earlier extraction **PASS** 45/45 post-layout — rise crossing 1.414–1.817 V (min `fs_-40c_2.97v`, max `sf_125c_3.63v`), fall crossing 1.449–1.852 V (same corners) against the 1.3–2.0 V window. History: **FAIL** 29/45 corners on the previous routing (`20261117-005434-45b284d`: rise crossing up to 2.090 V, fall crossing down to 1.265 V). Schematic history: **PASS** 45/45 — 1.419–1.941 V (`20261104-204550-2d31f87`) |
+| Rise/fall matching | §6 (within 10 % of each other) | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. Across 45 worker corners, the ratio was 0.982–1.050 (min `sf_125c_2.97v`, max `fs_-40c_2.97v`). History: Earlier extraction **PASS** 45/45 post-layout — ratio 0.984–1.052 (min `sf_125c_2.97v`, max `fs_-40c_2.97v`); on the re-routed stream the series-resistor head arms of `DP_OUTINT` and `DM_OUTINT` match to 3 Ω, so the layout adds almost no rise/fall asymmetry of its own. History: **PASS** 45/45 on the previous routing (0.963–0.983). Schematic history: **PASS** 45/45 — 0.930–1.068 (`20261104-204550-2d31f87`, the issue #277 fix; [TXOE trf fix comparison note](notes/20261104-txoe-trf-fix-comparison.md)) |
+| Full-speed signal quality | §6 rows as a set + monotonic single-zero-crossing transition | `sim/driver-signal-quality/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. The 45 worker corners met the listed §6 limits and had `xing_extra_ps` = 0 everywhere, `dp_over_mv` 0.19 to 0.70, `dp_under_mv` −0.30 to −0.14. History: Earlier extraction **PASS** 45/45 post-layout — the set passes with every §6 row; monotonicity passes (`xing_extra_ps` = 0 everywhere) and overshoot/undershoot stay in limit (`dp_over_mv` 0.19 to 0.70, `dp_under_mv` −0.30 to −0.14). History: **FAIL** on the previous routing (`20261117-005434-45b284d`: the set failed because its rise/fall and crossover rows did). Schematic history: **PASS** 45/45 (`20261104-204550-2d31f87`) |
 | Driver-output timing jitter | §8.2's own note: no confirmed numeric limit ⇒ engineering data, no spec citation | `sim/driver-jitter/` | `20261228-174900-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **No pass/fail claimed** — 45/45 points: `tprop` 4.52–6.75 ns, grid-pp jitter 6.6–17.2 ps, consecutive-pp 12.8–33.2 ps, `xings_extra_ps` = 0 everywhere. History: Earlier extraction, **no pass/fail claimed** (see below) — data recorded at 45/45 with TXOE=1 on the extracted netlist: `tprop` 4.51–6.74 ns, grid-pp jitter 3.3–16.7 ps, consecutive-pp 6.1–32.3 ps (on the previous routing's ~29 ns edges: `tprop` 12.38–14.51 ns, 350–456 ps, 700–912 ps — `20261117-010413-45b284d`). Monotonicity control passes (`xings_extra_ps` = 0 everywhere) |
 | Driver disabled-state leakage (TXOE=0) | No §6/§8.2 numeric limit: engineering data, no spec limit | `sim/driver-disabled-leakage/` | `20261228-174901-662bffd` (supersedes `20261207-010219-330eed6`; DUT is the committed extraction on the klt 0.10.10 delivery) | **No pass/fail claimed** — 45/45 points completed. Worst release transient 47.8 µA at `ff_125c_2.97v`; settled SE0-state leakage worst 33.7 nA (`ff_125c_3.63v`). History: Earlier extraction, **no pass/fail claimed** — engineering data, no spec limit; 45/45 points completed on the extracted netlist. Worst release transient 47.8 µA at `ff_125c_2.97v` (host driving 3.3 V into a 2.97 V-supplied cell, over-rail case, same corner as the schematic-era worst); settled SE0-state leakage worst 33.6 nA (`ff_125c_3.63v`) |
 | Shared-pad-bus host/device ownership on shared DP/DM | No §6/§8.2 numeric limit: engineering data, no spec limit (integration evidence for the DR-0004 pin contract, `spec/decisions/0004-digital-analog-pin-contract.md`) | `sim/shared-pad-bus/` | `20261227-161030-05bb446` (supersedes `20261207-014325-684912b`; DUT is the composite of the five committed post-layout extractions on the klt 0.10.10 delivery, `layout/analog/extracted/shared_pad_dut_extracted.spice`) | **No pass/fail claimed** — engineering data, no spec limit; 45/45 points completed post-layout. Reports pad voltages, receiver output levels and pad-crossing-to-output delays on the shared nets; the only checks are a functional-polarity smoke count (`polarity_errors` = 0 at every corner) and a harness-integrity check that the deliberate contention is visible to the current meter (17.9–29.0 mA per pad, floor 1 mA). No compliance claim: the pending DR-0004 rulings (§6 high-Z/leakage row; RXD not consumed by the digital side) are not settled here |
-| D+ pull-up tolerance | §5 (1.5 kΩ ±5 %) | `sim/dplus-pullup-tolerance/` | `20261228-174901-662bffd` (supersedes `20261117-005250-45b284d`; DUT is the committed extraction on the klt 0.10.10 delivery) | **PASS** 45/45 post-layout — best-code error 0.02–2.84 % (worst `ss_125c_3.63v`), effective pull-up 1457.4–1529.5 Ω against 1425–1575 Ω, best trim code 25–31; `r_code0` spread 28.8 %. This is a per-corner best code, not a fixed-per-die trim. History: Earlier extraction **PASS** 45/45 post-layout — best-code error 0.08–2.29 % (worst `ss_125c_3.63v`), effective pull-up 1465.7–1527.8 Ω against 1425–1575 Ω, best trim code 25–31 across the grid; `r_code0` spread 28.5 % (harness integrity check now passes on the full grid). Schematic history: **PASS** 45/45 (`20260905-185112-6bfe679`, the flattened-netlist re-run of issue #56 / DR-0001) |
-| Receiver thresholds — differential | §4 (\|D+ − D−\| > 200 mV over 0.8–2.5 V common mode) | `sim/diff-receiver-sensitivity/` | `20261227-161246-05bb446` (supersedes `20261117-013614-7cd74e7`; DUT is the committed post-layout extraction of `differential_receiver` on the klt 0.10.10 delivery) | **PASS** — 45/45 corners at each of the 0.8 V, 1.65 V and 2.5 V common-mode points on the extracted netlist; worst input-referred threshold −83 mV (`fs_125c_2.97v`, 2.5 V common mode; was −81 mV schematic). Schematic history: **PASS**, worst −81 mV (`20261008-193113-2e9f63e`, the issue #97 sizing fix; the earlier 30/45 failure at 2.5 V retained as history below) |
-| Receiver thresholds — single-ended D+ | §4 (VIH > 2.0 V, VIL < 0.8 V) | `sim/se-receiver-dp-thresholds/` | `20261228-174901-662bffd` (supersedes `20261117-004923-45b284d`; DUT is the committed extraction on the klt 0.10.10 delivery) | **PASS** 45/45 post-layout — trip point 1.190–1.497 V, output at the rail at both VIL and VIH at every corner. History: Earlier extraction **PASS** 45/45 post-layout — trip point 1.162–1.476 V across the grid, hard rail at both VIL and VIH at every corner. Schematic history: **PASS** 45/45 (`20260817-203631-a408cb6`) |
-| Receiver thresholds — single-ended D− | §4 (VIH > 2.0 V, VIL < 0.8 V) | `sim/se-receiver-dm-thresholds/` | `20261228-174901-662bffd` (supersedes `20261117-005048-45b284d`; DUT is the committed extraction on the klt 0.10.10 delivery) | **PASS** 45/45 post-layout — trip point 1.190–1.497 V, output at the rail at both VIL and VIH at every corner. History: Earlier extraction **PASS** 45/45 post-layout — trip point 1.162–1.476 V, hard rail at both VIL and VIH at every corner. Schematic history: **PASS** 45/45 (`20260817-203654-a408cb6`) |
+| D+ pull-up tolerance | §5 (1.5 kΩ ±5 %) | `sim/dplus-pullup-tolerance/` | `20261228-174901-662bffd` (supersedes `20261117-005250-45b284d`; DUT is the committed extraction on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. Across 45 worker corners, the best-code error was 0.02–2.84 % (worst `ss_125c_3.63v`), effective pull-up 1457.4–1529.5 Ω against 1425–1575 Ω, best trim code 25–31; `r_code0` spread 28.8 %. Each corner was trimmed independently. Fixed-per-die tolerance remains unconfirmed on this extraction. History: Earlier extraction **PASS** 45/45 post-layout — best-code error 0.08–2.29 % (worst `ss_125c_3.63v`), effective pull-up 1465.7–1527.8 Ω against 1425–1575 Ω, best trim code 25–31 across the grid; `r_code0` spread 28.5 % (harness integrity check now passes on the full grid). Schematic history: **PASS** 45/45 (`20260905-185112-6bfe679`, the flattened-netlist re-run of issue #56 / DR-0001) |
+| Receiver thresholds — differential | §4 (\|D+ − D−\| > 200 mV over 0.8–2.5 V common mode) | `sim/diff-receiver-sensitivity/` | `20261227-161246-05bb446` (supersedes `20261117-013614-7cd74e7`; DUT is the committed post-layout extraction of `differential_receiver` on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. **Mismatch unconfirmed** on the delivered DUT (`7e3e3bc5…`). The [first mismatch campaign](diff-receiver-mc/results/20261228-extracted-n100/summary.json) and the [split-offset repeat](diff-receiver-mc/results/20261228-extracted-n100-controls/summary.json) both measured the earlier `d308795d…` extraction. The deterministic worker sweep met the limit at 45/45 corners at each of 0.8, 1.65 and 2.5 V common mode, with a worst input-referred threshold of −83 mV (`fs_125c_2.97v`, 2.5 V common mode; was −81 mV schematic). Schematic history: **PASS**, worst −81 mV (`20261008-193113-2e9f63e`, the issue #97 sizing fix; the earlier 30/45 failure at 2.5 V retained as history below) |
+| Receiver thresholds — single-ended D+ | §4 (VIH > 2.0 V, VIL < 0.8 V) | `sim/se-receiver-dp-thresholds/` | `20261228-174901-662bffd` (supersedes `20261117-004923-45b284d`; DUT is the committed extraction on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. Across 45 worker corners, the trip point was 1.190–1.497 V and the output reached the rail at both VIL and VIH. History: Earlier extraction **PASS** 45/45 post-layout — trip point 1.162–1.476 V across the grid, hard rail at both VIL and VIH at every corner. Schematic history: **PASS** 45/45 (`20260817-203631-a408cb6`) |
+| Receiver thresholds — single-ended D− | §4 (VIH > 2.0 V, VIL < 0.8 V) | `sim/se-receiver-dm-thresholds/` | `20261228-174901-662bffd` (supersedes `20261117-005048-45b284d`; DUT is the committed extraction on the klt 0.10.10 delivery) | **Unconfirmed** at the repository PDK pin. Across 45 worker corners, the trip point was 1.190–1.497 V and the output reached the rail at both VIL and VIH. History: Earlier extraction **PASS** 45/45 post-layout — trip point 1.162–1.476 V, hard rail at both VIL and VIH at every corner. Schematic history: **PASS** 45/45 (`20260817-203654-a408cb6`) |
 | RX receiver-output delay and skew (single-ended pair and differential receiver) | No §6/§8.2 numeric limit: engineering data for DR-0003 gate 1 (`spec/decisions/0003-rx-bit-sampling-vs-clock-tolerance.md`, "DP/DM skew at the analog receiver outputs"), no spec limit | `sim/receiver-skew/` | `sim/receiver-skew/records/20261227-161029-05bb446.md` (supersedes `20261224-132401-f4194dc`; 45-corner batch run on the klt 0.10.10 delivery; DUT is `layout/analog/extracted/receivers_dut_extracted.spice`; the record embeds its skew summary) | **No pass/fail claimed** — engineering data, no spec limit; the record status is PASS on the functional checks only |
 | DRC / LVS | §8.2 layout hygiene | `layout/digital/`; `layout/analog/` | Digital [DRC](../verification/records/digital-drc/records/20261226-153844-8fde82ed.md) and [LVS](../verification/records/digital-lvs/records/20261226-153121-8fde82ed.md). Analog [delivery](../verification/records/analog-layout/records/20261226-063502-39be4407.md), [DRC](../verification/records/analog-drc/records/20261226-063503-39be4407.md), [LVS](../verification/records/analog-lvs/records/20261226-063500-39be4407.md) and [ERC](../verification/records/analog-erc/records/20261226-063501-39be4407.md) | Digital DRC found zero violations and LVS matched. All five analog streams reproduced at klt 0.10.10 with all 67 nets routed, zero DRC violations and zero LVS errors. LVS pairs poly resistors by topology alone. Supply ERC found zero issues. T1 items `4.analog` and `11.analog` are met, the latter for structural power delivery. The analog DRC citations (#246), driver jitter limit (#249) and per-block PEX reports remain open. See [layout history](../layout/analog/HISTORY.md) for earlier failures. |
 
@@ -132,7 +143,7 @@ signal-quality row that aggregates them) failed in the first record,
 output stage and predriver in `design/differential_driver.sch`. The old
 record stays as the evidence of the 60/30 µm design.
 
-**Post-layout status of the driver §6 rows.** On the extraction of the
+**Driver §6 history through the 0.9.2 extraction.** On the extraction of the
 first routed layout (2026-11-17, issue #51) the same four rows **failed** —
 rise/fall 27.7–33.0 ns against the 4–20 ns limits at all 45 corners, rise
 crossover above 2.0 V at 15 corners and fall crossover below 1.3 V at 14
@@ -154,7 +165,7 @@ below the ceiling, the widest rise/fall ratio 0.048 inside its bound.
 
 ## Driver §6 rows — failure history and the fix (issue #96)
 
-**Current result** (`20261015-104027-d109790`, supersedes
+**Schematic result** (`20261015-104027-d109790`, supersedes
 `20260817-203552-a408cb6`): 45/45 corners pass every §6 row, taken through
 `klt sim` on the Spot batch fleet (ngspice-46). Rise 4.09–8.78 ns, fall
 4.13–8.76 ns, `t_rise/t_fall` 0.944–1.086, crossover 1.405–1.883 V, overshoot
@@ -193,9 +204,9 @@ corners of the matrix.
 `fs_-40c_2.97v` (1.2968 V), the same asymmetry seen as a crossing below
 mid-rail.
 
-### Differential receiver at 2.5 V common mode (was 30/45 corners; now 45/45)
+### Schematic differential receiver at 2.5 V common mode (issue #97)
 
-**Current result** (`20261008-193113-2e9f63e`, supersedes
+**Schematic result** (`20261008-193113-2e9f63e`, supersedes
 `20260817-203852-5a963e7`, issue #97): all three common-mode points pass at
 45/45 corners, against the unchanged ±200 mV requirement. Input-referred
 threshold: −31.5…−14.5 mV at 0.8 V, −34.9…−16.1 mV at 1.65 V, −81.0…−18.5 mV
@@ -268,6 +279,14 @@ evidence already exists and is not re-derived here:
 | NRZI encode/decode, bit stuffing/destuffing, codec loopback | `verification/records/bit-codec-functional/records/20260816-074908-4e92fcc.md` |
 | SYNC detection, EOP detection, line-state decode, top-level UTMI wrapper | `verification/records/utmi-framing-functional/records/20260817-184228-72de176.md` |
 
+**Open §7 failure.** The receiver corrupts 64-byte packets with an
+independent host at ±2500 ppm relative to a nominal device clock. All 48
+cases at those offsets and length failed across eight start phases and three
+payload patterns. The §7 tolerance remains ±2500 ppm pending an end-to-end
+demonstration of correct reception.
+[Failure tracker #604](https://github.com/2AMLogic/gf180-usb2-phy/issues/604) ·
+[Independent-host matrix](../verification/records/utmi-framing-functional/artifacts/20261008-210900-2875d57/usb-rx-clock-tolerance-matrix.json)
+
 Gate-level PVT timing closure of that logic across the same §8.1 grid is
 **not** covered: STA exists at three liberty corners only (see the
 netlist-provenance note above). The SDF-annotated gate-level replay exists for
@@ -275,19 +294,33 @@ the slow and nominal corners only. The [slow SDF replay](../verification/records
 passed 116/116 with partial annotation as a functional check. §8.2 does
 not require it, so it is noted here as a known gap rather than claimed.
 
-## Reproducing any row
+## Reproducing the post-layout sweeps
+
+Use a worker with the pinned gf180mcuD installation and record its executed
+open_pdks revision and model provenance. The harness defaults to the
+schematic DUT. Select the delivered extraction explicitly for each bench.
 
 ```bash
-python3 sim/run_corners.py --check-env          # ngspice + gf180mcu PDK present?
-export KLT_SIM_BACKEND=batch                    # full grids require batch or remote
-python3 sim/run_corners.py driver-signal-quality        # mints a new record
-python3 sim/run_corners.py dplus-pullup-tolerance
-python3 sim/run_corners.py diff-receiver-sensitivity
-python3 sim/run_corners.py se-receiver-dp-thresholds
-python3 sim/run_corners.py se-receiver-dm-thresholds
-python3 sim/run_corners.py driver-jitter
-python3 sim/dplus-pullup-tolerance/analyze_fixed_trim.py   # reads recorded logs
+python3 sim/run_corners.py --check-env
+export KLT_SIM_BACKEND=batch
+extracted=layout/analog/extracted
+for bench in driver-signal-quality driver-jitter driver-disabled-leakage; do
+  python3 sim/run_corners.py "$bench" --dut "$extracted/differential_driver_parasitic_reordered.spice"
+done
+python3 sim/run_corners.py diff-receiver-sensitivity --dut "$extracted/differential_receiver_parasitic_reordered.spice"
+python3 sim/run_corners.py se-receiver-dp-thresholds --dut "$extracted/se_receiver_dp_parasitic_reordered.spice"
+python3 sim/run_corners.py se-receiver-dm-thresholds --dut "$extracted/se_receiver_dm_parasitic_reordered.spice"
+python3 sim/run_corners.py dplus-pullup-tolerance --dut "$extracted/dplus_pullup_parasitic_reordered.spice"
+python3 sim/run_corners.py shared-pad-bus --dut "$extracted/shared_pad_dut_extracted.spice"
+python3 sim/run_corners.py receiver-skew --dut "$extracted/receivers_dut_extracted.spice"
 ```
 
-Each invocation writes a **new** record; nothing above is ever edited in place
-(see `sim/README.md`, "Append-only rule").
+Each sweep writes a new record. When superseding a result, pass
+`--supersedes` with the record ID from that experiment. To assess the
+fixed-per-die trim, restore the selected pull-up record's 45 corner logs
+from its artifact manifest under their recorded names, then run
+`python3 sim/dplus-pullup-tolerance/analyze_fixed_trim.py <record-id>`.
+The full resistance tables are needed to hold one code per process corner
+across temperature and supply. For receiver mismatch, use the separate
+[Monte Carlo campaign](diff-receiver-mc/README.md#run-fleet-only) on the
+delivered extraction.

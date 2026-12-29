@@ -4,7 +4,13 @@ Substantiates `spec/usb2-device-phy.md` §5 (D+ pull-up: 1.5 kΩ nominal, ±5 %
 tolerance across the full PVT envelope) and the §8.2 row "D+ pull-up
 tolerance". See `sim/spec-coverage.md` for how this fits the rest of §8.2.
 
-## Two questions, not one
+On the delivered 0.10.10 extraction, tolerance with one code held per die
+is **unconfirmed**. The [December 28 worker sweep](records/20261228-174901-662bffd.md)
+measured a best-code error of up to 2.84 % with the code chosen separately
+at each corner, using open_pdks `f6eeac7d`. Confirmation requires a
+fixed-code analysis on the delivered DUT at the repository pin `c6d73a35`.
+
+## Schematic fixed-code analysis
 
 The corner runner can only ask a **per-corner** question, because each PVT
 point is an independent simulation:
@@ -36,7 +42,7 @@ EVIDENCE` -- it does not report PASS or FAIL on a partial record. (Exit codes:
 0 PASS, 1 FAIL, 2 incomplete.) Both committed records cover all 45 corners.
 
 ```
-$ python3 sim/dplus-pullup-tolerance/analyze_fixed_trim.py
+$ python3 sim/dplus-pullup-tolerance/analyze_fixed_trim.py 20260817-203609-a408cb6
 record   : 20260817-203609-a408cb6
 corners  : 45 of 45 required corner(s) usable under sim/dplus-pullup-tolerance/corners/20260817-203609-a408cb6/
 criterion: one trim code chosen at 27 °C / 3.30 V, held across
@@ -53,7 +59,7 @@ tt           19      1486.6      1473.8      1506.7      1.74  PASS
 Overall: PASS -- a single per-die trim code holds ±5 % over the temperature and supply axes of spec §8.1.
 ```
 
-So the row passes on both readings, with roughly 3 % of margin against the ±5 %
+The schematic passes on both readings, with roughly 3 % of margin against the ±5 %
 window on the stricter one.
 
 ## What the numbers imply about the design

@@ -165,11 +165,11 @@
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:d9d52a1c74998defa4dd603ee4d31196eb08833da2a4f3e3342f31acce9e0b9e"
+      "content_hash": "sha256:cb2d378d6b93a6b354eaf954da137e098a111878c6f21ac6276666b42cb46570"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
-      "content_hash": "sha256:241b347f7b48d6f77390e2be94ebd0e560e3a1ff3b0c15712b12aa23ade29d01"
+      "content_hash": "sha256:eb236d0a3068d6edd2846f43624bba53c1fb8aea6eacf3258fa1b0750bc49e71"
     },
     "11.analog": [
       {

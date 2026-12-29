@@ -42,15 +42,18 @@ three unmet rows are all analog:
 
 What has landed since the 2026-11-15 edition of this file:
 
-- **Analog post-layout PVT exists for all five blocks.** The eight analog PVT
+- **Analog post-layout PVT exists for all five blocks.** The original eight analog PVT
   experiments indexed in `sim/spec-coverage.md` were re-run over the
   45-corner matrix on extracted netlists (#51, #53, both closed 2026-12-07).
-  The receivers and the D+ pull-up pass. The driver's rise time, fall time
-  and crossover failed on its first routed layout and pass 45/45 on the
-  re-routed stream (#484;
-  `sim/driver-signal-quality/records/20261207-010219-330eed6.md`). No limit was
-  relaxed. `sim/spec-coverage.md` carries the per-row numbers. Of the two
-  receiver Monte Carlo campaigns (`sim/diff-receiver-mc/`,
+  The first routed driver failed its rise/fall and crossover limits. The
+  re-routed driver met them on the December 7 worker sweep (#484). On the
+  0.10.10 extraction, the §4 receiver, §5 pull-up and §6 driver results
+  are **unconfirmed at the repository PDK pin**. The nine deterministic
+  campaigns ran on open_pdks `f6eeac7d`. Confirmation requires reruns at
+  `c6d73a35`, including the fixed-per-die trim check for the pull-up.
+  [Per-row results](../sim/spec-coverage.md)
+
+  Of the two receiver Monte Carlo campaigns (`sim/diff-receiver-mc/`,
   `sim/se-receiver-mc/`), the differential one has a post-layout repeat
   (#579, closed 2026-12-28) with all four variants at N=100 on the 0.9.2
   extraction, graded with the schema-2 campaign grader
@@ -143,8 +146,10 @@ receiver ruling).
   direction selected, not ratified. The operator selected
   transition-resynchronized oversampling; the record carries a phase-error
   model, leading candidates for sample rate and clock source, and six gates
-  before any RTL. Gate 1 is open: the rate is selected only if the phase
-  budget closes at a candidate rate with the receiver skew and synchronizer
+  before any RTL. [Issue #604](https://github.com/2AMLogic/gf180-usb2-phy/issues/604)
+  tracks the open §7 failure. At +2500 and −2500 ppm the current RX
+  failed 64-byte packets at every tested phase. Gate 1 is open. Rate
+  selection requires a phase budget that closes with the receiver skew and synchronizer
   bounds in it. No RTL follows until all six close. Gate 1's phase-error
   budget is now a checked script (#572). It times `RXD` from the D+/D−
   differential crossover. Across the 0.10.10 receiver-only edge and crossover

@@ -30,15 +30,16 @@ DRC-clean GDS under `layout/analog/` (issues #251 and #252), and
 transistor-level LVS matches all five with zero errors and supply ERC found
 zero issues on the December 26 delivery (#538). The frozen T1 grade for
 structural power delivery (`11.analog`, `met`) cites the driver ERC and LVS
-reports (§5). The December 7 driver sweep passed Rows A–D on the #484
-re-route. The December 26 delivery changed every analog extracted netlist.
+reports (§5). The December 7 driver sweep met Rows A–D on the #484
+re-route in the worker environment. The December 26 delivery changed every
+analog extracted netlist.
 All nine extracted-DUT experiments now have 45-corner results on this
 delivery (Row N). Differential sensitivity, shared-pad ownership and
 receiver skew ran December 27. Driver signal quality at 50 pF, jitter,
 disabled leakage, both single-ended thresholds and best-code pull-up
 tolerance ran December 28. The workers reported open_pdks `f6eeac7d`
-for these results. The repository pins `c6d73a35`, and worker model hashes
-are unavailable. [Coverage index](../../sim/spec-coverage.md)
+for these results. Post-layout compliance with §§4–6 is unconfirmed until
+reruns on the repository pin, `c6d73a35`. [Coverage index](../../sim/spec-coverage.md)
 Issue #246 will publish the T1 DRC citations for the
 four-block inventory after the receiver merge (#462). §5 gives the
 per-block state.
@@ -313,7 +314,7 @@ times is EOP; SE0 held for ≥ 2.5 µs is a bus reset.
 
 A trimmed 1.5 kΩ pull-up from `VPU_REG` to D+, enabled by `pu_en`. The trim
 is a 5-bit ladder (`pu_trim[4:0]`, ~3.2 % per step). Untrimmed, the resistor
-spans 1722–2572 Ω across the 45-corner grid — nowhere near ±5 %. With **one
+spans 1722–2572 Ω across the schematic 45-corner grid — nowhere near ±5 %. With **one
 code chosen per die at 27 °C / 3.30 V and then held fixed** across that
 die's whole temperature and supply range, every process corner lands within
 1472–1530 Ω, inside the ratified 1425–1575 Ω window, worst-case error 2.01 %.
@@ -341,22 +342,23 @@ The [coverage index](../../sim/spec-coverage.md) identifies the DUT for
 each measurement. The min, typ and max columns give schematic results for
 the electrical rows. The verdict column identifies the extraction used for
 each post-layout result. The November 17 and December 7 results establish
-the history through klt 0.9.2. The December 27 and 28 runs use the new 0.10.10
-delivery.
+the history through klt 0.9.2. For the 0.10.10 delivery, the December 27
+and 28 values describe workers at open_pdks `f6eeac7d`. The post-layout
+electrical verdicts at `c6d73a35` are unconfirmed.
 
 | # | Parameter | Min | Typ (`tt`/27 °C/3.30 V) | Max | Ratified limit | Binding corner | Citation | Verdict at 3.3 V | Verdict at 5.0 V analog rail |
 |---|---|---|---|---|---|---|---|---|---|
-| A | Driver rise time, 10–90 % into 50 pF | 4.09 ns | 5.90 ns | 8.78 ns | 4–20 ns (spec §6) | max: `ss`/125 °C/2.97 V; min: `ff`/−40 °C/3.63 V | `sim/driver-signal-quality/`, record `20261015-104027-d109790` (supersedes `20260817-203552-a408cb6`) | **Met** 45/45. Thinnest margin is the fast corner, 2.3 % above the 4 ns floor; the slow end has a factor of 2.3. The earlier record had 3 corners over 20 ns. **Post-layout, #484 routing (extracted DUT of the stream re-routed in issue #484, record `20261207-010219-330eed6`, supersedes `20261117-005434-45b284d`): Met** — rise 10.11–14.69 ns at all 45 corners (limits 4–20 ns). **History, earlier routing (record `20261117-005434-45b284d`): Unmet** — rise 27.7–32.1 ns at all 45 corners, from that stream's output-path Metal1 series resistance (~250 Ω into the 50 pF load), not the devices. **Post-layout, 0.10.10 delivery (record `20261228-174901-662bffd`): Met** — rise 10.10–14.68 ns, 45/45. | **Unmet/TBD — no analog record above 3.63 V** (§2.5) |
-| B | Driver fall time, 10–90 % into 50 pF | 4.13 ns | 5.86 ns | 8.76 ns | 4–20 ns (spec §6) | same as Row A | same, record `20261015-104027-d109790` | **Met** 45/45. **Post-layout, #484 routing (record `20261207-010219-330eed6`): Met** — fall 9.92–14.52 ns at all 45 corners. **History, earlier routing (record `20261117-005434-45b284d`): Unmet** — fall 28.5–33.0 ns at all 45 corners, same root cause as Row A. **Post-layout, 0.10.10 delivery (record `20261228-174901-662bffd`): Met** — fall 9.93–14.53 ns, 45/45. | **Unmet/TBD — no record above 3.63 V** |
-| C | Rise/fall matching, `t_rise`/`t_fall` | 0.944 | 1.006 | 1.086 | within 10 % of each other, i.e. 0.90–1.10 (spec §6) | min: `sf`/125 °C/2.97 V; max: `fs`/−40 °C/2.97 V | same | **Met** 45/45 (issue #96). The earlier 36/45 failure was the 60/30 µm output pair's weak pull-up; the output stage is now 320 µm / 120 µm effective (P:N ≈ 2.7:1) with a larger predriver. **Post-layout, #484 routing (record `20261207-010219-330eed6`): Met** — ratio 0.984–1.052 at 45/45 (limits 0.90–1.10). **Earlier routing (record `20261117-005434-45b284d`): Met** — ratio 0.963–0.983. **Post-layout, 0.10.10 delivery (record `20261228-174901-662bffd`): Met** — ratio 0.982–1.050, 45/45. | **Unmet/TBD — no record above 3.63 V** |
-| D | Output crossover voltage | 1.405 V | 1.633 V | 1.883 V | 1.3–2.0 V (spec §6) | min: `fs`/−40 °C/2.97 V; max: `sf`/−40 °C/3.63 V | same | **Met** 45/45 (issue #96). The earlier two sub-1.3 V corners (`fs`, 2.97 V) now sit at 1.405 V and above. **Post-layout, #484 routing (record `20261207-010219-330eed6`): Met** — rise crossover 1.414–1.817 V and fall crossover 1.449–1.852 V at 45/45 (limits 1.3–2.0 V). **History, earlier routing (record `20261117-005434-45b284d`): Unmet at 29/45 corners** — rise crossing up to 2.090 V (15 corners above the 2.0 V ceiling), fall crossing down to 1.265 V (14 corners below the 1.3 V floor); same root cause as Row A. **Post-layout, 0.10.10 delivery (record `20261228-174901-662bffd`): Met** — rise crossover 1.425–1.824 V, fall 1.444–1.843 V, 45/45. | **Unmet/TBD — no record above 3.63 V** |
-| E | Differential receiver input-referred threshold, common mode 0.8 V / 1.65 V / 2.5 V | −31.5 / −34.9 / −81.0 mV | −22.3 / −24.8 / −30.2 mV | −14.5 / −16.1 / −18.5 mV | \|D+ − D−\| > 200 mV over 0.8–2.5 V common mode (spec §4) | worst: 2.5 V common-mode point, `fs_125c_2.97v` (−81 mV) | `sim/diff-receiver-sensitivity/`, record `20261008-193113-2e9f63e` (supersedes `20260817-203852-5a963e7`) | **Met.** **45/45** corners pass at each of the three common-mode points; worst threshold −81 mV against the ±200 mV limit. The earlier 30/45 failure at 2.5 V (K read as J) was the NMOS input pair's output floor (tail node, about V_cm − V_GS,n) sitting above the first buffer inverter's mid-rail trip point; the fix (issue #97) re-skews that inverter P-heavy so its trip point is about 0.65·VDD (2.13 V at tt/27 °C/3.3 V), at the OTA's balanced output level. A sizing change, not a topology change. **Post-layout (record `20261227-161246-05bb446`): Met** — 45/45 at all three common-mode points on the 0.10.10 extraction; worst −83 mV (`fs_125c_2.97v`, 2.5 V common mode). | **Met in simulation** at the stated rail; no change to the single-ended receivers |
-| F | D+ pull-up resistance, trimmed | 1472.4 Ω | 1486.6 Ω | 1530.1 Ω | 1.5 kΩ ±5 % = 1425–1575 Ω (spec §5) | worst: `ss`, code 26 (2.01 %) | `sim/dplus-pullup-tolerance/`, record `20260817-203609-a408cb6` (superseded by `20260905-185112-6bfe679`, the flattened-netlist re-run: same verdict, same trim codes, ≤ 0.01 Ω difference), plus `sim/dplus-pullup-tolerance/analyze_fixed_trim.py` over the same recorded logs | **Met**, and met under the *realistic* calibration model: **one trim code chosen per die at 27 °C / 3.30 V, then held fixed** across that die's whole temperature and supply grid, stays inside ±5 % for every process corner — worst 2.01 % (`ss`, code 26), best 1.38 % (`ff`, code 7). That is a stronger claim than a per-corner re-trim, which no production part could do. **Untrimmed** the same resistor spans 1722–2572 Ω across the grid, i.e. misses badly — so the trim ladder is a requirement, not a refinement, and it is exposed as `pu_trim[4:0]` (§2.2) for exactly that reason. **Post-layout (November 17 extraction, issue #51, record `20261117-005250-45b284d`): Met** — best-code error 0.08–2.29 % (worst `ss_125c_3.63v`), effective pull-up 1465.7–1527.8 Ω, 45/45. **Post-layout, 0.10.10 delivery (record `20261228-174901-662bffd`): Met with per-corner best code** — error 0.02–2.84 % (worst `ss_125c_3.63v`), 1457.4–1529.5 Ω, 45/45. The fixed-per-die trim analysis above was not re-run on this extraction. | **Unmet/TBD — no record above 3.63 V** |
+| A | Driver rise time, 10–90 % into 50 pF | 4.09 ns | 5.90 ns | 8.78 ns | 4–20 ns (spec §6) | max: `ss`/125 °C/2.97 V; min: `ff`/−40 °C/3.63 V | `sim/driver-signal-quality/`, record `20261015-104027-d109790` (supersedes `20260817-203552-a408cb6`) | **Met** 45/45. Thinnest margin is the fast corner, 2.3 % above the 4 ns floor; the slow end has a factor of 2.3. The earlier record had 3 corners over 20 ns. **Post-layout, #484 routing (extracted DUT of the stream re-routed in issue #484, record `20261207-010219-330eed6`, supersedes `20261117-005434-45b284d`): Met** — rise 10.11–14.69 ns at all 45 corners (limits 4–20 ns). **History, earlier routing (record `20261117-005434-45b284d`): Unmet** — rise 27.7–32.1 ns at all 45 corners, from that stream's output-path Metal1 series resistance (~250 Ω into the 50 pF load), not the devices. **Post-layout unconfirmed at the PDK pin.** The 0.10.10 worker sweep (`20261228-174901-662bffd`) measured rise 10.10–14.68 ns, 45/45. | **Unmet/TBD — no analog record above 3.63 V** (§2.5) |
+| B | Driver fall time, 10–90 % into 50 pF | 4.13 ns | 5.86 ns | 8.76 ns | 4–20 ns (spec §6) | same as Row A | same, record `20261015-104027-d109790` | **Met** 45/45. **Post-layout, #484 routing (record `20261207-010219-330eed6`): Met** — fall 9.92–14.52 ns at all 45 corners. **History, earlier routing (record `20261117-005434-45b284d`): Unmet** — fall 28.5–33.0 ns at all 45 corners, same root cause as Row A. **Post-layout unconfirmed at the PDK pin.** The 0.10.10 worker sweep (`20261228-174901-662bffd`) measured fall 9.93–14.53 ns, 45/45. | **Unmet/TBD — no record above 3.63 V** |
+| C | Rise/fall matching, `t_rise`/`t_fall` | 0.944 | 1.006 | 1.086 | within 10 % of each other, i.e. 0.90–1.10 (spec §6) | min: `sf`/125 °C/2.97 V; max: `fs`/−40 °C/2.97 V | same | **Met** 45/45 (issue #96). The earlier 36/45 failure was the 60/30 µm output pair's weak pull-up; the output stage is now 320 µm / 120 µm effective (P:N ≈ 2.7:1) with a larger predriver. **Post-layout, #484 routing (record `20261207-010219-330eed6`): Met** — ratio 0.984–1.052 at 45/45 (limits 0.90–1.10). **Earlier routing (record `20261117-005434-45b284d`): Met** — ratio 0.963–0.983. **Post-layout unconfirmed at the PDK pin.** The 0.10.10 worker sweep (`20261228-174901-662bffd`) measured ratio 0.982–1.050, 45/45. | **Unmet/TBD — no record above 3.63 V** |
+| D | Output crossover voltage | 1.405 V | 1.633 V | 1.883 V | 1.3–2.0 V (spec §6) | min: `fs`/−40 °C/2.97 V; max: `sf`/−40 °C/3.63 V | same | **Met** 45/45 (issue #96). The earlier two sub-1.3 V corners (`fs`, 2.97 V) now sit at 1.405 V and above. **Post-layout, #484 routing (record `20261207-010219-330eed6`): Met** — rise crossover 1.414–1.817 V and fall crossover 1.449–1.852 V at 45/45 (limits 1.3–2.0 V). **History, earlier routing (record `20261117-005434-45b284d`): Unmet at 29/45 corners** — rise crossing up to 2.090 V (15 corners above the 2.0 V ceiling), fall crossing down to 1.265 V (14 corners below the 1.3 V floor); same root cause as Row A. **Post-layout unconfirmed at the PDK pin.** The 0.10.10 worker sweep (`20261228-174901-662bffd`) measured rise crossover 1.425–1.824 V, fall 1.444–1.843 V, 45/45. | **Unmet/TBD — no record above 3.63 V** |
+| E | Differential receiver input-referred threshold, common mode 0.8 V / 1.65 V / 2.5 V | −31.5 / −34.9 / −81.0 mV | −22.3 / −24.8 / −30.2 mV | −14.5 / −16.1 / −18.5 mV | \|D+ − D−\| > 200 mV over 0.8–2.5 V common mode (spec §4) | worst: 2.5 V common-mode point, `fs_125c_2.97v` (−81 mV) | `sim/diff-receiver-sensitivity/`, record `20261008-193113-2e9f63e` (supersedes `20260817-203852-5a963e7`) | **Met.** **45/45** corners pass at each of the three common-mode points; worst threshold −81 mV against the ±200 mV limit. The earlier 30/45 failure at 2.5 V (K read as J) was the NMOS input pair's output floor (tail node, about V_cm − V_GS,n) sitting above the first buffer inverter's mid-rail trip point; the fix (issue #97) re-skews that inverter P-heavy so its trip point is about 0.65·VDD (2.13 V at tt/27 °C/3.3 V), at the OTA's balanced output level. A sizing change, not a topology change. **Post-layout unconfirmed at the PDK pin and for mismatch on this extraction.** The deterministic worker sweep (`20261227-161246-05bb446`) covered all three common-mode points at 45/45 corners on DUT `7e3e3bc5…`. The mismatch campaigns measured `d308795d…`. Worst deterministic threshold was −83 mV (`fs_125c_2.97v`, 2.5 V common mode). | **Unconfirmed** at 5.0 V. The receiver sweep extends to 3.63 V. |
+| F | D+ pull-up resistance, trimmed | 1472.4 Ω | 1486.6 Ω | 1530.1 Ω | 1.5 kΩ ±5 % = 1425–1575 Ω (spec §5) | worst: `ss`, code 26 (2.01 %) | `sim/dplus-pullup-tolerance/`, record `20260817-203609-a408cb6` (superseded by `20260905-185112-6bfe679`, the flattened-netlist re-run: same verdict, same trim codes, ≤ 0.01 Ω difference), plus `sim/dplus-pullup-tolerance/analyze_fixed_trim.py` over the same recorded logs | **Met on the schematic** with **one trim code chosen per die at 27 °C / 3.30 V, then held fixed** across that die's whole temperature and supply grid, stays inside ±5 % for every process corner — worst 2.01 % (`ss`, code 26), best 1.38 % (`ff`, code 7). That is a stronger claim than a per-corner re-trim, which no production part could do. **Untrimmed** the same resistor spans 1722–2572 Ω across the grid, i.e. misses badly — so the trim ladder is a requirement, not a refinement, and it is exposed as `pu_trim[4:0]` (§2.2) for exactly that reason. **Post-layout (November 17 extraction, issue #51, record `20261117-005250-45b284d`): Met** — best-code error 0.08–2.29 % (worst `ss_125c_3.63v`), effective pull-up 1465.7–1527.8 Ω, 45/45. **Post-layout unconfirmed at the PDK pin and for fixed-per-die trim.** The 0.10.10 worker sweep (`20261228-174901-662bffd`) measured per-corner best-code error 0.02–2.84 % (worst `ss_125c_3.63v`), 1457.4–1529.5 Ω, 45/45. The 2.01 % fixed-code result above applies to the schematic. | **Unmet/TBD — no record above 3.63 V** |
 | G | Pull-up rail `VPU_REG` | 2.97 V | 3.30 V | 3.63 V | 3.0–3.6 V regulated (spec §5) | min: any 2.97 V corner | spec §5; §2.5 of this document | **Unmet at the low supply corner** if `VPU_REG` is tied to a 3.3 V ±10 % `VDDA`, as §2.5 proposes: 2.97 V is below the ratified 3.00 V floor, and 3.63 V is above the 3.60 V ceiling. A regulation element, or a tighter supply spec from the harness, is required. Stated rather than rounded. | **Unmet** — a 5.0 V rail is further outside the window, not closer to it |
-| H | Single-ended receiver threshold (D+ and D−, identical circuits) | 1.203 V | 1.355 V | 1.506 V | VIH > 2.0 V, VIL < 0.8 V (spec §4) — i.e. the trip point must lie between them | min: `ff`/125 °C/2.97 V; max: `ss`/−40 °C/3.63 V | `sim/se-receiver-dp-thresholds/` record `20260817-203631-a408cb6`; `sim/se-receiver-dm-thresholds/` record `20260817-203654-a408cb6` | **Met 45/45** on both receivers. Output is a hard rail at both VIL and VIH at every corner. **Post-layout (November 17 extractions, issue #51, records `20261117-004923-45b284d` / `20261117-005048-45b284d`): Met** — trip point 1.162–1.476 V across the grid on both receivers, hard rail at both VIL and VIH at every corner. **Post-layout, 0.10.10 delivery (records `20261228-174901-662bffd` in both threshold benches): Met** — trip point 1.190–1.497 V, 45/45. | **Unmet/TBD — no record above 3.63 V** |
+| H | Single-ended receiver threshold (D+ and D−, identical circuits) | 1.203 V | 1.355 V | 1.506 V | VIH > 2.0 V, VIL < 0.8 V (spec §4) — i.e. the trip point must lie between them | min: `ff`/125 °C/2.97 V; max: `ss`/−40 °C/3.63 V | `sim/se-receiver-dp-thresholds/` record `20260817-203631-a408cb6`; `sim/se-receiver-dm-thresholds/` record `20260817-203654-a408cb6` | **Met 45/45** on both receivers. Output is a hard rail at both VIL and VIH at every corner. **Post-layout (November 17 extractions, issue #51, records `20261117-004923-45b284d` / `20261117-005048-45b284d`): Met** — trip point 1.162–1.476 V across the grid on both receivers, hard rail at both VIL and VIH at every corner. **Post-layout unconfirmed at the PDK pin.** Both 0.10.10 worker sweeps (`20261228-174901-662bffd`) measured a trip point of 1.190–1.497 V, 45/45. | **Unmet/TBD — no record above 3.63 V** |
 | I | Digital section maximum clock frequency (`fmax`) | — | 44.19 MHz @ `tt_025C_1v80` | — | must exceed the 12 MHz UTMI interface clock (spec §3) | worst setup slack 26.9299 ns @ `ss_125C_1v62`; worst hold 0.41212 ns @ `ff_n40C_5v50` | `verification/records/place-and-route/records/20261226-054917-a284deb5.md` | **Met** — 3.7× the required rate, 0 setup / 0 hold / 0 antenna / 0 router-DRC violations. | **Met.** Uniquely among these rows: the standard-cell library `gf180mcu_fd_sc_mcu9t5v0` is a 5 V-capable library and the P&R run's own multi-corner STA covers `4v50`/`5v00`/`5v50` as well as `3v00`/`3v30`/`3v60`. Every one of the 15 corners is positive on setup and hold. At `tt_025C_3v30`: 74.6169 ns setup / 0.96867 ns hold. At `tt_025C_5v00`: 77.4321 ns setup / 0.66214 ns hold. |
 | J | Driver propagation delay and data-dependent jitter | 3.02 ns | 3.94 ns | 5.50 ns | **none** — spec §8.2 records that this repo has no confirmed numeric USB 2.0 source-jitter limits from the physical specification text and forbids inventing them | min: `ff`/−40 °C/3.63 V; max: `ss`/125 °C/2.97 V | `sim/driver-jitter/`, record `20261015-104027-d109790` (supersedes `20260817-203915-5a963e7`) | **No pass/fail claimed, by design.** Corner-to-corner propagation-delay spread is 2.48 ns. Data-dependent jitter within one corner, over an 18-bit 12 Mbps pattern with run lengths 1,1,2,1,3,1,6,1,2, is ≤ 0.26 ps peak-to-peak consecutive-transition and ≤ 0.16 ps against the ideal bit grid — ~3 × 10⁻⁶ UI at an 83.33 ns bit time, i.e. at the transient solver's own resolution floor. Read as "below the noise of this measurement". **Post-layout, #484 routing (record `20261207-010219-330eed6`, supersedes `20261117-010413-45b284d`): no pass/fail claimed, same basis** — propagation delay 4.51–6.74 ns, data-dependent jitter 3.3–16.7 ps peak-to-peak against the bit grid, 6.1–32.3 ps consecutive-transition. The earlier routing's 12.38–14.51 ns delay and 350–456 ps jitter (record `20261117-010413-45b284d`) were measured on its slowed edges; the schematic-era sub-ps figures sat at the solver's resolution floor and are not comparable to either. **Post-layout, 0.10.10 delivery (record `20261228-174900-662bffd`): no pass/fail claimed** — delay 4.52–6.75 ns, jitter 6.6–17.2 ps peak-to-peak against the bit grid, 12.8–33.2 ps consecutive-transition. | **Unmet/TBD — no record above 3.63 V** |
-| K | Digital UTMI logic functional correctness | — | — | — | spec §11: bit-exact against NRZI / bit-stuffing / SYNC / EOP / line-state behaviour, by cocotb testbench | n/a | `verification/records/bit-codec-functional/` (record `20260817-212707-6c7f7ff`), `verification/records/utmi-framing-functional/` (record `20260818-025302-ea10f21`) | **Met.** Bit-exact against an independently-written Python golden model, plus TX→wire→RX loopback including the trailing-stuff-bit case, back-to-back packets at minimum gap, and a malformed-SYNC case that must never assert `RxActive`/`RxValid`. | Rail-independent (a functional claim, not an electrical one) |
+| K | Digital UTMI logic functional correctness | — | — | — | spec §11: bit-exact against NRZI / bit-stuffing / SYNC / EOP / line-state behaviour, by cocotb testbench | n/a | `verification/records/bit-codec-functional/` (record `20260817-212707-6c7f7ff`), `verification/records/utmi-framing-functional/` (record `20260818-025302-ea10f21`) | **Met for the listed §11 tests.** The independent-clock §7 failure remains open ([#604](https://github.com/2AMLogic/gf180-usb2-phy/issues/604)). Bit-exact against an independently-written Python golden model, plus TX→wire→RX loopback including the trailing-stuff-bit case, back-to-back packets at minimum gap, and a malformed-SYNC case that must never assert `RxActive`/`RxValid`. | Rail-independent (a functional claim, not an electrical one) |
 | L | DRC | — | 0 violations | — | spec §11: clean before signoff | n/a | `verification/records/digital-drc/records/20261226-153844-8fde82ed.md` | **Met for the digital half** — `klt drc --deck gf180mcu` reports `status: "clean"`, `violation_count: 0` against `layout/digital/usb_utmi_phy.gds`. **Unmet for the analog half.** All five blocks reproduced at klt 0.10.10 (delivery `20261226-063502-39be4407`). The [standalone DRC record](../../verification/records/analog-drc/records/20261226-063503-39be4407.md) reports zero violations per stream. The deck checked 58 rules and skipped 70 on the driver and pull-up, and checked 59 and skipped 69 on each receiver. The frozen T1 report grades `3.analog` **unmet** (`no_evidence`). After the receiver merge (#462), issue #246 will cite a report for each of the four resulting blocks in the manifest and publish its coverage. See §5. | Rail-independent |
 | M | LVS | — | match, 0 errors | — | spec §11: clean before signoff | n/a | `verification/records/digital-lvs/records/20261226-153121-8fde82ed.md` | **Met for the digital half.** The routed GDS matches its as-built netlist. The deliberately broken control produces a topology error. **Met for the analog half too, as measured** — transistor-level `klt lvs` of all five committed streams against their `design/netlist/*.spice` references reads `status: "match"` with `error_count: 0` on every block, with every device, net and pin paired: `differential_driver` 40/40 devices, 22/22 nets, 7/7 pins; `differential_receiver` 11/11, 10/10, 5/5; `dplus_pullup` 78/78, 21/21, 9/9; `se_receiver_dm` and `se_receiver_dp` 13/13, 10/10, 4/4. `scripts/analog_lvs.py` exits 0, and no compare-relaxing option is set (`ignore_mos_bulk: false`, no `parameter_tolerance`, no `compare_parameters`, no flattening). The [December 26 record](../../verification/records/analog-lvs/records/20261226-063500-39be4407.md) binds the five reports cited by T1 item `4.analog`. The December 2 record (`20261202-011329-21a492a7`) and the November 23 reports (`20261123-033612-661ffac1`) are the earlier measurements of the previous driver stream and agree on the other four. **Two limits the record states and this row does not paper over:** the poly resistors paired on *topology alone* — `R` is excluded as a `placeholder_value` and `L`/`W`/`A`/`P` as `secondary`, so no resistor dimension was compared and the DR-0010 trim-length deviation would not have surfaced here either way — and `power_connectivity.status` is `unchecked` on all five, because that check applies only to a `gate-level-verilog` reference. The separate supply ERC (#248; December 26 record `verification/records/analog-erc/records/20261226-063501-39be4407.md`) found zero issues on each block. T1 item `11.analog` grades structural power delivery using the driver’s December 26 ERC/LVS pair (§5). The earlier mismatches are kept as history rather than superseded by deletion: five on the pre-#346 streams (`verification/records/analog-lvs/records/20261113-151132-45afbeea4868.md`) and one on an older `differential_receiver` stream, 11 devices unmatched and 31 layout nets vs 10 reference (`verification/records/analog-layout/records/20261009-203500-7a8e831.md`). | Rail-independent |
 | N | Post-layout (extracted-parasitic) PVT simulation | — | — | — | spec §11 (implied by "verified by simulation" once a layout exists) | n/a | `verification/records/post-layout-pvt/records/20261226-084814-d4982817.md` (digital half only; three liberty corners, parasitics attached, regenerated layout of #586; supersedes the name-annotation-only `20260905-182000-80d4593.md`) | **Partial.** The digital STA record covers three liberty corners on the #586 layout. The December 27 and 28 analog runs cover all nine extracted-DUT experiments on the new extraction. `klt pex` evidence is still absent. | Same |
@@ -368,17 +370,17 @@ December 28 driver, single-ended threshold and pull-up records cited in the
 table.
 
 - [Differential sensitivity](../../sim/diff-receiver-sensitivity/records/20261227-161246-05bb446.md)
-  passed at all three common-mode points (Row E).
+  measured the deterministic threshold at all three common-mode points on the worker (Row E).
 - [Shared-pad ownership](../../sim/shared-pad-bus/records/20261227-161030-05bb446.md)
   and [receiver skew](../../sim/receiver-skew/records/20261227-161029-05bb446.md)
   passed their functional checks and supply engineering data for DR-0004
   and DR-0003 respectively.
 
 The December 27 batch workers reported open_pdks `f6eeac7d` against the submitting
-host's `c6d73a35`. The records flag the mismatch and lack worker model
-hashes. The December 28 workers also ran open_pdks `f6eeac7d`, not the pinned
-`c6d73a35`. The [coverage index](../../sim/spec-coverage.md) gives the
-earlier results. The December 6 and 7 extraction
+host's `c6d73a35`. The differential sensitivity record also reports a
+model-library hash mismatch. On December 28 the submitter and workers all
+reported `f6eeac7d`. The [coverage index](../../sim/spec-coverage.md) gives
+each comparison and the earlier results. The December 6 and 7 extraction
 checks established equivalence for the November receiver and pull-up runs
 through the 0.9.2 delivery only. T1 item `7.analog` grades
 `unmet/no_evidence` pending a citable `klt pex` report for each block.
@@ -398,9 +400,10 @@ gave an apparent gain of 0.22–2.96 ns in worst setup slack. That run reported
 
 ### Summary of verdicts
 
-**Met:** Rows A, B, C, D in schematic simulation (issue #96) and post-layout
-on the re-routed driver (issue #484), E (as of issue #97), F
-(conditional on per-part trim), H, I (at both 3.3 V and 5.0 V), K, L
+Schematic simulation met rows A–D (issue #96), E (issue #97), F
+(with a trim code fixed per die), and H.
+
+Digital or physical verification met rows I (at both 3.3 V and 5.0 V), K, L
 (digital half), and M — digital half, and the analog half too **as
 measured**: transistor-level LVS reads `status: "match"` with `error_count:
 0` on all five blocks, subject to the two limits Row M states (the poly
@@ -416,9 +419,10 @@ disclose coverage. Issue #246 owns publication for the four blocks after #462.
 4–20 ns limit and crossover spanned 1.414–1.852 V against 1.3–2.0 V.
 The first routing failed Rows A, B and D because of output-path Metal1
 series resistance (27.7–33.0 ns edges, crossover outside the window at
-29/45 corners). On the 0.10.10 delivery, Row E passes and the driver,
-single-ended receivers and pull-up pass their December 28 sweeps: edges
-9.93–14.68 ns, crossover 1.425–1.843 V.
+29/45 corners). On the 0.10.10 delivery, the worker measured edges of
+9.93–14.68 ns and crossover of 1.425–1.843 V. Rows A–F and H await
+confirmation at the pinned PDK. Row E also lacks current-DUT mismatch
+coverage, and Row F lacks a fixed-per-die trim result on this extraction.
 
 Rows A, C and D needed a design change rather than a document change: a
 driver output-stage and predriver re-size (issue #96), re-measured at 45/45
@@ -442,13 +446,13 @@ L) and LVS-matched (Row M).
 (`layout/analog/plans/*.json`) and a committed, fully routed GDS under
 `layout/analog/`:
 
-| Block | GDS | Nets routed | DRC (`klt drc --deck gf180mcu`) | LVS (`klt lvs`) | ERC (supply) | Post-layout PVT (committed streams) |
+| Block | GDS | Nets routed | DRC (`klt drc --deck gf180mcu`) | LVS (`klt lvs`) | ERC (supply) | Post-layout PVT at the repository PDK pin |
 |---|---|---|---|---|---|---|
-| `differential_driver` | committed | 20 / 20 | **clean** (0) | **match** (0) | **clean** (0) | **Pass** 45/45 |
-| `differential_receiver` | committed | 8 / 8 | **clean** (0) | **match** (0) | **clean** (0) | **Pass** 45/45 (Row E) |
-| `se_receiver_dm` | committed | 9 / 9 | **clean** (0) | **match** (0) | **clean** (0) | **Pass** 45/45 |
-| `se_receiver_dp` | committed | 9 / 9 | **clean** (0) | **match** (0) | **clean** (0) | **Pass** 45/45 |
-| `dplus_pullup` | committed | 21 / 21 | **clean** (0) | **match** (0) | **clean** (0) | **Pass** 45/45 |
+| `differential_driver` | committed | 20 / 20 | **clean** (0) | **match** (0) | **clean** (0) | **Unconfirmed** (PDK) |
+| `differential_receiver` | committed | 8 / 8 | **clean** (0) | **match** (0) | **clean** (0) | **Unconfirmed** (PDK and mismatch, Row E) |
+| `se_receiver_dm` | committed | 9 / 9 | **clean** (0) | **match** (0) | **clean** (0) | **Unconfirmed** (PDK) |
+| `se_receiver_dp` | committed | 9 / 9 | **clean** (0) | **match** (0) | **clean** (0) | **Unconfirmed** (PDK) |
+| `dplus_pullup` | committed | 21 / 21 | **clean** (0) | **match** (0) | **clean** (0) | **Unconfirmed** (PDK and fixed trim, Row F) |
 
 The DRC column is the per-block result in `layout/analog/provenance.json`; the
 LVS column is `error_count: 0` with every device, net and pin paired, per Row M.
@@ -513,7 +517,7 @@ The driver’s December 26 ERC/LVS pair supplies the frozen `met` grade for stru
 power delivery (`11.analog`). All five current DRC reports disclose rule coverage (Row L).
 The frozen T1 report grades `3.analog` as `unmet` with reason `no_evidence`
 pending publication for the four-block inventory (#246, after #462).
-The December 27 differential receiver run passes Row E. Row N identifies
+The December 27 run supplies deterministic worker data for Row E. Row N identifies
 all nine completed analog campaigns and their worker PDK. The LVS record
 compared no resistor dimension and left `power_connectivity` `unchecked`.
 
@@ -545,8 +549,8 @@ there for its digital half. The five analog blocks are routed, DRC-clean
 under the checked rules, and LVS-matched. Supply ERC establishes structural
 power delivery, and #246 tracks publication of the four-block DRC evidence.
 The re-routed driver (issue #484, PR #542) met Rows A–D on the December 7
-extraction, and again on the 0.10.10 extraction. The analog half still needs DRC
-publication and `klt pex` evidence.
+extraction on the worker. The present extraction still needs pinned-PDK
+electrical verification, DRC publication and `klt pex` evidence.
 
 ---
 
@@ -594,10 +598,9 @@ plate for any point beyond bench ambient, since every simulated row spans
 4. **Differential receiver common-mode sweep (Row E).** Drive `DP`/`DM`
    externally with a controlled differential amplitude on a swept common
    mode from 0.8 V to 2.5 V and find the amplitude at which `DataIn`/
-   `RxValid` stop tracking. Row E now predicts clean behaviour over the whole
-   0.8–2.5 V range in simulation (worst extracted threshold −83 mV against ±200 mV);
-   measuring where the real part gives up is still the most useful number
-   this block can bring back from silicon.
+   `RxValid` stop tracking. The deterministic worker sweep sampled three
+   common-mode points and found a worst extracted threshold of −83 mV against ±200 mV.
+   The silicon sweep can establish the actual threshold and its variation.
 5. **Real enumeration against a real host (Rows K, and the system-level
    claim no simulation makes).** Attach the receptacle to a USB host with a
    minimal SIE driving the UTMI pins (an FPGA on the daughterboard), toggle
