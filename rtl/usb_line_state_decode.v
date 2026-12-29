@@ -9,12 +9,12 @@
 // (`RXD` in design/differential_receiver.sch) is NRZI/framing input, not a
 // LineState input; it is consumed by `usb_nrzi_decoder`, not here.
 //
-// Port names deliberately match the analog single-ended receiver cells'
-// own pin names, `RXDP`/`RXDM` (design/README.md, issue #29:
-// "se_receiver_dp.sch / se_receiver_dm.sch ... DP/RXDP vs DM/RXDM"),
-// lower-cased to match this repo's Verilog port-naming convention
-// elsewhere (`rst_n`, `line_bit`, ...): `rxdp` is the digital output of
-// the single-ended receiver on D+, `rxdm` the same for D-.
+// The two single-ended receiver instances use `design/se_receiver.sch`
+// with the same IN and OUT pins on both lines. On the D+ instance, DP
+// drives IN and OUT drives RXDP. On the D- instance, DM drives IN and
+// OUT drives RXDM. The Verilog ports `rxdp` and `rxdm` lowercase these
+// output names to match this directory's naming convention (see
+// design/README.md for the analog pin connections).
 //
 // Encoding (this module's own choice; spec #3/#4 name the four states but
 // not a numeric encoding). Full-speed device idle is D+ high / D- low

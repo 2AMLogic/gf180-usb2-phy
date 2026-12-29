@@ -27,7 +27,7 @@
     },
     {
       "path": "rtl/usb_line_state_decode.v",
-      "sha256": "sha256:c2d93d43d48ddaa2b620c3c0f11b06af74e89860fa3883f7b543955b46aa0d08"
+      "sha256": "sha256:b65a62348319ee7367165265c4be2c4b917bd5d1e9d7e56f2f15ce8f20babe49"
     },
     {
       "path": "rtl/usb_sync_detector.v",
@@ -35,7 +35,7 @@
     },
     {
       "path": "rtl/usb_utmi_phy.v",
-      "sha256": "sha256:a2ca900d03bcba658200f76f7c28f6163ca9f32790d01e5e1ee4345c586f7633"
+      "sha256": "sha256:638b4dcd670794674aa742963061a0d6bcfeb4c6e21fb911aeb26079b9445dad"
     }
   ],
   "rtl_vendored": [
