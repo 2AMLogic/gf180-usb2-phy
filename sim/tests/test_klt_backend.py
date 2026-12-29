@@ -1022,7 +1022,8 @@ class KltCliTests(_KltFixture):
                     self.assertEqual(Path(recorded["path"]), expected_pdk)
                     self.assertEqual(recorded["open_pdks_version"], "f6eeac7")
                     rendered = report.render_record(records[-1], self.tb.experiment)
-                    self.assertIn(f"open_pdks `f6eeac7` ({expected_pdk},", rendered)
+                    self.assertIn(f"- PDK: {other.variant} @ open_pdks `f6eeac7`\n", rendered)
+                    self.assertNotIn(str(expected_pdk), rendered)
 
     def test_request_transport_refuses_klt_pdk_root_before_launch(self):
         other = fake_pdk(self.root / "other" / self.pdk.variant)

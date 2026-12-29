@@ -534,7 +534,7 @@
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:c3f57dfe8a04e858a43c44444c4cc6193f3842a574a3e60ae21990cafd9eadc0"
+      "sha256": "sha256:bdcbb82b32d7d132547f267412b3d1e833ba76b33529e1936557d47c202ef53f"
     },
     {
       "path": "sim/tests/test_port_lint.py",
