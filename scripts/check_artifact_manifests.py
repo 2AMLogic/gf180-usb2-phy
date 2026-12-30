@@ -22,8 +22,8 @@ manifest is the fallback this repo forbids.
 
 The schema rules themselves (:func:`manifest_problems` and the constants it
 reads) live in ``sim/harness/evidence_store.py``, which applies them to what
-``klt artifact put`` wrote; this script imports them so the lint and the writer
-can never disagree (issue #528). Only the git-tree inspection and the
+``klt artifact put`` wrote; this script imports that module so the lint and the
+writer can never disagree (issue #528). Only the git-tree inspection and the
 no-committed-blob check live here.
 
 ``check`` is offline: it never contacts the broker, so CI needs none, and it
@@ -50,22 +50,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "sim" / "harness"))
 
-from evidence_store import (  # noqa: E402  (needs the path insert above)
-    ENV_BROKER,
-    EVIDENCE_ROOTS,
-    KIND,
-    OPTIONAL,
-    PRODUCER_FIELDS,
-    REQUIRED,
-    SCHEMA_VERSION,
-    SHA256_RE,
-    URI_RE,
-    canonical_name,
-    entry_problems,
-    manifest_problems,
-    repo_from_key,
-    uri_key,
-)
+import evidence_store  # noqa: E402  (needs the path insert above)
 
 MANIFEST_DIR = "manifests/artifacts/"
 MANIFEST_RE = re.compile(r"^manifests/artifacts/[A-Za-z0-9][A-Za-z0-9._-]*\.manifest\.json$")
@@ -132,7 +117,7 @@ def check(repo: str, rev: str) -> int:
         except (ValueError, UnicodeDecodeError) as exc:
             errors.append(f"{path}: not valid JSON: {exc}")
             continue
-        problems = manifest_problems(manifest)
+        problems = evidence_store.manifest_problems(manifest)
         errors += [f"{path}: {p}" for p in problems]
         if problems:
             continue
@@ -152,7 +137,7 @@ def check(repo: str, rev: str) -> int:
     print(f"OK: {manifests} manifest(s), {entries} entr{'y' if entries == 1 else 'ies'} "
           f"in {MANIFEST_DIR} of {rev}: schema valid, no stored bytes committed. "
           "Bytes NOT hash-verified here (no broker contact); run "
-          f"`klt artifact verify <manifest>` with ${ENV_BROKER} set.")
+          f"`klt artifact verify <manifest>` with ${evidence_store.ENV_BROKER} set.")
     return EXIT_OK
 
 
