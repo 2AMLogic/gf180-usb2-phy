@@ -71,6 +71,38 @@ class ReceiverSweepTests(unittest.TestCase):
         self.assertEqual(report["not_closing"], [c.key for c in b.CANDIDATES])
         self.assertIn("Opposing clock endpoints", b.render_markdown(report))
 
+    def test_replay_delay_accounts_for_both_margins_over_the_legal_range(self):
+        report = b.build_report(self.skew, b.terms(), None, None, "")
+        for cand in b.CANDIDATES:
+            margins = report["delay_margins"][cand.key]
+            self.assertEqual([row["d"] for row in margins], list(range(1, cand.ticks - cand.u + 1)))
+            self.assertLess(max(row["payload_count_ns"] for row in margins), 0)
+
+        cand = next(c for c in b.CANDIDATES if c.key == "12x-144mhz")
+        margins = {row["d"]: row for row in report["delay_margins"][cand.key]}
+        self.assertEqual(b.choose_d(cand, self.skew, b.terms()), 5)
+        row = next(row for row in report["budgets"] if row["candidate"]["key"] == cand.key)
+        self.assertEqual(row["d"], 5)
+        for delay, intended, payload, first_k in ((4, 6.71, -9.97, 6.91),
+                                                  (5, 4.88, -3.05, -0.03),
+                                                  (6, -2.05, -2.05, -6.98)):
+            self.assertAlmostEqual(margins[delay]["intended_strobe_ns"], intended, delta=0.005)
+            self.assertAlmostEqual(margins[delay]["payload_count_ns"], payload, delta=0.005)
+            self.assertAlmostEqual(margins[delay]["nominal_first_k_ns"], first_k, delta=0.005)
+
+    def test_144mhz_sync_uses_the_delay_from_the_payload_comparison(self):
+        # Keep the measured skew bound for choosing d, replay one measured corner.
+        corner = "ss_-40c_2.97v"
+        measured = self.skew.sweep
+        triples = {direction: times[:1] for direction, times in measured.se_triples[corner].items()}
+        fixture = replace(measured, rxd_windows={corner: measured.rxd_windows[corner]},
+                          se_triples={corner: triples})
+        cand = next(c for c in b.CANDIDATES if c.key == "12x-144mhz")
+        rows = sync.sweep(replace(self.skew, sweep=fixture), [cand], b.terms())
+        self.assertEqual([row["d"] for row in rows], [5] * 4)
+        late = rows[0]["late_falls"]  # H+, 18 classes miss at d=5, all 62 miss at d=4.
+        self.assertEqual((late["missed"], late["phase_classes"]), (18, 62))
+
     def test_one_late_payload_fall_inserts_a_j_strobe_with_legal_paired_spacing(self):
         # Replay the ordinary data path after lock. Take both receiver delays
         # from one measured 4 ns / 2.0 V stimulus at SS/-40 C/2.97 V.
@@ -247,6 +279,33 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(captures, [43, 44, 42])  # RXD, RXDP, RXDM on time
         self.assertIn(43, sync.run_strobes(32, captures[0] + 1, False, 3, 8))
         self.assertEqual(sync.se_code(43, "jk", dp=44, dm=42), 3)
+
+    def test_se_payload_intervals_use_the_table79_line_envelope_for_each_length(self):
+        runs = sync.se_run_intervals(b.terms())
+        self.assertEqual(runs[0], ("first", "jk", sync.UI - 25, sync.UI + 25))
+        self.assertCountEqual(runs[1:], [
+            ("data", direction, bits * sync.UI - Fraction("18.5"), bits * sync.UI + Fraction("18.5"))
+            for direction in ("jk", "kj") for bits in range(1, 8)])
+
+    def test_seven_bit_line_envelope_puts_se1_on_the_last_repeat(self):
+        corner = "tt_-40c_2.97v"
+        fall, rise = self.measured_triples(corner, "e4_x13")
+        _, _, receiver = next(b.clock_endpoints())  # H+, 96 MHz
+        tick = sync.UI / (8 * receiver)
+        spacing, phase = Fraction("601.75"), Fraction("0.36")
+        opening = tuple(ceil(v / tick - phase) for v in rise)
+        closing = tuple(ceil((spacing + v) / tick - phase) for v in fall)
+        self.assertEqual((opening, closing), ((0, 0, 1), (59, 59, 58)))
+        # Slip closing RXD and RXDP. Tick 59 still strobes and both SE inputs are high.
+        self.assertIn(59, sync.run_strobes(opening[0], closing[0] + 1, False, 3, 8))
+        self.assertEqual(sync.se_code(59, "jk", dp=closing[1] + 1, dm=closing[2]), 3)
+
+        run = ("data", "kj", 7 * sync.UI - Fraction("18.5"), 7 * sync.UI + Fraction("18.5"))
+        self.assertIn(run, sync.se_run_intervals(b.terms()))
+        self.assertLessEqual(run[2], spacing)
+        self.assertLessEqual(spacing, run[3])
+        replay = sync.exercise_se_strobes({corner: {"jk": [fall], "kj": [rise]}}, tick, 8, 3, [run])
+        self.assertEqual(replay["data"]["se1"], 1)
 
 
 if __name__ == "__main__":

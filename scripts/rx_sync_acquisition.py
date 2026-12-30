@@ -14,6 +14,7 @@ import argparse
 import json
 from collections import Counter
 from fractions import Fraction
+from functools import cache
 from itertools import groupby, pairwise, product
 from math import ceil, lcm
 from pathlib import Path
@@ -217,17 +218,23 @@ def on_time_captures(opening, closing, shortest, longest, one):
 SE_OUTCOMES = ("se0", "qualified_se0", "se1", "qualified_se0_any_tick")
 
 
-def exercise_se_strobes(triples, tick, n, d, source_ui, distortion, shift):
-    """Replay adjacent measured triples at one PVT on the RXD strobe schedule.
+def se_run_intervals(t):
+    """First-K and payload pad spacings in ns. Table 7-9 includes source drift."""
+    distortion = Fraction(str(t["first_bit_distortion_ns"].value))
+    consecutive = Fraction(str(t["tjr_consecutive_ns"].value))
+    runs = [("first", "jk", UI - distortion, UI + distortion)]
+    for bits in range(1, int(t["free_run_ui"].value) + 1):
+        nominal = bits * UI
+        for direction in ("jk", "kj"):
+            runs.append(("data", direction, nominal - consecutive, nominal + consecutive))
+    return runs
 
-    The first-K run is centered on the nominal UI +/- `distortion` and ends in
-    its confirmation strobe. Payload runs of one and seven bits, of either
-    level, span the source period +/- `shift`. The clock period is constant.
+
+def exercise_se_strobes(triples, tick, n, d, runs):
+    """Replay adjacent measured triples on a constant receiver clock.
+
     Each count is of (PVT, stimulus pair, run) cases that can reach the outcome.
     """
-    runs = [("first", "jk", UI - distortion, UI + distortion)]
-    runs += [("data", direction, bits * source_ui - shift, bits * source_ui + shift)
-             for bits, direction in product((1, 7), ("jk", "kj"))]
     values = [Fraction(str(v)) / tick for corner in triples.values()
               for times in corner.values() for triple in times for v in triple]
     values += [Fraction(v) / tick for run in runs for v in run[2:]]
@@ -263,6 +270,14 @@ def exercise_se_strobes(triples, tick, n, d, source_ui, distortion, shift):
 def sweep(skew, candidates, t):
     distortion = Fraction(str(t["first_bit_distortion_ns"].value))
     jitter = Fraction(str(t["s1_jitter_interval_ns"].value))
+    runs = se_run_intervals(t)
+
+    @cache
+    def se_strobes(tick, n, d):
+        # The line envelope includes the source clock. Endpoints with the
+        # same receiver tick and strobe schedule have identical SE replays.
+        return exercise_se_strobes(skew.sweep.se_triples, tick, n, d, runs)
+
     rows = []
     for candidate in candidates:
         n = candidate.ticks
@@ -279,9 +294,7 @@ def sweep(skew, candidates, t):
                 duty = Fraction(str(frac)) * (2 * tick + jitter)
             row = {"candidate": candidate.key, "d": d, "grid": grid, "ratio": str(source / receiver),
                    **se_capture_bounds(skew.sweep.bounds, tick, jitter + 2 * duty),
-                   "se_strobes": exercise_se_strobes(
-                       skew.sweep.se_triples, tick, n, d, UI / source, distortion,
-                       Fraction(str(t["tjr_consecutive_ns"].value)) - 2 * abs(UI / source - UI))}
+                   "se_strobes": se_strobes(tick, n, d)}
             # Longest consecutive interval in these words is two UI.
             # Reserve its source-frequency displacement inside TJR1.
             source_ui = UI / source

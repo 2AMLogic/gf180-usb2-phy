@@ -770,21 +770,42 @@ def budget_for(cand: Candidate, d: int, skew: Skew, t: dict[str, Term],
     )
 
 
+def endpoint_budgets(cand, d, skew, t, duty_allowance_ns):
+    return [{"grid": grid, **endpoint_budget(cand, d, skew, source, receiver, t, duty_allowance_ns)}
+            for grid, source, receiver in clock_endpoints()]
+
+
+def evaluate_delays(cand: Candidate, skew: Skew, t: dict[str, Term],
+                    duty_allowance_ns: float | None = None) -> tuple[int, list[dict]]:
+    """Choose the replay delay and report the tradeoff at every legal integer d."""
+    delays = range(1, cand.ticks - cand.u + 1)
+    if not skew.sweep:
+        # Reproduce #572's nominal intended-strobe choice, including its earlier-d tie break.
+        def nominal_clearance(d):
+            early, late, _ = intended_strobe_clearance(cand, d, skew, 1, t, duty_allowance_ns)
+            return min(early, late)
+
+        return max(delays, key=nominal_clearance), []
+
+    margins = []
+    for d in delays:
+        endpoints = endpoint_budgets(cand, d, skew, t, duty_allowance_ns)
+        intended = min(value for row in endpoints for value in row["intended_strobe"].values())
+        payload = min(value for row in endpoints for pattern in ("consecutive", "paired")
+                      for value in row[pattern].values())
+        _, late, _ = intended_strobe_clearance(cand, d, skew, 1, t, duty_allowance_ns)
+        margins.append({"d": d, "intended_strobe_ns": intended, "payload_count_ns": payload,
+                        "nominal_first_k_ns": late - t["first_bit_distortion_ns"].value})
+
+    # Maximize payload count clearance among delays that clear the intended strobe.
+    # If all miss that strobe, replay its least-negative margin. Keep the earlier d on ties.
+    best = max(margins, key=lambda row: (min(0.0, row["intended_strobe_ns"]), row["payload_count_ns"]))
+    return best["d"], margins
+
+
 def choose_d(cand: Candidate, skew: Skew, t: dict[str, Term],
              duty_allowance_ns: float | None = None) -> int:
-    """The tested rule chooses `d` for the intended strobe's nominal eye clearance.
-
-    Ties go to the earlier strobe, which leaves the most room for the
-    first-K check and matches the hand table's choices.
-    """
-    best_d, best_key = None, None
-    for d in range(1, cand.ticks - cand.u + 1):
-        early, late, _ = intended_strobe_clearance(cand, d, skew, 1, t, duty_allowance_ns)
-        key = (min(early, late), -d)
-        if best_key is None or key > best_key:
-            best_d, best_key = d, key
-    assert best_d is not None
-    return best_d
+    return evaluate_delays(cand, skew, t, duty_allowance_ns)[0]
 
 
 # ------------------------------------------------- one-sample-per-bit matrix
@@ -1002,8 +1023,9 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
     bit_closing, unresolved, not_closing = [], [], []
     comparison_margins = {}
     all_endpoints = {}
+    delay_margins = {}
     for cand in CANDIDATES:
-        d = choose_d(cand, skew, t, duty_allowance_ns)
+        d, margins = evaluate_delays(cand, skew, t, duty_allowance_ns)
         budget = budget_for(cand, d, skew, t, duty_allowance_ns)
         budgets.append(budget)
         comparison_closes = False
@@ -1014,10 +1036,8 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
             comparison_closes = comparison.bit_budget_closes()
         closes = budget.bit_budget_closes()
         if skew.sweep:
-            endpoints = [
-                {"grid": grid, **endpoint_budget(cand, d, skew, source,
-                                                 receiver, t, duty_allowance_ns)}
-                for grid, source, receiver in clock_endpoints()]
+            delay_margins[cand.key] = margins
+            endpoints = endpoint_budgets(cand, d, skew, t, duty_allowance_ns)
             all_endpoints[cand.key] = endpoints
             closes = closes and all(value >= 0 for row in endpoints
                                     for pattern in ("intended_strobe", "consecutive", "paired")
@@ -1084,6 +1104,7 @@ def build_report(skew: Skew, t: dict[str, Term], duty_allowance_ns: float | None
         "budgets": [dataclasses.asdict(b) for b in budgets],
         "budget_verdicts": verdicts,
         "endpoint_budgets": all_endpoints,
+        "delay_margins": delay_margins,
         "comparison_table74_consecutive_ns": comparison_margins,
         "closing_bit_budget": bit_closing, "unresolved_bit_budget": unresolved,
         "not_closing": not_closing,
@@ -1184,11 +1205,20 @@ def render_markdown(report: dict) -> str:
         out.append("These historical single-strobe comparisons reproduce #572.")
     out.append("")
     out.append("## Candidates (ns of margin)")
-    if s["sweep_bounds"]:
-        out.extend(["", "At nominal clocks, E and L describe the intended strobe and determine "
-                    "the tested delay d. The consecutive and paired columns give the clearance "
-                    "for exactly one payload strobe per bit. The verdict also checks all "
-                    "four clock endpoints."])
+    if report["delay_margins"]:
+        out.extend(["", "Each delay below is tested at all four clock endpoints. The intended-strobe "
+                    "and payload-count columns give the minima across the three clock accountings. "
+                    "The SYNC replay uses the best payload margin that clears the intended strobe. "
+                    "If every delay misses the intended strobe, it uses the smallest intended-strobe deficit.",
+                    "", "| candidate | d (ticks) | intended strobe | payload count | nominal first K (SOP-only) |",
+                    "|---|---:|---:|---:|---:|"])
+        for key, margins in report["delay_margins"].items():
+            for row in margins:
+                out.append(f"| {key} | {row['d']} | {_fmt(row['intended_strobe_ns'])} | "
+                           f"{_fmt(row['payload_count_ns'])} | {_fmt(row['nominal_first_k_ns'])} |")
+        out.extend(["", "At the replay delay, E and L describe the intended strobe at nominal clocks. "
+                    "The consecutive and paired columns give the clearance for exactly one payload "
+                    "strobe per bit. The verdict also checks all four clock endpoints."])
     out.append("")
     out.append("| candidate | d | duty allowance | early E | late L | binding side | Table 7-4 consecutive | Table 7-4 paired | clock-explicit consecutive / paired | first K (SOP-only) | bit-budget verdict |")
     out.append("|---|---:|---:|---:|---:|---|---:|---:|---|---:|---|")

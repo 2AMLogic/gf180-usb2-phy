@@ -153,10 +153,11 @@ reviews and merge) and then on the jitter-bench re-run. The path to
   before any RTL. Gate 1 is open: the rate is selected only if the phase
   budget closes at a candidate rate with the receiver skew and synchronizer
   bounds in it. No RTL follows until all six close. The [gate 1 evidence](../verification/rx-gate1.md)
-  uses the extracted #573 receiver sweep. All five tested configurations
-  miss the payload strobe-count budget. At 96 MHz one allowed late capture
-  can duplicate a payload bit or break SYNC. Joint receiver timing under
-  mismatch and the three-chain synchronizer late-event bound are open.
+  uses the extracted #573 receiver sweep. All five clock schemes have a
+  negative payload-count margin at every legal integer delay. At 96 MHz
+  one allowed late capture can duplicate a payload bit or break SYNC.
+  Joint receiver timing under mismatch and the three-chain synchronizer
+  late-event bound are open.
 - **Close the folds the #586 regeneration carried.** #320 (one P&R request)
   and #350 (the `txoe` tests in the main suite) are done in the tree and wait
   only on their issues closing; #375 has its first manifest-backed

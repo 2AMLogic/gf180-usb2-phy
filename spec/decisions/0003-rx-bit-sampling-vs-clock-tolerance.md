@@ -190,8 +190,9 @@ already 0.17 ns short of the Table 7-4 consecutive-transition budget
 before acquisition drift or input skew. At 6x (72 MHz), the same model
 gives 26.78 ns before acquisition drift. The #573 crossover sweep gives an 8.76 ns RXD delay
 asymmetry. Both 4x and 6x miss Table 7-4's clearance for the intended
-strobe at the opposing host/device endpoints. All five tested configurations
-miss the budget for exactly one payload strobe per bit.
+strobe at the opposing host/device endpoints. At each of the five clock
+schemes, every legal integer strobe delay misses the budget for exactly
+one payload strobe per bit.
 See the [gate 1 results](../../verification/rx-gate1.md).
 The first-bit SYNC distortion (±25 ns, five hubs) moves only
 the idle-to-K edge (§7.1.7.4.1, printed p. 151; §7.1.14.1, pp. 162–163,
@@ -964,8 +965,9 @@ by that sign-off, with a decision record saying why.
    limits. Select the rate and S1 divider only if the combined budget
    closes for the relevant transition patterns. The [gate 1 evidence](../../verification/rx-gate1.md) gives
    the four endpoint comparisons, tested SYNC rule, receiver input and
-   mismatch coverage, and evidence for DR-0004 review. All five tested
-   configurations miss the strobe-count budget. At 96 MHz a legal three-edge
+   mismatch coverage, and evidence for DR-0004 review. At 144 MHz, a
+   five-tick delay gives +4.88 ns intended-strobe clearance and a −3.05 ns
+   payload-count margin. At 96 MHz a legal three-edge
    payload trace gives a duplicate J strobe, and a SYNC trace misses
    acquisition. The rate and divider remain open.
 

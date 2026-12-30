@@ -2,8 +2,8 @@
 
 **Gate 1 is open.** The extracted receivers resolve differential J/K. At
 96 MHz, one allowed late capture produces two J strobes for one alternating
-payload bit. The same slip can break SYNC. All five tested delay/rate
-combinations miss the steady-state strobe-count budget.
+payload bit. The same slip can break SYNC. Every legal integer delay at
+each of the five clock schemes misses the steady-state strobe-count budget.
 The joint receiver timing distribution and the system late-event bound are
 also open. No rate or S1 divider is selected. This is engineering evidence for
 [#609](https://github.com/2AMLogic/gf180-usb2-phy/issues/609).
@@ -63,8 +63,36 @@ engineering stress with both clocks at ±2500 ppm. With up to seven UI
 between resets, the signed source-period minus receiver-period drift in
 physical ns is −1.754, +1.747, −2.917 and +2.917 respectively.
 
-The table gives payload strobe-count margins in ns. Within each cell the
-consecutive and paired checks give the same minimum, as derived below.
+Each cell below gives the worst **intended-strobe / payload-count** margin in
+ns across all four endpoints and all three clock accountings. Table 7-4
+binds both minima at every delay in this sweep. Bold marks the delay used
+for the SYNC and single-ended replays. Among delays with nonnegative
+intended-strobe clearance, the replay uses the highest payload margin.
+At 48 MHz rising and 72 MHz, every delay misses the intended strobe, so
+the replay uses the delay with the smallest intended-strobe deficit.
+
+| Delay `d` (ticks) | 48 MHz rising | 48 MHz both edges | 72 MHz rising | 96 MHz rising | 144 MHz rising |
+|---:|---:|---:|---:|---:|---:|
+| 1 | **−8.97 / −29.76** | −11.70 / −31.94 | −7.15 / −29.76 | −10.61 / −29.76 | −14.07 / −29.76 |
+| 2 | −29.76 / −29.76 | −2.40 / −21.45 | **−2.05 / −16.90** | −0.22 / −20.37 | −7.15 / −23.83 |
+| 3 | — | **+0.33 / −12.15** | −15.90 / −15.90 | **+1.42 / −9.97** | −0.22 / −16.90 |
+| 4 | — | −11.15 / −11.15 | −29.76 / −29.76 | −8.97 / −8.97 | +6.71 / −9.97 |
+| 5 | — | −20.45 / −20.45 | — | −19.37 / −19.37 | **+4.88 / −3.05** |
+| 6 | — | −31.94 / −31.94 | — | −29.76 / −29.76 | −2.05 / −2.05 |
+| 7 | — | — | — | — | −8.97 / −8.97 |
+| 8 | — | — | — | — | −15.90 / −15.90 |
+| 9 | — | — | — | — | −22.83 / −22.83 |
+| 10 | — | — | — | — | −29.76 / −29.76 |
+
+At 144 MHz, moving from four to five ticks improves the payload margin
+from −9.97 to −3.05 ns with +4.88 ns of intended-strobe clearance. The
+nominal SOP-only first-K sensitivity falls from +6.91 to −0.03 ns. The
+one-tick first-K confirmation and subsequent recovery are tested below.
+Six ticks gives the largest payload margin (−2.05 ns) and misses the
+intended strobe by 2.05 ns.
+
+The following payload margins use the replay delay for each scheme. Within
+each cell the consecutive and paired checks give the same minimum, in ns.
 H+ and S+ share a receiver frequency, as do H− and S−. The executable
 report gives all three clock accountings at all four endpoints.
 
@@ -74,10 +102,9 @@ report gives all three clock accountings at all four endpoints.
 | 48 MHz both edges | 4 | 3 | −12.06 | −12.15 | −7.64 | −12.07 | 2.94× plus any extra falling-edge bank |
 | 72 MHz rising | 6 | 2 | −16.83 | −16.90 | −12.42 | −16.82 | 3.99× |
 | 96 MHz rising | 8 | 3 | −9.87 | −9.97 | −5.45 | −9.89 | 5.03× |
-| 144 MHz rising | 12 | 4 | −9.87 | −9.97 | −5.45 | −9.89 | 7.12× |
+| 144 MHz rising | 12 | 5 | −2.91 | −3.05 | +1.51 | −2.96 | 7.12× |
 
-**Strobe count.** The tested delays `d` maximize the nominal clearance of
-the intended strobe. At 96 MHz that strobe clears the Table 7-4 envelope
+**Strobe count.** At 96 MHz and `d=3`, the intended strobe clears the Table 7-4 envelope
 by +1.57 ns at H+ and +1.42 ns at H−. The receiver must also cancel the
 next repeat. If captures at ticks `a` and `b` enclose `m` payload bits,
 the old level is strobed at `a+d`, then every `N` ticks strictly before
@@ -191,13 +218,16 @@ phase (`capture_schedules`), and how many yielded a missed or false acquisition
 (`missed_acquisitions`, `false_acquisitions`). Each schedule contributes once
 even when its detector state coincides with that of another schedule.
 
-| Candidate | First-K miss, nominal | SYNC miss, nominal / early / late | False lock, valid nominal / early / late | Recovery error after closing rise, nominal / early / late | False lock, malformed |
-|---|---:|---:|---:|---:|---:|
-| 48 MHz rising | 5,328 | 6,264 / 11,160 / 11,160 | 0 / 0 / 5,870 | 5,830 / 11,136 / 11,160 | 2,014 |
-| 48 MHz both edges | 0 | 0 / 2,758 / 6,686 | 0 / 0 / 316 | 0 / 3,690 / 6,686 | 0 |
-| 72 MHz rising | 0 | 0 / 6,654 / 9,164 | 0 / 0 / 572 | 0 / 7,508 / 9,164 | 0 |
-| 96 MHz rising | 0 | 0 / 924 / 4,538 | 0 / 0 / 70 | 0 / 1,320 / 4,538 | 0 |
-| 144 MHz rising | 0 | 0 / 1,848 / 6,982 | 0 / 0 / 0 | 0 / 2,620 / 6,982 | 0 |
+| Candidate | Delay `d` (ticks) | First-K miss, nominal | SYNC miss, nominal / early / late | False lock, valid nominal / early / late | Recovery error after closing rise, nominal / early / late | False lock, malformed |
+|---|---:|---:|---:|---:|---:|---:|
+| 48 MHz rising | 1 | 5,328 | 6,264 / 11,160 / 11,160 | 0 / 0 / 5,870 | 5,830 / 11,136 / 11,160 | 2,014 |
+| 48 MHz both edges | 3 | 0 | 0 / 2,758 / 6,686 | 0 / 0 / 316 | 0 / 3,690 / 6,686 | 0 |
+| 72 MHz rising | 2 | 0 | 0 / 6,654 / 9,164 | 0 / 0 / 572 | 0 / 7,508 / 9,164 | 0 |
+| 96 MHz rising | 3 | 0 | 0 / 924 / 4,538 | 0 / 0 / 70 | 0 / 1,320 / 4,538 | 0 |
+| 144 MHz rising | 5 | 0 | 0 / 0 / 198 | 0 / 0 / 0 | 0 / 0 / 198 | 0 |
+
+At 144 MHz the late-fall fixture misses 198 of 11,160 phase classes at
+`d=5`. The same fixture at `d=4` misses 6,982 classes.
 
 A reproducer uses a single measured stimulus (ss/−40°C/2.97 V, 4 ns,
 2.0 V), H+, 96 MHz, zero clock jitter, +18 ns on all falling crossovers
@@ -216,21 +246,23 @@ chains on one clock. It follows the RXD strobe schedule: the first-K
 confirmation, then for payload runs the data strobe and each repeat until
 the next RXD edge cancels them. All six captures are independently on time
 or one tick late. The first run is continuous over the nominal UI ± 25 ns.
-Payload runs are the shortest (one bit) and longest (seven bits), at either
-level, continuous over the source spacing ± the SYNC fixtures' displacement
-(`18.5 ns − 2 × |source UI − nominal UI|`). The replay uses a constant clock
-period and 50% duty. A case is one PVT point, stimulus pair and run. It
-counts once if any sampler phase, spacing and capture assignment reaches the
-outcome. Totals cover all four ratios: 4,500 first-K and 18,000 payload cases
-per candidate. They have no probability interpretation.
+Payload runs cover one through seven bits at either level. For a run of
+`m` bits the pad spacing ranges continuously from `m × nominal UI − 18.5 ns`
+to `m × nominal UI + 18.5 ns`. This Table 7-9 line envelope includes source
+frequency error. The replay uses a constant receiver period at each endpoint
+and 50% duty. A case is one PVT point, stimulus pair, run and endpoint. It
+counts once if any sampler phase, spacing and capture assignment reaches
+the outcome. The four endpoints give 4,500 first-K and 63,000 payload cases
+per candidate. Endpoints with the same receiver clock repeat the same SE
+cases. These counts have no probability interpretation.
 
-| Candidate | First-K confirmation: raw SE0 / SE1 | Payload strobes: raw SE0 / SE1 | Qualified SE0, any tick |
-|---|---:|---:|---:|
-| 48 MHz rising | 1,768 / 4,500 | 17,920 / 18,000 | 0 |
-| 48 MHz both edges | 0 / 4,500 | 120 / 3,858 | 0 |
-| 72 MHz rising | 0 / 4,500 | 9,560 / 16,840 | 0 |
-| 96 MHz rising | 0 / 4,500 | 120 / 3,858 | 0 |
-| 144 MHz rising | 0 / 4,500 | 96 / 3,812 | 0 |
+| Candidate | Delay `d` (ticks) | First-K confirmation: raw SE0 / SE1 | Payload strobes: raw SE0 / SE1 | Qualified SE0, any tick |
+|---|---:|---:|---:|---:|
+| 48 MHz rising | 1 | 1,768 / 4,500 | 62,720 / 63,000 | 0 |
+| 48 MHz both edges | 3 | 0 / 4,500 | 52 / 13,222 | 0 |
+| 72 MHz rising | 2 | 0 / 4,500 | 37,060 / 60,558 | 0 |
+| 96 MHz rising | 3 | 0 / 4,500 | 52 / 13,222 | 0 |
+| 144 MHz rising | 5 | 0 / 4,500 | 0 / 20 | 0 |
 
 **Raw SE0 does reach strobes**, because the following transition can move one
 SE chain while the RXD detector still holds the old level. At H+, 48 MHz
@@ -241,7 +273,15 @@ the confirmation at tick 3. Tick 2 was K, so the two-low qualifier stays
 clear. SE1 also reaches a repeat: in the payload witness above, with both SE
 chains on time, RXDM rises at 42 and RXDP falls at 44, so the repeat at 43
 reads SE1. An immediate veto on either raw code would discard differential
-data. No replayed case produces two consecutive low samples.
+data.
+
+The seven-bit Table 7-9 interval is 564.833–601.833 ns. At H+, 96 MHz
+and `d=3`, take 4 ns / 1.3 V in both directions at tt/−40°C/2.97 V,
+a K→J opening, a J→K closing at 601.75 ns and phase 0.36 tick.
+The on-time capture triples are (0,0,1) and (59,59,58). Delaying the
+closing RXD and RXDP by one tick gives (60,60,58). The repeat at tick 59
+then reads SE1. No replayed case produces two consecutive low samples.
+[Seven-bit boundary regression](../scripts/test_rx_gate1.py)
 
 At either polarity the analog rising SE crosses before the falling SE.
 Quantization on the same monotone clock preserves that order until a chain
