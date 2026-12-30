@@ -310,21 +310,24 @@ npm run test
 The gate-level and SDF replays are not in it; they are run by hand (see
 "Gate-level / SDF replay of the top-level wrapper" above).
 
-`package.json`'s `test` script chains one `klt functional-verification`
-invocation per request file, and each of them is runnable on its own:
+`package.json`'s `test` script is `python3 scripts/run_rtl_tests.py`, which
+discovers `verification/request-*.json` and runs one `klt
+functional-verification` invocation per RTL request, in sorted filename order,
+stopping at the first failure. Requests with a PDK-fetched `.pdk-models/`
+source are gate-level and are skipped. The classification is the one the
+sign-off item 9 inventory uses (`cocotb_requests` in
+`signoff/inventories.py`), so there is no request list to maintain. Each
+request is also runnable on its own:
 
 ```bash
 klt functional-verification verification/request-usb-nrzi-encoder.json --format json
 ```
 
-The full list is the `test` script in `package.json` — it is not restated
-here, so there is nothing to keep in step with it.
-
 A request needs one invocation each because `klt
 functional-verification`'s request schema names a single `hdl_toplevel` —
 there is no way to elaborate several independent top-levels in one run.
-Adding a new module means adding a request file *and* extending the `test`
-script, or CI will not exercise it.
+Adding a new module means adding a request file (and its testbench); `npm run
+test` picks it up.
 
 Run the record linter (and its self-test) with:
 
