@@ -269,6 +269,28 @@ class AcquisitionTests(unittest.TestCase):
         self.assertIn("se0", result)
         self.assertNotIn("qualified_se0", result)
 
+    def test_qualifier_vetoes_a_first_k_that_the_rxd_only_score_accepts(self):
+        # Crossings from verification/rx_false_se0_witness.py (ngspice, TT /
+        # -40 C / 3.63 V, a waveform outside the #573 sweep). H+, 144 MHz, d=5.
+        _, _, receiver = next(b.clock_endpoints())
+        tick = sync.UI / (12 * receiver)
+
+        def capture(ns):
+            return 9 + ceil((Fraction(ns) - Fraction("62.6")) / tick)
+
+        rxd = [capture(ns) for ns in ("61.258", "139.889", "224.731", "306.473",
+                                      "391.315", "473.056", "557.898", "722.931")]
+        self.assertEqual(rxd, [9, 21, 33, 45, 57, 68, 81, 104])
+        dp, dm = capture("62.427"), capture("69.755")
+        self.assertEqual((dp, dm), (9, 11))
+        confirm, = sync.run_strobes(rxd[0], rxd[1], True, 5, 12)
+        self.assertEqual(confirm, 10)
+        self.assertEqual([sync.se_code(at, "jk", dp, dm) for at in (confirm - 1, confirm)], [0, 0])
+        levels = [(v, 1) for v in "KJKJKJ"] + [("K", 2)]
+        score = sync.score_phase(levels, [[v] for v in rxd], [(-100, 200)] * len(sync.SYNC),
+                                 12, 5, True)
+        self.assertEqual((score["first_k_missed"], score["missed_acquisitions"]), (0, 0))
+
     def test_next_transition_puts_se1_on_a_repeat_strobe(self):
         # The 96 MHz payload witness: J to K at 5U + 18 ns, RXD one tick late.
         fall, _ = self.measured_triples("ss_-40c_2.97v", "e4_x20")

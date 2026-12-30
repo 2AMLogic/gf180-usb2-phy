@@ -5,7 +5,10 @@
 payload bit. The same slip can break SYNC. Every legal integer delay at
 each of the five clock schemes misses the steady-state strobe-count budget.
 The joint receiver timing distribution and the system late-event bound are
-also open. No rate or S1 divider is selected. This is engineering evidence for
+also open. The SYNC counts below score RXD alone: a waveform outside the
+#573 sweep makes the SE0 qualifier
+[veto a first K](#qualifier-veto-outside-the-573-sweep) that they accept. No
+rate or S1 divider is selected. This is engineering evidence for
 [#609](https://github.com/2AMLogic/gf180-usb2-phy/issues/609).
 [#604](https://github.com/2AMLogic/gf180-usb2-phy/issues/604) tracks the
 independent-clock defect through the remaining gates and implementation.
@@ -18,6 +21,7 @@ the acquisition, recovery and strobe counts by candidate, ratio and stimulus.
 python3 scripts/rx_phase_budget.py --no-matrix
 python3 scripts/rx_sync_acquisition.py
 python3 scripts/test_rx_gate1.py
+source sim/env.sh && python3 verification/rx_false_se0_witness.py  # needs ngspice and the PDK
 ```
 
 The budget also accepts `--json`. Omitting `--no-matrix` replays the separate
@@ -209,6 +213,13 @@ inside each later source bit, including both cells of the final KK. A
 toggling first payload bit bounds the last cell. The malformed control
 ends SYNC with J.
 
+**These acquisition, false-lock and recovery counts are RXD-only.** The
+scorer does not apply the SE0 qualifier's veto. The
+[separate replay](#single-ended-qualification) finds no veto on the #573
+triples, and the
+[witness below](#qualifier-veto-outside-the-573-sweep) shows one outside
+them. A count of zero here does not establish qualified acquisition.
+
 Each fixture counts a PVT/ratio/phase class once if **any** allowed capture
 sequence gives the indicated outcome. There are 11,160 classes per valid
 fixture and 11,880 per malformed fixture per candidate. Counts describe the
@@ -285,13 +296,46 @@ then reads SE1. No replayed case produces two consecutive low samples.
 
 At either polarity the analog rising SE crosses before the falling SE.
 Quantization on the same monotone clock preserves that order until a chain
-slips, so each false both-low run from a J/K crossing lasts at most **one
-tick** under `u=2`. The two-low qualifier suppresses these transients in the
-replay, including between strobes. Allowing clock jitter, duty error where applicable and unequal
+slips, so **on the measured #573 waveforms**, each false both-low run from a
+J/K crossing lasts at most **one tick** under `u=2`. The two-low qualifier
+suppresses these transients in that replay, including between strobes. Neither
+result holds for every waveform within the edge-time and crossover limits
+([witness](#qualifier-veto-outside-the-573-sweep)). Allowing clock jitter, duty error where applicable and unequal
 capture, the upper bounds on both-high samples per crossing are respectively
 3, 4, 3, 4 and 5 ticks in the table's order. At the two static differential
 levels both-high can persist indefinitely. Genuine EOP onset/release, reset
 and the UTMI LineState latency remain gate 3 work.
+
+### Qualifier veto outside the #573 sweep
+
+The #573 bench drives linear ramps. A monotone pair with a slope that changes
+during the edge produces false SE0 on analog J→K, with 19.8 ns (10–90%) edges
+crossing at 1.31 V. At TT/−40°C/3.63 V on the same extracted DUT, 36 Ω per
+pad, the source points are:
+
+```text
+time (ns)    0    48    50    52    53    54    67.8   69.8   71.8
+D+   (V)    3.3   3.3   2.97  1.34  1.31  1.00   0.99   0.33   0
+D−   (V)    0     0     0.33  1.28  1.31  1.34   1.36   2.97   3.3
+```
+
+The first K closes one H+ source UI after the 53 ns crossover. Later SYNC
+transitions are 5 ns ramps centered on the source bit boundaries. RXD falls at
+61.258 ns, RXDP falls at 62.427 ns and RXDM rises at 69.755 ns, giving
+**7.328 ns of false SE0**. At H+, 144 MHz the tick is 6.962 ns. With ticks at
+62.600 and 69.562 ns, zero jitter and every capture on time, RXD reads K on
+both and RXDP/RXDM read 0/0 on both. The second is the first-K confirmation at
+`d=5`, so **the two-low qualifier vetoes the first K and SYNC is not
+acquired**. The RXD-only scorer, given all eight captured RXD edges, reports
+`first_k_missed=0` and `missed_acquisitions=0`.
+
+These numbers come from one local ngspice-47 run (50 ps maximum step, models
+of open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b`). It is a single
+corner and phase. The worst false-SE0 duration over allowed waveforms is
+unbounded by this evidence, and so is the number of qualifier samples needed
+to reject it. Gate 1 stays open on this point as well.
+[Testbench](rx_false_se0_witness.py) ·
+[Regression on the captured edges](../scripts/test_rx_gate1.py)
 
 ## Differential polarity and decision 4
 
@@ -312,6 +356,12 @@ the selected differential extraction (`d308795d…1fd74d`) and its DC bench.
 J/K polarity for SYNC, NRZI and destuffing. Use synchronized RXDP/RXDM to
 qualify SE0, EOP, reset and UTMI LineState. Ignore RXD during qualified
 SE0. A both-high SE pair alone cannot invalidate differential data.”
+
+**Open against this wording:** a two-sample SE0 qualifier can veto a first K
+during an analog J→K transition
+([witness](#qualifier-veto-outside-the-573-sweep)). Adoption needs a false-SE0
+bound over the accepted input waveforms and a qualifier rule that does not
+reject acquisition within that bound.
 The operator decision, pin-table change and production implementation follow
 the DR-0003 gates. [Current DR-0004 decision](../spec/decisions/0004-digital-analog-pin-contract.md#decisions)
 

@@ -8,6 +8,11 @@ ticks. An edge wins a tie. Match KJKJKJKK once; a mismatch drops the attempt.
 
 The oracle knows the wire bits. The detector only knows captured edge ticks.
 Equal downstream pipeline delays are removed from all three chains.
+
+The acquisition, false-lock and recovery counts are RXD-only: the SE0
+qualifier's veto is not applied to them. It is replayed separately on the
+#573 triples (`se_strobes`). verification/rx_false_se0_witness.py shows a
+waveform outside that sweep where the veto rejects a first K counted here.
 """
 
 import argparse
@@ -325,6 +330,7 @@ def main():
     except budget.BudgetInputError as exc:
         parser.exit(1, f"{exc}\n")
     print(json.dumps({"skew_record": skew.record_id, "dut_sha256": skew.dut_sha256,
+                      "acquisition_counts": "RXD only, SE0 qualifier veto not applied",
                       "rows": sweep(skew, budget.CANDIDATES, budget.terms())}, indent=2))
 
 
