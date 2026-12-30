@@ -269,7 +269,15 @@ def _sha256_of(path: Path) -> str:
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def lint_record(path: Path, all_record_ids_by_experiment: dict) -> list[str]:
+def lint_record(
+    path: Path, all_record_ids_by_experiment: dict
+) -> tuple[list[str], dict]:
+    """Structurally lint one record, reading it exactly once.
+
+    Returns ``(errors, meta)``. ``meta`` is the parsed `record-meta` block
+    (``{}`` if there is none to parse), returned even alongside errors so the
+    record still participates in supersession.
+    """
     errors = []
     text = path.read_text(encoding="utf-8")
     experiment = path.parent.parent.name  # .../<experiment>/records/<id>.md
@@ -282,7 +290,7 @@ def lint_record(path: Path, all_record_ids_by_experiment: dict) -> list[str]:
         meta = _extract_meta_block(text, path)
     except LintError as exc:
         errors.append(str(exc))
-        return errors  # nothing further to check without metadata
+        return errors, {}  # nothing further to check without metadata
 
     for key in REQUIRED_META_KEYS:
         if key not in meta:
@@ -329,7 +337,7 @@ def lint_record(path: Path, all_record_ids_by_experiment: dict) -> list[str]:
                 f"in `{experiment}/records/`"
             )
 
-    return errors
+    return errors, meta
 
 
 def check_hash_freshness(path: Path, meta: dict) -> list[str]:
@@ -424,29 +432,23 @@ def main() -> int:
         print(f"  - {error}")
 
     all_ids_by_experiment: dict[str, set] = {}
-    metas_by_path: dict[Path, dict] = {}
     for path in record_files:
         experiment = path.parent.parent.name
-        stem = path.stem
-        all_ids_by_experiment.setdefault(experiment, set()).add(stem)
-        try:
-            metas_by_path[path] = _extract_meta_block(
-                path.read_text(encoding="utf-8"), path
-            )
-        except LintError:
-            metas_by_path[path] = {}
+        all_ids_by_experiment.setdefault(experiment, set()).add(path.stem)
+
+    # Supersession needs every record's metadata before any freshness check.
+    results = {path: lint_record(path, all_ids_by_experiment) for path in record_files}
 
     # A single run can mint the same record ID in several experiments.
     superseded = {
         (path.parent.parent.name, meta["supersedes"])
-        for path, meta in metas_by_path.items()
+        for path, (_errors, meta) in results.items()
         if meta.get("supersedes") not in (None, "none")
     }
 
-    for path in record_files:
-        errors = lint_record(path, all_ids_by_experiment)
+    for path, (errors, meta) in results.items():
         if not errors and (path.parent.parent.name, path.stem) not in superseded:
-            errors += check_hash_freshness(path, metas_by_path[path])
+            errors += check_hash_freshness(path, meta)
         if errors:
             print(f"FAIL: {path.relative_to(REPO_ROOT)}")
             for e in errors:
