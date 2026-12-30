@@ -431,12 +431,23 @@ class RecordRenderingTests(unittest.TestCase):
 
     def test_netlist_snapshot_is_frozen_and_append_only(self):
         experiment = self.tb.experiment_dir
-        path = report.write_netlist_snapshot(self.tb, experiment, "20260729-153000-1a7ef75")
-        self.assertEqual(path.parent.name, report.SNAPSHOT_DIR)
-        self.assertIn("v1 out 0 dc {vdd_val}", path.read_text())
-        self.assertIn(self.tb.netlist_sha256, path.read_text())
-        with self.assertRaises(report.RecordExists):
-            report.write_netlist_snapshot(self.tb, experiment, "20260729-153000-1a7ef75")
+        record_id = "20260729-153000-1a7ef75"
+        with tempfile.TemporaryDirectory() as scratch:
+            stage = Path(scratch)
+            path = report.write_netlist_snapshot(
+                self.tb, experiment, record_id, out_root=stage
+            )
+            self.assertEqual(path.parent, stage / report.SNAPSHOT_DIR)
+            self.assertIn("v1 out 0 dc {vdd_val}", path.read_text())
+            self.assertIn(self.tb.netlist_sha256, path.read_text())
+            frozen = path.read_bytes()
+            # A changed source makes a silent rewrite visible in the bytes.
+            self.tb.netlist.write_text("* edited after record time\n")
+            with self.assertRaises(report.RecordExists):
+                report.write_netlist_snapshot(
+                    self.tb, experiment, record_id, out_root=stage
+                )
+            self.assertEqual(path.read_bytes(), frozen)
 
 
 class WorkingTreeDirtyTests(unittest.TestCase):
