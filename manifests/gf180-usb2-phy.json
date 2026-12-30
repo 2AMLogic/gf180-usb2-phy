@@ -171,7 +171,7 @@
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:c2be764c080970ae4d48af6c03c22d4ccb44fd3664f101e20e4abaf3f66ddccf"
+      "content_hash": "sha256:da7913d81f6e34ddbbf756b5ded14cea9d25e926edc89fc5dd5223a6f19ea7ce"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",

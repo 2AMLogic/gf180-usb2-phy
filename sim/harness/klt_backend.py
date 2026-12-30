@@ -252,6 +252,16 @@ def build_request(
         ]
     if len(temps) > 1:
         request["corners"]["temperature_param"] = "temp_c"
+    return _write_request(request, workdir, backend, runner_version_check)
+
+
+def _write_request(
+    request: dict,
+    workdir: Path,
+    backend: str | None,
+    runner_version_check: str | None,
+) -> Path:
+    """Add backend settings to either PVT request and write it to the work directory."""
     if backend:
         request["backend"] = backend
     if backend == "remote":
@@ -502,20 +512,7 @@ def build_deck_request(
         "decks": decks,
         "options": {"timeout_s": timeout_s},
     }
-    if backend:
-        request["backend"] = backend
-    if backend == "remote":
-        request["remote"] = load_remote_config()
-    batch: dict = {}
-    if runner_version_check:
-        batch["runner_version_check"] = runner_version_check
-    if backend in FLEET_BACKENDS:
-        batch["capacity_wait_s"] = BATCH_CAPACITY_WAIT_S
-    if batch:
-        request["batch"] = batch
-    path = workdir / "request.json"
-    path.write_text(json.dumps(request, indent=2) + "\n")
-    return path
+    return _write_request(request, workdir, backend, runner_version_check)
 
 
 def _read_stream(outdir: Path, unit: dict, key: str) -> str | None:
