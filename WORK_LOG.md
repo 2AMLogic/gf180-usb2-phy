@@ -9,8 +9,17 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #610**: Bound RX SYNC acquisition and recovery for DR-0003 gate 1
+- **Issue #609** (closed): Bound RX SYNC acquisition and sampler timing for DR-0003 gate 1
+
 ### 2026-12-29
 
+- **PR #608**: sim: record and cite the exact-bound driver-jitter run; 5.analog met (#249)
+- **PR #606**: sim: measure DR-0009 driver jitter and check for extra crossovers
+- **PR #592**: spec: ratify DR-0009 on merge and put its driver-jitter limit into §8.2 (#249)
+- **Issue #249** (closed): T1 item 5 (Full corner verification): grade driver jitter against ratified §8.2 limits
 - **Issue #375** (closed): Prove and ratify manifest-backed verification evidence: mint the first record, klt artifact verify it, amend DR-0008
 
 ### 2026-12-28
