@@ -379,11 +379,11 @@ class RecordExists(RuntimeError):
 
 
 def write_netlist_snapshot(
-    tb: Testbench, experiment_dir: Path, record_id: str, out_root: Path | None = None
+    tb: Testbench, experiment_dir: Path, record_id: str, *, out_root: Path
 ) -> Path:
     """Freeze the DUT netlist for this record.
 
-    ``out_root`` redirects the ``netlist-snapshots/`` directory (the stored
+    The snapshot is written under ``out_root / netlist-snapshots/`` (the stored
     evidence flow stages it in git-ignored scratch rather than the tracked
     experiment tree); the header still names the testbench relative to
     ``experiment_dir``.
@@ -392,7 +392,7 @@ def write_netlist_snapshot(
     DUT netlist used for this record", so later edits to ``testbench/`` never
     change what an existing record refers to.
     """
-    out_dir = (out_root or experiment_dir) / SNAPSHOT_DIR
+    out_dir = out_root / SNAPSHOT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{record_id}.spice"
     if path.exists():
