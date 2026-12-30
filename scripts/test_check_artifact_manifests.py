@@ -21,6 +21,8 @@ spec = importlib.util.spec_from_file_location(
     "check_artifact_manifests", ROOT / "scripts" / "check_artifact_manifests.py")
 chk = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(chk)
+# Loading the checker put sim/harness/ on sys.path.
+evidence_store = importlib.import_module("evidence_store")
 
 REPO = "owner/repo"
 ENV = {
@@ -44,19 +46,14 @@ def entry(data: bytes, name="sim/b/records/r1.json", sha=None, size=None):
 
 class Schema(unittest.TestCase):
     def test_schema_is_the_writer_s(self):
-        # Issue #528: one validator, not two. The checker imports the schema
-        # from sim/harness/evidence_store.py, so a manifest put_files() accepts
+        # Issue #528: one validator, not two. The checker imports
+        # sim/harness/evidence_store.py, so a manifest put_files() accepts
         # is exactly one this check accepts, and a local copy cannot creep back.
-        sys.path.insert(0, str(ROOT / "sim" / "harness"))
-        evidence_store = importlib.import_module("evidence_store")
-        for name in ("manifest_problems", "entry_problems", "canonical_name",
-                     "repo_from_key", "uri_key", "EVIDENCE_ROOTS", "ENV_BROKER"):
-            with self.subTest(name):
-                self.assertIs(getattr(chk, name), getattr(evidence_store, name))
+        self.assertIs(chk.evidence_store, evidence_store)
 
     def test_valid(self):
-        self.assertEqual(chk.manifest_problems({"schema_version": 1,
-                                                "entries": [entry(b"x")]}), [])
+        self.assertEqual(evidence_store.manifest_problems(
+            {"schema_version": 1, "entries": [entry(b"x")]}), [])
 
     def test_rejections(self):
         e = entry(b"x")
@@ -71,11 +68,14 @@ class Schema(unittest.TestCase):
         }
         for needle, bad in cases.items():
             with self.subTest(needle):
-                problems = chk.manifest_problems({"schema_version": 1, "entries": [bad]})
+                problems = evidence_store.manifest_problems(
+                    {"schema_version": 1, "entries": [bad]})
                 self.assertTrue(any(needle in p for p in problems), problems)
-        self.assertEqual(chk.manifest_problems({"schema_version": 1, "entries": []}),
-                         ["has no entries"])
-        dup = chk.manifest_problems({"schema_version": 1, "entries": [e, e]})
+        self.assertEqual(
+            evidence_store.manifest_problems({"schema_version": 1, "entries": []}),
+            ["has no entries"])
+        dup = evidence_store.manifest_problems(
+            {"schema_version": 1, "entries": [e, e]})
         self.assertTrue(any("duplicate name" in p for p in dup))
 
     def test_verification_records_name_is_accepted(self):
@@ -85,8 +85,8 @@ class Schema(unittest.TestCase):
         # name.startswith("sim/").
         name = ("verification/records/post-layout-pvt/artifacts/"
                 "20261015-011505-32db02a/extract-defnames-defpins-output.json")
-        self.assertTrue(chk.canonical_name(name))
-        self.assertEqual(chk.manifest_problems(
+        self.assertTrue(evidence_store.canonical_name(name))
+        self.assertEqual(evidence_store.manifest_problems(
             {"schema_version": 1, "entries": [entry(b"x", name=name)]}), [])
 
     def test_name_under_a_foreign_root_is_rejected(self):
@@ -104,31 +104,31 @@ class Schema(unittest.TestCase):
                      "sim/./b/r.json", "sim/b//r.json",
                      "sim\\b\\r.json", "x/sim/b/r.json", "", 7, None):
             with self.subTest(name=name):
-                self.assertFalse(chk.canonical_name(name))
-                problems = chk.manifest_problems(
+                self.assertFalse(evidence_store.canonical_name(name))
+                problems = evidence_store.manifest_problems(
                     {"schema_version": 1, "entries": [{**entry(b"x"), "name": name}]})
                 self.assertTrue(any("name must be a canonical relative path" in p
                                     for p in problems), problems)
 
     def test_every_evidence_root_is_a_prefix_of_an_accepted_name(self):
-        for root in chk.EVIDENCE_ROOTS:
+        for root in evidence_store.EVIDENCE_ROOTS:
             with self.subTest(root=root):
-                self.assertTrue(chk.canonical_name(root + "b/r1.json"))
+                self.assertTrue(evidence_store.canonical_name(root + "b/r1.json"))
 
     def test_only_the_artifact_scheme_is_accepted(self):
         # Operator ruling H1: the uri is the logical
         # artifact:<key>; a bucket-naming uri or any other scheme is refused.
         e = entry(b"x")
-        self.assertEqual(chk.uri_key(e["uri"]), key_for(e["sha256"]))
+        self.assertEqual(evidence_store.uri_key(e["uri"]), key_for(e["sha256"]))
         key = key_for(e["sha256"])
         legacy = "s3" + "://"  # built, so a grep for the literal stays clean
         for uri in (f"{legacy}bucket/{key}", f"{legacy}{key}", f"https://host/{key}",
                     f"file:///{key}", f"Artifact:{key}", f"artifact:/{key}",
                     f"artifact:{key} ", "artifact:", key, None, 7):
             with self.subTest(uri=uri):
-                self.assertIsNone(chk.uri_key(uri))
-                problems = chk.manifest_problems({"schema_version": 1,
-                                                  "entries": [{**e, "uri": uri}]})
+                self.assertIsNone(evidence_store.uri_key(uri))
+                problems = evidence_store.manifest_problems(
+                    {"schema_version": 1, "entries": [{**e, "uri": uri}]})
                 self.assertTrue(any("uri must be artifact:<key>" in p for p in problems),
                                 problems)
 

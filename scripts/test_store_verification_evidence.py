@@ -29,7 +29,6 @@ def _load(name, rel):
 
 
 sve = _load("store_verification_evidence", "scripts/store_verification_evidence.py")
-chk = _load("check_artifact_manifests", "scripts/check_artifact_manifests.py")
 evidence_store = sve.evidence_store
 StoreError = sve.StoreError
 
@@ -145,9 +144,9 @@ class Stores(Base):
         self.stage_file("a.json")
         self.run_ok()
         manifest = json.loads(self.manifest.read_text())
-        self.assertEqual(chk.manifest_problems(manifest), [])
+        self.assertEqual(evidence_store.manifest_problems(manifest), [])
         for e in manifest["entries"]:
-            self.assertTrue(chk.canonical_name(e["name"]), e["name"])
+            self.assertTrue(evidence_store.canonical_name(e["name"]), e["name"])
 
     def test_appends_to_the_hand_authored_record_without_rewriting_it(self):
         self.stage_file("a.json")
@@ -340,7 +339,8 @@ class NamePrefix(unittest.TestCase):
                          f"verification/records/{EXPERIMENT}/artifacts/{RID}")
 
     def test_prefix_sits_under_a_checker_evidence_root(self):
-        self.assertTrue(sve.name_prefix(EXPERIMENT, RID).startswith(chk.EVIDENCE_ROOTS))
+        prefix = sve.name_prefix(EXPERIMENT, RID)
+        self.assertTrue(prefix.startswith(evidence_store.EVIDENCE_ROOTS))
 
 
 if __name__ == "__main__":
