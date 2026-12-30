@@ -462,7 +462,7 @@
     },
     {
       "path": "sim/harness/klt_backend.py",
-      "sha256": "sha256:5356ebb4967e273d220035e14b8f438131bc35481fc5f86da979cf6273519687"
+      "sha256": "sha256:7573a97d08bc9549d9d2501b4bcf060f38812e59f413b3743fdb0fa018082d28"
     },
     {
       "path": "sim/harness/mc_requests.py",
