@@ -85,6 +85,8 @@ NO_TESTBENCH_DIRS = {
     "tests": "harness unit tests, not an experiment",
     "diff-receiver-mc": "Monte Carlo request builder (build_requests.py) for the fleet; ships no testbench of its own, reuses sim/diff-receiver-sensitivity/ and takes its request shape from sim/harness/mc_requests.py",
     "se-receiver-mc": "Monte Carlo request builder (build_requests.py) for the fleet; ships no testbench of its own, reuses the single-ended receiver deck and takes its request shape from sim/harness/mc_requests.py",
+    "se-receiver-dp-thresholds": "retired D+ receiver bench; append-only historical evidence remains",
+    "se-receiver-dm-thresholds": "retired D− receiver bench; append-only historical evidence remains",
     "notes": "dated comparison notes between evidence records (prose only), not an experiment",
 }
 

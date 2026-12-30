@@ -4,15 +4,15 @@
   "evidence": {
     "1.analog": {
       "file": "signoff/evidence/t1-item-1-analog-design-sources.json",
-      "content_hash": "sha256:911bf07c91c642b6a13199b250f78864834e357dd83270d01288b276bfcb4331"
+      "content_hash": "sha256:d2ed15d9b5fe06f7f07e4b1ffb601302372a6f14caadb09d4281331eab3d4e7b"
     },
     "1.digital": {
       "file": "signoff/evidence/t1-item-1-digital-design-sources.json",
-      "content_hash": "sha256:7c1c62bb2003c28b75a7ebb32253ada8eb432574e887b5a602526d61f920c3cd"
+      "content_hash": "sha256:01a7e2d03f40efdb466a53ce8e4f44fbc45cb3f937690517e4c774404341e4ef"
     },
     "2.analog": {
       "file": "signoff/evidence/t1-item-2-analog-layout.json",
-      "content_hash": "sha256:0d629d506cfacb1cdb210367925661d6c1f378fd8f297b866cf64398c3471b83"
+      "content_hash": "sha256:f70b5fe25ee4b582b9e0a25ce52f8104b108a1b3943b873564086257dfd1c140"
     },
     "2.digital": {
       "file": "signoff/evidence/t1-item-2-digital-layout.json",
@@ -36,12 +36,8 @@
         "content_hash": "sha256:8187245c7e102cef1d3fac283622d358b53690259bf0ca41d110929cf2713f1c"
       },
       {
-        "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dm-lvs-report.json",
-        "content_hash": "sha256:282b2c7a8cd13a3742cc9d3e1a42c6865b89158499b8835e0505c527c163e6bc"
-      },
-      {
-        "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/se_receiver_dp-lvs-report.json",
-        "content_hash": "sha256:132abde2a47925659f64895fbdf1e81f7770e248653d2b62c2b9bc09212cfa15"
+        "file": "verification/records/analog-lvs/artifacts/20261221-145443-d14cdf32/se_receiver-lvs-report.json",
+        "content_hash": "sha256:94ee957ad12416ad5228e2219f38afa46665233a9e67c1a84b6f843d3e95328b"
       }
     ],
     "4.digital": {
@@ -52,19 +48,7 @@
       {
         "file": "sim/diff-receiver-sensitivity/corners/20261017-194653-49d005c/klt-sim-report.json",
         "rows": [
-          "receiver-thresholds"
-        ]
-      },
-      {
-        "file": "sim/se-receiver-dp-thresholds/corners/20261017-194832-49d005c/klt-sim-report.json",
-        "rows": [
-          "receiver-thresholds"
-        ]
-      },
-      {
-        "file": "sim/se-receiver-dm-thresholds/corners/20261017-195101-49d005c/klt-sim-report.json",
-        "rows": [
-          "receiver-thresholds"
+          "differential-receiver-thresholds"
         ]
       },
       {
@@ -132,22 +116,16 @@
     ],
     "6.analog": [
       {
-        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json"
+        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-pos.json",
+        "rows": [
+          "differential-receiver-thresholds"
+        ]
       },
       {
-        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-neg.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-pos.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dp/yield-degraded-neg.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-pos.json"
-      },
-      {
-        "file": "sim/se-receiver-mc/results/20261105-n100/dm/yield-degraded-neg.json"
+        "file": "sim/diff-receiver-mc/results/20261105-n100-regrade/yield-degraded-neg.json",
+        "rows": [
+          "differential-receiver-thresholds"
+        ]
       }
     ],
     "6.digital": {
@@ -167,15 +145,15 @@
     },
     "8": {
       "file": "manifests/item8-characterization.json",
-      "content_hash": "sha256:7b9039274326fd34c5ea27523b439a363e0456fa59ef83db2dcc395d0a7aa6b3"
+      "content_hash": "sha256:bb64be6cd7ca8ee91b2630b1518369b93845ef4e5d3bd8083f7c22c76d9db36b"
     },
     "9": {
       "file": "signoff/evidence/t1-item-9-testbenches.json",
-      "content_hash": "sha256:c2be764c080970ae4d48af6c03c22d4ccb44fd3664f101e20e4abaf3f66ddccf"
+      "content_hash": "sha256:ae73b5487f39fff3a7e95a28de1fdec7fc37b2ac03264db434ba6e6cc29b431d"
     },
     "10": {
       "file": "signoff/evidence/t1-item-10-repo-hygiene.json",
-      "content_hash": "sha256:e2e03d10dce4c5abeb52bd763729d8772a9f103513f174b7e183b2ffba17cd21"
+      "content_hash": "sha256:df19aee944f77789f1c6f2890c18f4b3712212ca04fadad3e0a8e8f3c710604b"
     },
     "11.analog": [
       {
@@ -185,6 +163,14 @@
       {
         "file": "verification/records/analog-lvs/artifacts/20261207-005002-0c9c9ef5/differential_driver-lvs-report.json",
         "content_hash": "sha256:dacadddb7a3af32026591c823d840c00d74068722dfa746c0ff86e770ea5e877"
+      },
+      {
+        "file": "verification/records/analog-erc/artifacts/20261221-145652-30dd27c7/se_receiver-erc-supply-report.json",
+        "content_hash": "sha256:94ee957ad12416ad5228e2219f38afa46665233a9e67c1a84b6f843d3e95328b"
+      },
+      {
+        "file": "verification/records/analog-lvs/artifacts/20261221-145443-d14cdf32/se_receiver-lvs-report.json",
+        "content_hash": "sha256:94ee957ad12416ad5228e2219f38afa46665233a9e67c1a84b6f843d3e95328b"
       }
     ],
     "11.digital": [
@@ -216,10 +202,24 @@
         "id": "dplus-pullup-tolerance"
       },
       {
-        "id": "receiver-thresholds"
+        "id": "differential-receiver-thresholds"
+      },
+      {
+        "id": "single-ended-receiver-thresholds"
       },
       {
         "id": "driver-output-timing-jitter"
+      }
+    ],
+    "6.analog": [
+      {
+        "id": "differential-receiver-thresholds"
+      },
+      {
+        "id": "single-ended-receiver-vil"
+      },
+      {
+        "id": "single-ended-receiver-vih"
       }
     ]
   }

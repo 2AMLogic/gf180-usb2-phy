@@ -1,9 +1,7 @@
-"""Pin sim/shared-pad-bus's DUT fragment to the exported cells (issue #119).
+"""Check the shared-pad composites and receiver connections.
 
-The experiment's DUT is the five ``design/netlist/`` cells concatenated
-verbatim, because the harness's klt deck transport cannot ship nested
-``.include`` closures. This test keeps that file from drifting away from the
-generated cells it stands in for.
+The fleet deck transport stages one DUT, so each composite must contain
+the four cell definitions that the shared-pad bench instantiates.
 """
 
 from __future__ import annotations
@@ -13,10 +11,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DUT = REPO / "sim" / "shared-pad-bus" / "testbench" / "shared_pad_dut.spice"
+EXTRACTED = REPO / "layout" / "analog" / "extracted"
+EXTRACTED_DUT = EXTRACTED / "shared_pad_dut_extracted.spice"
 CELLS = (
     "differential_driver",
-    "se_receiver_dp",
-    "se_receiver_dm",
+    "se_receiver",
     "differential_receiver",
     "dplus_pullup",
 )
@@ -29,9 +28,29 @@ class SharedPadDutTest(unittest.TestCase):
             body = (REPO / "design" / "netlist" / f"{cell}.spice").read_text().rstrip("\n")
             self.assertIn(body + "\n", text, f"{cell}: DUT copy differs from design/netlist")
 
-    def test_dut_holds_exactly_the_five_cells(self):
-        defs = [ln.split()[1] for ln in DUT.read_text().splitlines() if ln.lower().startswith(".subckt")]
-        self.assertEqual(sorted(CELLS), sorted(defs))
+    def test_extracted_dut_contains_the_four_port_reordered_extractions(self):
+        text = EXTRACTED_DUT.read_text()
+        for cell in CELLS:
+            with self.subTest(cell=cell):
+                source = EXTRACTED / f"{cell}_parasitic_reordered.spice"
+                self.assertIn(source.read_text().rstrip("\n") + "\n", text)
+
+    def test_composites_define_exactly_the_four_cells(self):
+        for path in (DUT, EXTRACTED_DUT):
+            with self.subTest(path=path.name):
+                defs = [line.split()[1] for line in path.read_text().splitlines()
+                        if line.lower().startswith(".subckt")]
+                self.assertCountEqual(CELLS, defs)
+
+    def test_shared_receiver_is_wired_to_both_pads(self):
+        bench = DUT.with_name("shared_pad_tb.spice").read_text()
+        instances = [line.split() for line in bench.lower().splitlines()
+                     if line.lstrip().startswith("x")]
+        receiver_pins = [parts[1:-1] for parts in instances if parts[-1] == "se_receiver"]
+        self.assertCountEqual(receiver_pins, [
+            ["vdd", "0", "dp", "rxdp"],
+            ["vdd", "0", "dm", "rxdm"],
+        ])
 
 
 if __name__ == "__main__":

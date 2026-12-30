@@ -48,8 +48,8 @@ versus deliberately uncited, and why, is the rest of this document.
 
 **Partition boundary (claim, per the tiers doc's requirement that a
 mixed-signal block state it explicitly):** the **analog partition** is the
-five front-end blocks over the D+/D−/RPU pins — `differential_driver`,
-`differential_receiver`, `se_receiver_dp`, `se_receiver_dm`,
+four distinct front-end blocks over the D+/D−/RPU pins — `differential_driver`,
+`differential_receiver`, `se_receiver` (instantiated twice),
 `dplus_pullup` (schematics in `design/`, netlists in `design/netlist/`,
 PVT evidence in `sim/`). The **digital partition** is the UTMI-side logic
 instantiated as `usb_utmi_phy` — NRZI encode/decode, bit stuff/destuff,
@@ -62,9 +62,11 @@ draws it exactly.
 ## Citations — what is cited, and why
 
 The #586 regeneration restores the digital T1 citations on the #582 RTL.
-The pinned report grades **19 of 22 rows met** (2026-12-29, issue #249): one
-further row is `not_applicable` (`6.digital`) and two are `unmet`
-(`3.analog`, `7.analog`). `5.analog` is `met` on six `klt sim` envelopes.
+On the four-block design the pinned report grades **17 of 22 rows met**.
+Digital item 6 is `not_applicable`. Four analog rows are `unmet`. Items 3 and
+7 lack cited DRC and PEX evidence. Items 5 and 6 have partial coverage
+because the shared single-ended receiver still needs its 45-corner threshold
+run and its mismatch campaign with both degraded controls (#462).
 
 History: the #586 regeneration (2026-12-26) graded 18 of 22, with `5.analog`
 still `unmet`, and included `3.digital`. The
@@ -163,7 +165,7 @@ partitions:
   embedded scratch-path string and `timing`, per #497). These frozen pins
   move with the chain head: when a new analog-LVS record supersedes it,
   the manifest citations and the frozen report are re-pointed in the
-  same change (#497), as issue #484 does here. All five read
+  same change (#497), as issue #484 does here. All four read
   `status: "match"` with
   `error_count: 0`, against the schematic netlist
   (`design/netlist/<block>.spice`, `reference.form: "subckt-call"`,
@@ -179,23 +181,22 @@ partitions:
   | `differential_driver` | `dacadddb…` | `b5dda530…` | 40 | 22 | 7 | 2 | 2 | 1 |
   | `differential_receiver` | `d577baf5…` | `76a1e6f9…` | 11 | 10 | 5 | 1 | 1 | 1 |
   | `dplus_pullup` | `8187245c…` | `9c645ecf…` | 78 | 21 | 9 | 1 | 1 | 1 |
-  | `se_receiver_dm` | `282b2c7a…` | `ebfc91ac…` | 13 | 10 | 4 | 1 | 1 | 1 |
-  | `se_receiver_dp` | `132abde2…` | `1f854210…` | 13 | 10 | 4 | 1 | 1 | 1 |
+  | `se_receiver` | `94ee957a…` | `2bf42b45…` | 13 | 10 | 4 | 1 | 1 | 1 |
 
   Device, net and pin columns are *matched* counts, and layout equals
   reference equals matched on every block. **What this claim does not
   cover**, in the envelopes' own words:
 
-  - **`power_connectivity.status` reads `"unchecked"` on all five**, which
+  - **`power_connectivity.status` reads `"unchecked"` on all four**, which
     satisfies the checklist (it requires "not `mismatch`") but verifies
     nothing about the supplies. The envelopes give the reason: the
     `subckt-call` reference form carries its own power/ground pins and
     nets, so they take part in the ordinary compare and the separate
     power check — which exists to cover the signal-only
     `gate-level-verilog` form — does not apply. The supplies' own check is
-    item 11.analog, which issue #248 landed: these same five envelopes are
+    item 11.analog, which issue #248 landed: these same four envelopes are
     its LVS half (the supply-pairing read of their `net_correspondence`),
-    beside the five `klt erc` supply runs in
+    beside the four `klt erc` supply runs in
     `verification/records/analog-erc/`.
   - **No resistor dimension is compared.** The `ppolyf_u` / `ppolyf_u_1k`
     / `rm1` devices pair on topology alone: `R` is `not_compared`
@@ -274,9 +275,8 @@ partitions:
   12 RTL functional responses, covering the named suite. These envelopes
   record no `provenance` and cannot be freshness-pinned. The SDF gate-level
   verification is cited separately as item 7.digital (see item 7 below).
-  **Item 5.analog is cited, and renders `met`** (see the 5.analog bullet
-  below). **Item 5.digital renders `met`** at the current
-  pin with the regenerated STA and RTL functional citations.
+  Item 5.analog has partial coverage (see below). **Item 5.digital renders
+  `met`** with the regenerated STA and RTL functional citations.
 - **Item 11.digital, power delivery (structural) — cited, `met`** — the
   first T1 item no single artifact proves, so its manifest entry is a
   **list**: the digital partition's `klt erc` supply report
@@ -399,36 +399,21 @@ Per `klt signoff`'s own guidance ("items 1, 2, 9, 10 have no `klt` verb
 behind them… the safest default is to leave them uncited"), and per this
 repo's rule that an envelope must actually support the item to be cited:
 
-- **Item 5.analog** (corner verification vs ratified spec, analog
-  partition) — **cited (issues #188 and #249), renders `met`**.
-  Six `klt sim` envelopes, one per row-grading bench, each over the full
-  45-corner grid (`sim/<bench>/corners/<record-id>/klt-sim-report.json`,
-  run on the Spot batch fleet), each measurement carrying the spec bound as
-  `limits` so a corner's `pass` means "inside the bound". The sixth is the
-  driver-jitter envelope described below. The first five are:
-  `diff-receiver-sensitivity`, `se-receiver-dp-thresholds`,
-  `se-receiver-dm-thresholds` (row `receiver-thresholds`),
-  `driver-signal-quality` (rows `rise-fall-time`, `crossover-voltage`,
-  `full-speed-signal-quality`) and `dplus-pullup-tolerance` (row
-  `dplus-pullup-tolerance`). All five pass at all 45 corners, and the
-  grader lists no failed and no uncovered row. History: from issue #188 until
-  2026-12-29 these five were the whole citation and the item rendered
-  `unmet`/`partial_coverage`, held by a declared gap,
-  `driver-output-timing-jitter`.
-  **Update, issue #249 (2026-12-29).** A sixth envelope,
-  `sim/driver-jitter/corners/20261229-134323-735cb87/klt-sim-report.json`, is cited
-  for that row and the gap is removed. It carries the DR-0009 limits
-  (`jit_cons_max_ps` ≤ 2000, `jit_pair_max_ps` ≤ 1000), requires no extra
-  crossover (`xings_extra_ps` 0/0) and passes 45/45 on the extracted driver,
-  so `5.analog` renders `met`. The claim covers the ideal-stimulus driver
-  contribution only (DR-0009 Decision 3). The run used two PDK revisions;
-  to replay it, see
-  [its PDK inputs](../sim/driver-jitter/corners/20261229-134323-735cb87/pdk-provenance.md). The earlier envelope of record
-  `20261229-111010-57f1618` allowed a ±1 ps crossover difference and stays uncited. The rows are
-  the §8.2 table's, in the manifest's `spec_rows` block. The per-row agreement
-  between the other five envelopes and the older Markdown records is
-  `docs/analog-envelope-agreement.md` (every comparison in the `.csv` beside
-  it; the jitter envelope is not in that comparison).
+- **Item 5.analog** (corner verification against the ratified spec) grades
+  `unmet` with `partial_coverage`. Four passing 45-corner envelopes cover
+  differential receiver sensitivity, driver signal quality, D+ pull-up
+  tolerance and driver jitter. The manifest tracks the two §4 receiver
+  requirements separately. The single-ended threshold row needs a run of
+  `sim/se-receiver-thresholds/` on the shared cell. The October D+ and D−
+  envelopes remain available in the [historical per-corner comparison](../docs/analog-envelope-agreement.md).
+
+  Issue #249 closed the jitter gap on 2026-12-29. Record
+  `20261229-134323-735cb87` passes 45/45 on the extracted driver with the
+  DR-0009 limits of 2000 ps consecutive jitter and 1000 ps paired jitter,
+  and requires zero extra crossovers. The claim covers the ideal-stimulus
+  driver contribution. The earlier run allowed a ±1 ps crossover difference.
+  [Fleet PDK inputs](../sim/driver-jitter/corners/20261229-134323-735cb87/pdk-provenance.md)
+
   **Historical side effect on 5.digital.** Before klt 0.8.0, `spec_rows` was keyed by item id, not by
   partition (klayout-tools#3768), so declaring the analog rows also asks
   the digital partition's item 5 to cover them, and `5.digital` (one passing
@@ -469,14 +454,14 @@ repo's rule that an envelope must actually support the item to be cited:
   the differential and single-ended receiver thresholds (input-referred
   offset is a MOS matching quantity) and the D+ pull-up tolerance (resistor
   ladder matching; not measurable with the gf180mcuD resistor model, whose
-  mismatch hook ships disabled). A corner matrix cannot validate those, so
-  `6.analog` is cited and renders `met` from `klt yield` reports of the
-  differential-receiver Monte Carlo campaign
-  (`sim/diff-receiver-mc/results/20261105-n100-regrade/`) and of the
-  single-ended D+/D- receiver campaigns
-  (`sim/se-receiver-mc/results/20261105-n100/{dp,dm}/`); seed, N=4500 and the
-  known-bad controls are in each campaign's README. The D+ pull-up row has no
-  Monte Carlo evidence yet (PDK-blocked), so `6.analog` is not a claim about it.
+  mismatch hook ships disabled). The two November schematic yield reports
+  cover the differential receiver. For the shared single-ended receiver,
+  the positive offset must expose a failure at VIL and the negative offset
+  must expose a failure at VIH. The manifest tracks both requirements.
+  Until those N=100-per-corner results arrive, `6.analog` grades `unmet`
+  with `partial_coverage`. The November results for the retired per-line
+  cells are historical. The pull-up mismatch remains PDK-blocked as
+  recorded in DR-0011.
 - **Item 7.digital, post-layout verification — cited, `met`.** The
   slow-corner `ss_125C_1v62` replay passes 116/116 with
   `environment.sdf.annotated: true`. Klt reports partial annotation. It
@@ -597,35 +582,34 @@ repo's rule that an envelope must actually support the item to be cited:
   `well_boxes` assertion examines only the geometry it spans) are
   `uncovered_tap_area_um2` / `uncovered_tap_fraction` = 970.4848 / 0.727793
   on the cited `differential_driver`, and 168.4264 / 0.65955, 7714.4112 /
-  0.998458, 137.3536 / 0.605475 and 137.3536 / 0.605475 on
-  `differential_receiver`, `dplus_pullup`, `se_receiver_dm` and
-  `se_receiver_dp` — each **equal, to every digit, to that stream's own
+  0.998458 and 137.3536 / 0.605475 on
+  `differential_receiver`, `dplus_pullup` and `se_receiver` — each **equal, to every digit, to that stream's own
   `comp_area_inside_nwell_um2`**, because klt measures uncovered tap over the
   declared `tap_layer` *un-narrowed* (`22/0`, bare `Comp`), so every µm² it
   reports uncovered is `Comp` inside `Nwell`: n-well diffusion that
   `nwell_pos_tap` covers on drawn geometry and the substrate tie does not
   assert. The narrowed substrate tap the tie is about (`Comp ∩ Pplus −
   Nwell`) is fully covered — `substrate_tap_area_outside_assertion_um2` is
-  `0.0` on all five — so a high `uncovered_tap_fraction` here measures how
+  `0.0` on all four — so a high `uncovered_tap_fraction` here measures how
   much of a stream's bare `Comp` sits in n-well, not assertion-missed
   substrate pads. Reporting only: `klt signoff` does not grade these fields
   and the harness does not gate the equality.
   `power_delivery.supply_unlabelled_islands` is `{}` because these supplies
   share metal layers with signal nets and the specs omit `nets[].roles`.
 
-  At klt 0.9.2 all five supply reports list `erc.supply_short` and
+  At klt 0.9.2 all four supply reports list `erc.supply_short` and
   `erc.supply_short.substrate` in `erc_coverage.checked`, with an empty
   `inapplicable` list and zero findings. The cited driver's
   `power_delivery.substrate_continuity` records `checked: true` and
   `by_assertion: false`. The well-box assertion above applies to the
   missing-tie check. LVS independently pairs the supplies as distinct nets.
   The wiring census finds that all 84 drawn driver substrate tap pads reach
-  ground through metal. At the same 0.7 µm gap, each of the other four
+  ground through metal. At the same 0.7 µm gap, each of the other three
   streams has 18 asserted polygons.
 
 ## Regeneration and freshness
 
-Render the frozen report wherever you like: the five analog LVS envelopes
+Render the frozen report wherever you like: the four analog LVS envelopes
 cite their layout input `scope: "external"` with no path (the harness's
 scratch default has lived outside any git checkout since issue #493), so
 `input_verified` for the LVS citations in 4.analog and 11.analog reads
@@ -648,8 +632,9 @@ diff /tmp/fresh.json manifests/t1-signoff-report.json   # regeneration = update 
 ```
 
 Exit `0` means every T1 item met. The current report returns exit `3` and
-`tier: null`, with 19 met rows, one `not_applicable` row (`6.digital`) and
-two unmet analog rows (`3.analog`, `7.analog`). The count was `18/22` before
+`tier: null`, with 17 met rows, one `not_applicable` row (`6.digital`) and
+four unmet analog rows (3, 5, 6 and 7). The five-cell design reached
+`19/22` with the per-line receiver evidence. Its count was `18/22` before
 issue #249 cited the graded jitter envelope for 5.analog,
 `17/22` before issue #248 added the 11.analog citation,
 `16/22` before issue #247 added the 4.analog citation, `6/22` before issue

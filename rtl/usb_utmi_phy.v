@@ -79,12 +79,12 @@
 //     framing and stays NRZI-encoded regardless (the master's own
 //     `usb_tx_framer.v` convention, mirrored in spec/decisions/0002).
 //
-// Wire-level ports, matching the analog cells' own pin names (not a UTMI
-// #3 concept -- #3 stops at the digital interface; these are what
-// connects to `design/differential_driver.sch` (`TXDP`/`TXDM`,
-// "TXDx=1 => Dx driven high") and `design/se_receiver_dp.sch` /
-// `se_receiver_dm.sch` (`RXDP`/`RXDM`), lower-cased to match this
-// directory's Verilog convention):
+// Wire-level ports connect to the analog cells beyond the UTMI boundary
+// (spec §3). `design/differential_driver.sch` drives Dx high when
+// TXDx=1. The two instances of `design/se_receiver.sch` share IN/OUT
+// pin names. The D+ instance connects DP to RXDP, and the D- instance
+// connects DM to RXDM. Verilog uses lower-case names for these ports
+// throughout this directory:
 //
 //   txdp, txdm  -- drive the differential driver's TXDP/TXDM inputs.
 //   txoe        -- driver output enable for the differential driver's
@@ -262,7 +262,7 @@ module usb_utmi_phy (
     output wire txdm,
     output wire txoe,   // driver enable: high while tx_state != TX_IDLE
 
-    // Wire-level RX -- from design/se_receiver_dp.sch / se_receiver_dm.sch
+    // Wire-level RX -- OUT of the D+ and D- instances of design/se_receiver.sch
     input  wire rxdp,
     input  wire rxdm
 );

@@ -319,10 +319,11 @@ verification): common-mode headroom margins at the tail current source
 six single points above; input-referred offset from device mismatch is
 not modelled by a DC operating-point check at all.
 
-### `se_receiver_dp.sch` / `se_receiver_dm.sch`
+### `se_receiver.sch`
 
-One single-ended receiver per line, identical topology, mirrored only in
-which line/output pin they use (`DP`/`RXDP` vs `DM`/`RXDM`). Each
+One single-ended receiver cell with ports `VDD VSS IN OUT`, instantiated
+for each line under DR-0013. The D+ instance maps `IN`/`OUT` to `DP`/`RXDP`
+and the D− instance maps them to `DM`/`RXDM`. Each instance
 compares its line against a locally-generated reference `VREF` (mirror
 branch is the internal `VREF` node, diode branch is the line input, so
 the output tracks the *line*, not `VREF`, non-inverting -- same 5T-OTA
@@ -345,11 +346,11 @@ J/K/SE0 levels) but is a design choice worth flagging, not a claim that
 it is immune to `VDD` variation -- #26's job. OTA/bias/buffer sizing is
 identical to `differential_receiver.sch`'s (see above); not repeated
 per-cell to avoid drift between independently-editable copies (some
-duplication across the three cells in this section is expected, per
+duplication across the two receiver cells is expected, per
 `design/netlist.py`'s "flat leaf, no hierarchy yet" module docstring).
 
 **Spot-check (informal, `ngspice -b`, tt corner, 27 degC, ideal 3.3V
-rail -- not a `sim/` evidence record, `se_receiver_dp.sch` shown, `_dm`
+rail -- historical spot-check of the separate D+ cell, with the D− cell
 confirmed to match at the two boundary points):**
 - `VREF` measured 1.412V -- close to the 1.4V hand calc; the small gap
   is the real `ppolyf_u_1k` compact model's non-ideal (contact/end
@@ -361,7 +362,7 @@ confirmed to match at the two boundary points):**
   low through 1.2V, high from 1.4V onward -- the actual switching point
   falls between 1.2V and 1.4V, consistent with the ~1.412V `VREF`
   measurement and comfortably inside both margins.
-- `se_receiver_dm.sch`: `DM=2.0V` -> `RXDM` high, `DM=0.8V` -> `RXDM`
+- Former D− cell: `DM=2.0V` -> `RXDM` high, `DM=0.8V` -> `RXDM`
   low -- same boundary behavior confirmed on the D- copy.
 
 Open PVT item (not covered by the spot-check above; #26 owns

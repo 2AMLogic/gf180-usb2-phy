@@ -4,8 +4,8 @@
 * gf180mcu models, the corner .lib sections, .temp, the .control block and
 * .end. Parameters provided by the harness: vdd_val, vdd_nom, temp_c.
 *
-* DUT: layout/analog/extracted/receivers_dut_extracted.spice -- the three
-* extracted receiver cells concatenated verbatim (a unit test pins that).
+* DUT: layout/analog/extracted/receivers_dut_extracted.spice -- the two
+* extracted cell definitions concatenated verbatim (a unit test pins that).
 *
 * Source (engineering choice, NOT a ratified value). Per pad an ideal
 * voltage source behind 36 ohm, as in shared-pad-bus. Host levels are 0 and
@@ -58,8 +58,8 @@ vhdm HDM 0 pwl(0 {vlo} {20n+dx4} {vlo} {25n+dx4} {vhi} 120n {vhi} 125n {vlo} 220
 rhdp HDP DP {rsrc}
 rhdm HDM DM {rsrc}
 
-Xrxp VDD 0 DP RXDP se_receiver_dp
-Xrxm VDD 0 DM RXDM se_receiver_dm
+Xrxp VDD 0 DP RXDP se_receiver
+Xrxm VDD 0 DM RXDM se_receiver
 Xrxd VDD 0 DP DM RXD differential_receiver
 
 encd NCD 0 RXDM 0 2

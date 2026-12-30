@@ -1,6 +1,6 @@
 """Pin sim/receiver-skew's DUT fragment to the extracted receiver cells (issue #573).
 
-The experiment's DUT is the three post-layout receiver cells of
+The experiment's DUT is the two post-layout receiver cells of
 ``layout/analog/extracted/`` concatenated verbatim, because the harness's klt
 deck transport cannot ship nested ``.include`` closures. This test keeps that
 file from drifting away from the extracted cells it stands in for, and keeps
@@ -20,8 +20,7 @@ NETLIST = REPO / "sim" / "receiver-skew" / "testbench" / "receiver_skew_tb.spice
 
 #: cell -> (extracted file, port order of the reordered extraction)
 CELLS = {
-    "se_receiver_dp": ("se_receiver_dp_parasitic_reordered.spice", "VDD VSS DP RXDP"),
-    "se_receiver_dm": ("se_receiver_dm_parasitic_reordered.spice", "VDD VSS DM RXDM"),
+    "se_receiver": ("se_receiver_parasitic_reordered.spice", "VDD VSS IN OUT"),
     "differential_receiver": ("differential_receiver_parasitic_reordered.spice", "VDD VSS DP DM RXD"),
 }
 
@@ -42,7 +41,7 @@ class ReceiverSkewDutTest(unittest.TestCase):
             body = (EXTRACTED / source).read_text().rstrip("\n")
             self.assertIn(body + "\n", text, f"{cell}: DUT copy differs from layout/analog/extracted")
 
-    def test_dut_holds_exactly_the_three_receivers_in_documented_order(self):
+    def test_dut_holds_exactly_the_two_receiver_cells_in_documented_order(self):
         text = DUT.read_text()
         defs = [ln.split()[1] for ln in text.splitlines() if ln.lower().startswith(".subckt")]
         self.assertEqual(list(CELLS), defs)
@@ -60,7 +59,14 @@ class ReceiverSkewDutTest(unittest.TestCase):
         instances = [
             ln.split() for ln in NETLIST.read_text().splitlines() if ln.lower().startswith("x")
         ]
-        self.assertEqual(3, len(instances))
+        self.assertCountEqual(
+            [parts[1:] for parts in instances],
+            [
+                ["VDD", "0", "DP", "RXDP", "se_receiver"],
+                ["VDD", "0", "DM", "RXDM", "se_receiver"],
+                ["VDD", "0", "DP", "DM", "RXD", "differential_receiver"],
+            ],
+        )
         for parts in instances:
             cell = parts[-1]
             self.assertIn(cell, ports, f"{cell}: not defined by the DUT")

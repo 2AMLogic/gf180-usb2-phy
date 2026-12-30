@@ -19,7 +19,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "sha256:22d8bb41b9d3532ae15f0a66403a89ef9398b990d235e54e2daad629cb1c6b55"
+      "sha256": "sha256:7c2439741816258370668976c1b150f1f4941277496b76ccf03e68fe34bcdcc5"
     },
     {
       "path": "docs/environment-setup.md",
@@ -31,7 +31,7 @@
     },
     {
       "path": "spec/usb2-device-phy.md",
-      "sha256": "sha256:a9a90c1fceb761b9f66593d78d80644317af718fcd1e1f799132cb8c89eb0ca7"
+      "sha256": "sha256:9f78fcc86e9f778f00508d1af863eeaa3814a7ca79d6e966eaf5587eed305a22"
     }
   ]
 }

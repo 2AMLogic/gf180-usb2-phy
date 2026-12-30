@@ -41,7 +41,11 @@ BENCHES = {
 FINDINGS = """
 ## Findings
 
-All five benches pass at all 45 corners in the envelopes, and no cited
+These comparisons refer to the original recorded runs. The two per-line
+receiver envelopes are historical after DR-0013. The `se-receiver-thresholds`
+bench requires a fresh 45-corner record before a new comparison can be made.
+
+All five benches passed at all 45 corners in the historical envelopes, and no cited
 envelope disagrees with its record about a pass/fail verdict. Agreement by
 bench:
 
@@ -140,7 +144,12 @@ def main() -> int:
             continue
         cols, rec = parse_record(SIM / bench / "records" / f"{rec_id}.md")
         env = envelope_values(env_path)
-        tb = json.loads((SIM / bench / "testbench" / "tb.json").read_text())
+        # The consolidated receiver bench preserves the per-line measurement
+        # names, units and limits. Historical comparisons use those same scales.
+        manifest_bench = ("se-receiver-thresholds"
+                          if bench in ("se-receiver-dp-thresholds", "se-receiver-dm-thresholds")
+                          else bench)
+        tb = json.loads((SIM / manifest_bench / "testbench" / "tb.json").read_text())
         scale = {
             n: float(e.get("scale", 1.0)) if isinstance(e, dict) else 1.0
             for n, e in (tb.get("klt_measure") or {}).items()

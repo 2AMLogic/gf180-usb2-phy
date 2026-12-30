@@ -72,7 +72,7 @@ class CompareTests(unittest.TestCase):
             "XR2": _netlist("XR2", 2800, 2000, "ppolyf_u_1k"),
         }
         measured = {"XR1": (3800, 2000), "XR2": (2800, 2000)}
-        rows = card.compare("se_receiver_dp", netlist, measured)
+        rows = card.compare("se_receiver", netlist, measured)
         self.assertEqual([r.verdict for r in rows], ["match", "match"])
         self.assertFalse(any(card.verdict_fails(r) for r in rows))
 

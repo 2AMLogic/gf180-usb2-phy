@@ -162,8 +162,8 @@ python3 sim/run_corners.py driver-signal-quality
 python3 sim/run_corners.py driver-jitter
 python3 sim/run_corners.py dplus-pullup-tolerance
 python3 sim/run_corners.py diff-receiver-sensitivity
-python3 sim/run_corners.py se-receiver-dp-thresholds
-python3 sim/run_corners.py se-receiver-dm-thresholds
+# Current common-cell bench for both lines (DR-0013):
+python3 sim/run_corners.py se-receiver-thresholds
 
 # Re-check the tool-fit finding above against the installed klt version:
 klt --version
@@ -243,6 +243,16 @@ SDF-annotated gate-level verification remains blocked (`post-layout-functional`
 record `20261015-011506-32db02a`; the zero-delay gate replay of the regenerated
 routed netlist passes 111/111).
 
+## Addendum (2026-12-21): shared single-ended receiver
+
+DR-0013 uses one receiver schematic (`design/se_receiver.sch`) and one
+threshold bench (`sim/se-receiver-thresholds/`) for both lines. The
+previous per-line measurements in this report remain historical evidence.
+The new cell has matching geometry and fresh deterministic LVS/ERC
+coverage, but the fresh fleet threshold and mismatch campaigns are pending
+(issue #462). Run the current threshold bench with
+`python3 sim/run_corners.py se-receiver-thresholds --backend klt:batch`.
+
 ## Addendum (2026-12-29) — §8.2 driver-output timing jitter
 
 On merge of PR #592, DR-0009 amends §8.2 to limit driver-output jitter at
@@ -279,7 +289,8 @@ exactly zero, which all 45 corners meet. §8.2 driver-output timing jitter
 **PASSES** 45/45 on the extracted driver: consecutive at most 16.38 ps
 (`fs_27c_2.97v`, limit 2000 ps), paired at most 2.16 ps (`ss_125c_2.97v`,
 limit 1000 ps). This is the ideal-stimulus driver contribution only (DR-0009
-Decision 3). `5.analog` renders `met`.
+Decision 3). This closed the jitter gap for `5.analog`. On the four-block
+design the shared receiver threshold is still uncovered (#462).
 
 | Evidence record | sha256 |
 |---|---|

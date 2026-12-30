@@ -50,15 +50,17 @@ place-and-route produces. The fix was upstream: `klt` 0.3.0 added the optional
 `request.power` block (tapcell + `pdngen` + `filler_placement`), which
 `flow/request-usb-utmi-phy-par.json` now uses.
 
-## Analog — all five blocks routed (scripted completion), signoff pending
+## Analog — all four blocks routed (scripted completion), signoff pending
 
-All five analog blocks (`differential_driver`, `differential_receiver`,
-`dplus_pullup`, `se_receiver_dm`, `se_receiver_dp` — `design/*.sch` /
-`design/netlist/*.spice`) now have a committed, fully routed GDS under
-`layout/analog/`: the four receiver/pull-up blocks from issue #251 (child A of
-#245) and `differential_driver` from issue #252 (child B), delivered once the
-driver re-size (#166/#167) landed. See "Outcome per block" immediately below.
-Four of the streams committed today are the klt 0.9.2 regeneration of
+All four analog blocks (`differential_driver`, `differential_receiver`,
+`dplus_pullup`, `se_receiver`) have committed, fully routed GDS under
+`layout/analog/`. DR-0013 combines the two former single-ended receivers.
+The [four-block replay at the delivery revision](../verification/records/analog-layout/records/20261229-070253-f82e239b.md)
+reproduces every committed stream and reports zero DRC violations;
+[transistor-level LVS](../verification/records/analog-lvs/records/20261221-145443-d14cdf32.md)
+and [supply ERC](../verification/records/analog-erc/records/20261229-070303-f82e239b.md) pass.
+
+Historically, four of the five streams were the klt 0.9.2 regeneration of
 2026-11-20 (issue #483); `differential_driver` is the re-routed stream of
 issue #484 (see "Differential driver output paths" below). Delivery record
 `verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`
@@ -118,22 +120,20 @@ GDS.
 > and places the devices and is asked to route nothing. The committed streams
 > below are still the klt 0.9.2 delivery of the earlier generator, in which
 > klt routed some nets, so `gen_analog_layout.py --check` **exits 3 on all
-> five blocks** until they are re-delivered with the klt pin move (PR #540).
-> To reproduce the committed streams, run `--check` from revision `dfd6947f`.
-> At klt 0.9.2 and 0.10.10 the new generator routes all nets of all five
-> blocks, DRC-clean and LVS `match`, into scratch directories; see
-> [`verification/records/analog-layout/`](../verification/records/analog-layout/records/).
+> four blocks**. To reproduce the four committed streams, run `--check`
+> at revision `09edd840` with the pinned klt, KLayout and PDK.
+> The [four-block scratch replay](../verification/records/analog-layout/records/20261229-070258-f82e239b.md)
+> records routing, DRC, LVS and both regeneration hashes at klt 0.10.10.
 > The table and the track-width notes below describe the committed streams.
 
 | Block | GDS | Nets routed | By klt-plan / scripted | DRC (`klt drc --deck gf180mcu`) |
 |---|---|---|---|---|
 | `differential_driver` | `layout/analog/differential_driver.gds` | 20/20 | 4 / 16 (2 / 18 before issue #484) | **clean** (0) |
 | `differential_receiver` | `layout/analog/differential_receiver.gds` | 8/8 | 0 / 8 | **clean** (0) |
-| `se_receiver_dm` | `layout/analog/se_receiver_dm.gds` | 9/9 | 0 / 9 | **clean** (0) |
-| `se_receiver_dp` | `layout/analog/se_receiver_dp.gds` | 9/9 | 0 / 9 | **clean** (0) |
+| `se_receiver` | `layout/analog/se_receiver.gds` | 9/9 | 0 / 9 | **clean** (0) |
 | `dplus_pullup` | `layout/analog/dplus_pullup.gds` | 21/21 | 6 / 15 | **clean** (0), lengths snapped by klt 0.9.0 `res_array` and equal to DR-0010 (was 75 violations) |
 
-The three receivers read 0 by the klt plan path because issue #346 gave their
+The two receiver blocks read 0 by the klt plan path because issue #346 gave their
 `VDD` net a body tie, which moves it into the scripted pass. The driver's
 split moved from 2 / 18 to 4 / 16 with issue #484's re-ordered row (klt's
 own router completes the `TXDP` and `TXDM` gate nets beside their logic);
@@ -186,44 +186,29 @@ hashes reproduce.
 > *geometric* equivalence — was closed as already provided by `klt diff`
 > (`2AMLogic/klayout-tools#5489`).
 
-### Extracted netlists (2026-11-17, issue #51; driver re-extracted 2026-12-07, issue #484)
+### Extracted netlists
 
-**The netlists under `layout/analog/extracted/` are the pinned klt's
-extraction of the streams committed today, byte for byte** (see
-`verification/records/analog-extraction/records/20261207-005100-0c9c9ef5.md`
-for `differential_driver`, `dplus_pullup`, `se_receiver_dm` and
-`se_receiver_dp`, and the [counted-delivery extraction recheck](../verification/records/analog-extraction/records/20261222-161628-4651e07e.md)
-for `differential_receiver`). The `differential_driver` pair is
-new with issue #484 — an extraction of the re-routed stream — and the three
-driver `sim/` records were re-run on it, as was the shared-pad-bus record on
-the regenerated composite (`layout/analog/extracted/shared_pad_dut_extracted.spice`,
-`20261207-014325-684912b`); the other four blocks' netlists and
-records are those of the 2026-11-17 run (issue #51), whose klt 0.9.0-era
-streams the pinned klt is shown to extract identically and `klt diff` shows
-are shape-equivalent to the committed streams. T1 item `7.analog` still
-reads `unmet`/`no_evidence` in `manifests/t1-signoff-report.json`: it takes
-a `klt pex` report per block, and none is citable.
+At klt 0.9.2 the `gf180mcu` deck reproduces the four committed parasitic
+netlists byte for byte. Each has a port-reordered twin under
+`layout/analog/extracted/` for the positional calls in the SPICE benches.
+Only the `.SUBCKT` port list differs between the two forms.
+[Four-block extraction record](../verification/records/analog-extraction/records/20261229-070305-f82e239b.md)
 
-`layout/analog/extracted/` holds a parasitic-annotated extraction of every
-analog block (`klt extract --parasitics`, klt 0.9.0 for the four blocks of
-issue #51 and klt 0.9.2 for the driver, deck `gf180mcu`),
-each as written plus a **port-reordered twin**: klt's `.SUBCKT` port order
-differs from `design/netlist/`'s, and every `sim/` testbench instantiates
-the DUT positionally, so the as-written file either errors the harness leg
-or returns confidently wrong numbers (e.g. `dplus_pullup` "measures" a
-5.8e59 Ω pull-up). The twin differs from the as-written file in that one
-`.SUBCKT` line only. Extraction integrity is clean on all five blocks (0
-findings, 0 open nets); the four-block extraction is recorded in
-`verification/records/analog-extraction/records/20261117-011552-45b284d.md`
-(`differential_receiver`'s earlier probe:
-`20261115-180500-5279711.md`), and
-`layout/analog/extracted/shared_pad_dut_extracted.spice` is the composite
-post-layout DUT for the shared-pad-bus testbench, mirroring the schematic
-composite. `receivers_dut_extracted.spice` is the same kind of
-composite for the receiver-skew bench: the three receiver cells only
-(issue #573; a unit test pins it to the committed extractions). Every analog
+The shared-pad bench instantiates the `se_receiver` in
+`shared_pad_dut_extracted.spice` once on D+ and once on D−. The December 7
+45-corner skew measurement used a five-cell composite and a bench that
+instantiated each former receiver by name. Its DUT and bench SHA-256 prefixes are
+`39c53022` and `db033733`. The four-cell composite and its bench hash to
+`e25b615c` and `43c6a3fb`. The default RX phase budget needs a new
+shared-pad measurement with those inputs. [December 7 shared-pad record](../sim/shared-pad-bus/records/20261207-014325-684912b.md)
+
+The receiver-skew bench likewise uses one single-ended definition and one
+differential definition in `receivers_dut_extracted.spice` (#573). T1
+item `7.analog` still lacks the per-block `klt pex` reports it requires.
+
+Before DR-0013, every analog
 `sim/` row was re-run at the full 45-corner matrix
-on these netlists (issue #51): the receiver and pull-up rows pass at the
+on the November extractions (issue #51): the receiver and pull-up rows passed at the
 unchanged limits, and the driver §6 rows **failed post-layout on that
 routing** — 27.7–33.0 ns edges against the 4–20 ns limits, crossover outside
 1.3–2.0 V at 29/45 corners — root-caused by netlist bisection (same record)
@@ -480,16 +465,9 @@ deck's `metal3.*` and `via2.*` rules.
 
 ### Current state in one paragraph
 
-Plans, routing, and signed-off layout are three different things here. All
-five blocks have a committed **plan** (`layout/analog/plans/*.json`), and four
-of them — `differential_receiver`, `se_receiver_dm`, `se_receiver_dp` and
-`dplus_pullup` — now also have a **committed GDS** under `layout/analog/`
-(issue #251): each is fully routed (8/8, 9/9, 9/9 and 21/21 nets) and
-DRC-clean (0 violations) at the `gf180mcu` deck under the pinned klt 0.9.2.
-Those nets are completed by two paths, as the table under "Outcome for the
-four child-A blocks" above and `layout/analog/provenance.json` record per
-block: the klt plan path routes 0, 0, 0 and 6 of them, and scripted routes in
-`scripts/gen_analog_layout.py` complete the remaining 8, 9, 9 and 15.
+All four blocks have a committed plan and GDS. The two receiver blocks and
+D+ pull-up are fully routed (8/8, 9/9 and 21/21 nets) and DRC-clean at the
+pinned klt 0.9.2. Their routing splits are in `layout/analog/provenance.json`.
 `differential_driver` now has a **committed stream** too (issue #252,
 re-routed by issue #484): its plan executes 40 device groups for the 40
 netlist devices and all **20 of its 20** nets are routed — the plan path
@@ -497,7 +475,7 @@ routes 4 and scripted routes in `scripts/gen_analog_layout.py` complete the
 remaining 16 — DRC-clean at the `gf180mcu` deck, committed-stream top-cell
 extent 967.5 x 100.9 um (klayout `dbbox()`); run record
 `verification/records/analog-layout/records/20261207-005200-0c9c9ef5.md`,
-the delivery of the driver re-route of issue
+the historical measurement of the five predecessor streams — the driver re-route of issue
 #484: 5/5 executed, fully routed and DRC-clean and `--check` reproducing
 every committed hash, the driver's moved from its issue #483 value; it
 supersedes the klt 0.9.2 delivery of issue #483

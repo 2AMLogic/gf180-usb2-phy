@@ -1,8 +1,12 @@
 # Statistical claims (T1 item 6) — digital partition: not applicable
 
-<!-- statistical-na: spec_sha256=a9a90c1fceb761b9f66593d78d80644317af718fcd1e1f799132cb8c89eb0ca7 -->
+<!-- statistical-na: spec_sha256=9f78fcc86e9f778f00508d1af863eeaa3814a7ca79d6e966eaf5587eed305a22 -->
 
-## Current statement (2026-12-29) — supersedes the statements of record below
+## Current statement (2026-12-29, merged spec) — supersedes the statements of record below
+
+Merging `main` (PR #592, DR-0009 jitter limit) with the DR-0013 entry in §12.1 changes the spec's SHA-256 again. Neither change adds a digital row or a row whose pass/fail depends on a random device parameter. The digital partition still has no statistical row.
+
+## Superseded statement (2026-12-29, DR-0009) — superseded the statements of record below
 
 **Why superseded.** PR #592 (issue #249) ratifies DR-0009 and carries its
 limit into `spec/usb2-device-phy.md`: the §8.2 driver-output timing-jitter
@@ -27,9 +31,16 @@ random device parameter. The digital partition still has no statistical row.
 `spec/decisions/0011-analog-statistical-rows.md`; its classification is
 unchanged.)
 
-**Binding.** The marker on line 3 pins the SHA-256 of the spec as changed by
+**Binding (superseded).** The marker then pinned the SHA-256 of the spec as changed by
 PR #592. If the spec changes again, this statement must be re-read and
 superseded the same way.
+
+## Superseded statement (2026-12-21, pinned to spec_sha256 b2098d51…) — kept as history
+
+DR-0013 adds a proposed decision about the analog single-ended receiver cells
+to §12.1. All electrical and digital spec rows are unchanged. The digital
+partition still has no statistical row. Its marker is shown as plain text
+(`spec_sha256=b2098d51625cc7b8d7d51644b2376abe187036e12a867767bb5cc80cafe8d27a`).
 
 ## Superseded statement (2026-12-08, pinned to spec_sha256 2eaa91de…) — kept as history
 

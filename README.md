@@ -14,14 +14,14 @@ interface.
 
 ## Status
 
-**Spec ratified; digital half at the DRC/LVS sign-off bar, analog half
-simulation-complete with no signoff-ready layout.** Nothing has been taped out and nothing
-has been measured on silicon.
+**The spec is ratified. Digital layout passes DRC and LVS. The shared
+single-ended receiver is awaiting fleet characterization.** Fabrication and
+silicon measurements are pending.
 
 | Half | Where it is |
 |---|---|
 | Digital (UTMI-side logic, §2/§3) | Verified bit-exact by cocotb, synthesized and placed-and-routed against `gf180mcu_fd_sc_mcu9t5v0`, **DRC-clean** and **LVS-matched** — `layout/digital/`, `verification/records/digital-drc/`, `verification/records/digital-lvs/` |
-| Analog (driver, receivers, D+ pull-up) | All five blocks have schematics and netlists under `design/` and fully routed GDS under `layout/analog/` (#251, #252). All five passed DRC at delivery and matched their schematic netlists in transistor-level LVS. [Delivery DRC record](verification/records/analog-layout/records/20261222-161617-4651e07e.md) and [LVS record](verification/records/analog-lvs/records/20261210-234437-3322fe24.md). Standalone DRC also recorded zero violations on the five committed streams. The manifest citation for `3.analog` awaits the receiver merge (#246). [Standalone DRC record and coverage](verification/records/analog-drc/records/20261207-015600-bd717d07.md). The frozen report grades `4.analog` (LVS) and `11.analog` (supply partition) `met`. The ERC envelopes carry `check_status: not_checked`. [Layout records](layout/README.md). In schematic simulation the driver passed the §6 signal-quality checks (#96), and the differential receiver passed at all three common-mode points (#97), each across 45 corners. The eight post-layout PVT experiments use netlists extracted from the committed streams (#51, #53). The receivers and D+ pull-up pass their limits. On the rerouted driver, rise time, fall time, rise/fall matching and crossover meet the original limits at all 45 corners (#484). [Driver record](sim/driver-signal-quality/records/20261207-010219-330eed6.md). The pinned `klt` reproduces the extracted netlists byte for byte. The block testbenches use the reordered subcircuit pins, and the shared-pad test combines all five subcircuits. |
+| Analog (driver, receivers, D+ pull-up) | The four analog cells have schematics, netlists and fully routed GDS. All four passed standalone DRC and matched their schematics in transistor-level LVS. The frozen report grades `4.analog` (LVS) and `11.analog` (structural power delivery) met. The ERC envelopes carry `check_status: not_checked`. The differential receiver, pull-up and rerouted driver have passing 45-corner measurements. D+ and D− now instantiate one single-ended cell. Its threshold and mismatch results, and the extracted shared-pad timing run, are pending. [Four-block replay and DRC](verification/records/analog-layout/records/20261229-070253-f82e239b.md) · [LVS](verification/records/analog-lvs/records/20261221-145443-d14cdf32.md) · [Per-row measurements](sim/spec-coverage.md) |
 
 Read `sim/spec-coverage.md` for the per-spec-row pass/fail index; it is the
 authority, and it records failures rather than hiding them.
@@ -85,8 +85,9 @@ whose every row is re-derived from `sim/` and `verification/` with a met/unmet
 verdict at both the 3.3 V and 5.0 V rails, and a bench test plan. No spec row
 is relaxed to make it pass. On the schematic netlist the driver's §6 rows and
 the differential receiver row are met (issues #96, #97). Re-run against
-extracted netlists of the committed layout, the receiver rows and the D+
-pull-up row stay met. The driver's rise time, fall time and crossover
+the extracted netlists, the differential receiver and the D+ pull-up also
+passed. The single-ended results in the proposal measured the former per-line
+cells. The driver's rise time, fall time and crossover
 **failed** on its first routed layout — 27.7–33.0 ns edges against 4–20 ns,
 crossover outside 1.3–2.0 V at 29 of 45 corners — and **are met** on the
 re-routed driver stream (issue #484: 10.1–14.7 ns edges, crossover

@@ -23,7 +23,7 @@ therefore never shares a process with a sibling: a run with more than one
 plan executes each in a child interpreter (``_execute_plan_isolated``) and
 merges the per-block entries, so a block's GDS is a function of its own
 inputs and not of which blocks were selected or in what order. ``--check``
-reproduces all five committed streams. See ``layout/README.md`` and
+compares the current generator with the streams from the delivery revision. See ``layout/README.md`` and
 ``verification/records/analog-layout/`` for the measurement.
 
 klt does not route (issue #539). The executor's terminal ``compose()`` call
@@ -39,8 +39,7 @@ Scripted routing: that geometry layer lives in ``gen_analog_routing.py`` (issue 
 A plan's ``routing.nets[<net>].width_um`` (klt 0.9.2) widens the metal-3
 track of that net, drawn first so its stubs are the
 shortest (issue #484: the driver's two internal output nets, which carry the
-whole 50 pF load current); the sidecar records the widths it drew. The generator
-asserts that and fails the run, naming the instance, if an origin is off-grid.
+whole 50 pF load current); the sidecar records the widths it drew.
 
 Body ties and pin labels (issue #346). klt's layout-plan executor derives
 ``connectivity[]`` from source/drain/gate terminals only -- its
@@ -49,7 +48,7 @@ never in a plan net and the contacted tap pads ``mos_array`` draws for
 gf180mcu's tap-distance rule stay floating. And the only labels a plan run
 leaves behind are klt's own (at 0.9.2 one per net its router drew a leg
 for, partially-routed nets included), which is neither the schematic's port
-set nor a subset of it. LVS saw both: all five committed streams
+set nor a subset of it. LVS saw both: the five original streams
 mismatched, with every PMOS body on its own anonymous well, every NMOS body
 on the deck-synthesized ``vsubs``, and internal nodes exported as pins.
 
@@ -480,8 +479,8 @@ def _strap_body_pads(
 
     What a leg may touch of its own group is measured too: each tap pad's
     port coordinate is probed in the device metal (the lookup
-    ``_pin_geometry`` uses for a via host) and the hit polygons themselves
-    are the only metal-1 a leg may touch besides clear space;
+    ``gen_analog_routing._pin_geometry`` uses for a via host) and the hit
+    polygons themselves are the only metal-1 a leg may touch besides clear space;
     ``PAD_SQUARE_UM`` is only the committed size that measurement is
     checked against. A tap pad with no metal-1 at its port, pads that
     disagree on their square, or a square drifted from the committed size
@@ -554,8 +553,8 @@ def _strap_body_pads(
         # Only this group's own pad metal may touch a leg; everything else
         # must clear the metal-1 spacing rule. The pads are *measured*: each
         # tap pad's port coordinate is probed in the device metal (the same
-        # lookup `_pin_geometry` uses for a via host) and the hit polygons
-        # themselves become `allowed` -- PAD_SQUARE_UM is only the committed
+        # lookup `gen_analog_routing._pin_geometry` uses for a via host) and the
+        # hit polygons themselves become `allowed` -- PAD_SQUARE_UM is only the committed
         # size that measurement is checked against. A pad with no metal-1 at
         # its port, pads that disagree on their square, or a square drifted
         # from the committed size is a generator this rule does not

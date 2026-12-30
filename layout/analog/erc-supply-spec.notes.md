@@ -29,7 +29,7 @@ Frozen evidence: `verification/records/analog-erc/`.
 Two things differ per stream and neither factors out.
 
 - **The supply names differ.** `differential_driver`, `differential_receiver`,
-  `se_receiver_dp` and `se_receiver_dm` run off `VDD`/`VSS`. `dplus_pullup`
+  `se_receiver` runs off `VDD`/`VSS` (one instance per line). `dplus_pullup`
   runs off `VPU_REG`/`VSS` and draws no `VDD` label anywhere — a shared spec
   declaring `VDD` would resolve zero labelled islands on that stream and
   report `erc.unconnected_net`, which would be a spec artifact and not a

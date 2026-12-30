@@ -4,7 +4,7 @@
 * gf180mcu models, the corner .lib sections, .temp, the .control block and
 * .end. Parameters provided by the harness: vdd_val, vdd_nom, temp_c.
 *
-* DUT: sim/shared-pad-bus/testbench/shared_pad_dut.spice -- the five cells of
+* DUT: sim/shared-pad-bus/testbench/shared_pad_dut.spice -- the four cells of
 * design/netlist/ concatenated verbatim (a unit test pins that); this bench
 * instantiates them, it does not copy or edit them.
 *
@@ -82,8 +82,8 @@ spdp DP 0 HENB 0 swp
 spdm DM 0 HENB 0 swp
 
 Xdrv VDD 0 TXDP TXDM TXOE DP DM differential_driver
-Xrxp VDD 0 DP RXDP se_receiver_dp
-Xrxm VDD 0 DM RXDM se_receiver_dm
+Xrxp VDD 0 DP RXDP se_receiver
+Xrxm VDD 0 DM RXDM se_receiver
 Xrxd VDD 0 DP DM RXD differential_receiver
 Xpu DP VPU_REG 0 PU_EN TRIM0 TRIM1 TRIM2 TRIM3 TRIM4 dplus_pullup
 .csparam vmid={0.5*vdd_val}
