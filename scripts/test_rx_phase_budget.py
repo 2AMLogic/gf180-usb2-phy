@@ -59,7 +59,7 @@ class SkewRecordInputTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        for rel in (rpb.DEFAULT_SKEW_RECORD, rpb.DEFAULT_MATRIX):
+        for rel in (rpb.SHARED_PAD_RECORD, rpb.DEFAULT_MATRIX):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
         for rel in ("layout/analog/extracted/shared_pad_dut_extracted.spice",
@@ -71,10 +71,10 @@ class SkewRecordInputTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def load(self):
-        return rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD), self.root)
+        return rpb.load_skew(Path(rpb.SHARED_PAD_RECORD), self.root)
 
     def edit_record(self, old: str, new: str, count: int = 1):
-        p = self.root / rpb.DEFAULT_SKEW_RECORD
+        p = self.root / rpb.SHARED_PAD_RECORD
         s = p.read_text(encoding="utf-8")
         self.assertIn(old, s)
         p.write_text(s.replace(old, new, count), encoding="utf-8")
@@ -178,7 +178,7 @@ class SkewRecordInputTests(unittest.TestCase):
     def test_cli_on_the_copied_tree_succeeds(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = rpb.main(["--root", str(self.root), "--no-matrix"])
+            rc = rpb.main(["--root", str(self.root), "--skew-record", rpb.SHARED_PAD_RECORD, "--no-matrix"])
         self.assertEqual(rc, 0)
         self.assertIn("does not close", out.getvalue())
 
@@ -188,7 +188,7 @@ class BudgetModelTests(unittest.TestCase):
     def setUpClass(cls):
         cls.t = rpb.terms()
         cls.zero = rpb.zero_skew()
-        cls.skew = rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD))
+        cls.skew = rpb.load_skew(Path(rpb.SHARED_PAD_RECORD))
         cls.ui = cls.t["ui_ns"].value
         cls.cand = {c.key: c for c in rpb.CANDIDATES}
 
@@ -260,7 +260,7 @@ class BudgetModelTests(unittest.TestCase):
         self.assertAlmostEqual(larger.first_k_margin_ns - base.first_k_margin_ns, -5.0, places=PLACES)
 
     def test_asymmetry_is_recomputed_from_the_record_text(self):
-        text = (ROOT / rpb.DEFAULT_SKEW_RECORD).read_text(encoding="utf-8")
+        text = (ROOT / rpb.SHARED_PAD_RECORD).read_text(encoding="utf-8")
         header = next(l for l in text.splitlines() if l.lstrip().startswith("| corner-id"))
         names = [c.strip() for c in header.strip().strip("|").split("|")]
         idx = {n: i for i, n in enumerate(names)}
@@ -394,7 +394,7 @@ class CandidateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.t = rpb.terms()
-        cls.skew = rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD))
+        cls.skew = rpb.load_skew(Path(rpb.SHARED_PAD_RECORD))
         cls.report = rpb.build_report(cls.skew, cls.t, None, None, "")
         cls.by_key = {b["candidate"]["key"]: b for b in cls.report["budgets"]}
 
@@ -590,7 +590,7 @@ class MatrixModelTests(unittest.TestCase):
 
     def test_matrix_is_not_used_for_any_oversampled_candidate(self):
         t = rpb.terms()
-        skew = rpb.load_skew(Path(rpb.DEFAULT_SKEW_RECORD))
+        skew = rpb.load_skew(Path(rpb.SHARED_PAD_RECORD))
         with_matrix = rpb.build_report(skew, t, None, self.result, "m")
         without = rpb.build_report(skew, t, None, None, "")
         self.assertEqual(with_matrix["budgets"], without["budgets"])
@@ -616,7 +616,7 @@ class CliTests(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def test_json_output_is_valid_and_matches_the_verdicts(self):
-        rc, out, _ = self.run_main("--json")
+        rc, out, _ = self.run_main("--json", "--skew-record", rpb.SHARED_PAD_RECORD)
         self.assertEqual(rc, 0)
         doc = json.loads(out)
         self.assertIn("First-K recognition remains open", doc["first_k_rule"])
