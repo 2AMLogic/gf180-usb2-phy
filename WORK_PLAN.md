@@ -1,7 +1,7 @@
 # Work plan
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T06:51:01Z (snapshot; compare against live labels)_
+_Generated: 2026-12-30T04:27:14Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -19,11 +19,11 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#246**: T1 item 3 (DRC clean, analog partition): klt drc on the committed analog GDS with coverage disclosed *(held)*
-- **#249**: T1 item 5 (Full corner verification): propose a spec 8.2 driver-jitter decision record so 5.analog's declared gap can close
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(held)*
 - **#461**: Re-cite T1 item 7.digital with a content_hash once the klt pin carries the klayout-tools#5550 provenance block *(held)*
 - **#462**: Finish se_receiver merge: fleet PVT/MC records, superseding LVS/ERC evidence, re-keying (part 2 of #339) *(held)*
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay
+- **#604**: RX corrupts 64-byte packets at ±2500 ppm across all tested start phases
 
 ## Ready
 
@@ -41,14 +41,13 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#249**: T1 item 5 (Full corner verification): propose a spec 8.2 driver-jitter decision record so 5.analog's declared gap can close
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#540**: chore: move the klayout-tools pin from 0.9.2 to 0.10.10
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -60,7 +59,6 @@ _None._
 
 Issues carrying `loom:curated`.
 
-- **#249**: T1 item 5 (Full corner verification): propose a spec 8.2 driver-jitter decision record so 5.analog's declared gap can close *(curated)*
 - **#339**: Merge se_receiver_dp and se_receiver_dm into one se_receiver cell: same circuit, byte-identical layout, identical PVT results *(curated)* *(held)*
 - **#538**: Move the repository klayout-tools pin from 0.9.2 to 0.10.0 for the item 7.digital replay *(curated)*
 
@@ -73,6 +71,8 @@ Issues carrying `loom:curated`.
 - **#595**: Require a staging directory for simulation netlist snapshots *(hermit)* *(held)*
 - **#599**: Use one RTL request list for npm test and the signoff inventory *(hermit)* *(held)*
 - **#603**: Share fleet settings and request writing between PVT transports *(hermit)*
+- **#607**: Retire the opt-in pre-extracted analog LVS diagnostic at the next evidence replay *(hermit)*
+- **#611**: Read each verification record once per lint run *(hermit)*
 
 ## Epics
 
@@ -86,11 +86,11 @@ Issues carrying `loom:curated`.
 | Very important | 0 |
 | Important | 6 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 1 |
 | Held, no other bucket | 3 |
-| PRs awaiting review | 1 |
+| PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 3 |
-| Architect / Hermit proposals | 7 |
+| Curated | 2 |
+| Architect / Hermit proposals | 9 |
 | Active epics | 1 |
 <!-- guide:plan-body:end -->
