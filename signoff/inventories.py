@@ -332,8 +332,12 @@ def _cocotb_test_files(root: Path) -> list[str]:
     return [p for p in _glob(root, "verification/test_*.py") if Path(p).stem not in NOT_COCOTB]
 
 
-def _cocotb_requests(root: Path) -> dict:
-    """verification/request-*.json -> the cocotb module and sources each runs."""
+def cocotb_requests(root: Path) -> dict:
+    """verification/request-*.json -> the cocotb module, toplevel and level of each.
+
+    Shared with `scripts/run_rtl_tests.py` (`npm run test`), which runs every
+    request classified `rtl` here, so the suite has no second list to maintain.
+    """
     requests = {}
     tests = {Path(p).stem for p in _cocotb_test_files(root)}
     run_by_request: set[str] = set()
@@ -367,7 +371,7 @@ def build_testbench_inventory(root: Path = REPO_ROOT) -> dict:
     experiments, without = _experiments(root)
     if not experiments:
         raise AuditError("sim/: no experiment ships a testbench")
-    requests = _cocotb_requests(root)
+    requests = cocotb_requests(root)
     named = set(re.findall(r"sim/([a-z0-9-]+)/", _read(root, SPEC_COVERAGE)))
     claimed_without_bench = sorted(named - set(experiments))
     if claimed_without_bench:
@@ -378,11 +382,6 @@ def build_testbench_inventory(root: Path = REPO_ROOT) -> dict:
     unindexed = sorted(set(experiments) - named - set(NO_SPEC_ROW))
     if unindexed:
         raise AuditError(f"sim/ experiments absent from {SPEC_COVERAGE}: {unindexed}")
-
-    package = _read(root, PACKAGE_JSON)
-    for rel, info in requests.items():
-        if info["level"] == "rtl" and rel not in package:
-            raise AuditError(f"{rel} is an RTL request but package.json's `test` never runs it")
 
     cold_start = []
     for command, source in COLD_START:
