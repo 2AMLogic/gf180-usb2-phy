@@ -22,8 +22,11 @@ The requested arguments are passed to klt verbatim, stdout/stderr are not
 captured, and klt's exit status is the wrapper's -- so ``npm``'s ``&&``
 chains keep their meaning and CI log output is unchanged.
 
-Usage (in package.json; arguments after the wrapper go to klt):
-    python3 scripts/klt_run.py functional-verification verification/request-usb-nrzi-encoder.json --format json
+``npm run test`` runs its suite through ``scripts/run_rtl_tests.py``, which
+reuses ``resolve_gated_klt`` below.
+
+Usage (arguments after the wrapper go to klt):
+    python3 scripts/klt_run.py synthesize flow/request-usb-utmi-phy-synth.json --format json
 """
 
 from __future__ import annotations
