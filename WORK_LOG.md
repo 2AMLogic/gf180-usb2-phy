@@ -11,6 +11,16 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 
 ### 2026-12-30
 
+- **PR #617**: Require a staging directory for simulation netlist snapshots
+- **PR #616**: Use one discovered RTL request list for npm test and the signoff inventory
+- **PR #615**: Use evidence_store directly in the manifest checker
+- **PR #614**: Share backend settings and request writing across PVT transports
+- **PR #613**: Read each verification record once per lint run
+- **Issue #595** (closed): Require a staging directory for simulation netlist snapshots
+- **Issue #599** (closed): Use one RTL request list for npm test and the signoff inventory
+- **Issue #593** (closed): Use evidence_store directly instead of re-exporting the manifest schema from the offline checker
+- **Issue #603** (closed): Share fleet settings and request writing between PVT transports
+- **Issue #611** (closed): Read each verification record once per lint run
 - **PR #610**: Bound RX SYNC acquisition and recovery for DR-0003 gate 1
 - **Issue #609** (closed): Bound RX SYNC acquisition and sampler timing for DR-0003 gate 1
 
@@ -360,14 +370,4 @@ Merged PRs and closed issues from the Guide’s 30-day maintenance window.
 ### 2026-11-01
 
 - **PR #269**: Bump Repo Skills 0.24.7 -> 0.25.1
-
-### 2026-10-31
-
-- **PR #268**: fix: tie TXOE in klt driver testbenches and lint subckt port counts
-- **Issue #267** (closed): Reconcile drifted klt sim driver testbenches (missing TXOE port after #114)
-
-### 2026-10-30
-
-- **PR #264**: feat(layout): grid-snap dplus_pullup trim resistors for a DRC-clean stream
-- **Issue #251** (closed): T1 item 2 (analog) A: route and commit GDS for dplus_pullup, se_receiver_dp/dm, differential_receiver
 
