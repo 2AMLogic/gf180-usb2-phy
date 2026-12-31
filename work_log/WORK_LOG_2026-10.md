@@ -2,6 +2,16 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-31
+
+- **PR #268**: fix: tie TXOE in klt driver testbenches and lint subckt port counts
+- **Issue #267** (closed): Reconcile drifted klt sim driver testbenches (missing TXOE port after #114)
+
+### 2026-10-30
+
+- **PR #264**: feat(layout): grid-snap dplus_pullup trim resistors for a DRC-clean stream
+- **Issue #251** (closed): T1 item 2 (analog) A: route and commit GDS for dplus_pullup, se_receiver_dp/dm, differential_receiver
+
 ### 2026-10-28
 
 - **PR #261**: fix(signoff): key item-5 spec_rows to 5.analog so 5.digital is not charged analog rows
