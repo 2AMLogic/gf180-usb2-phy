@@ -106,6 +106,13 @@ class Testbench:
     checks: dict[str, dict] = field(default_factory=dict)
     options: tuple[str, ...] = ()
     measure_cards: tuple[str, ...] = ()
+    #: The parsed ``tb.json`` and the digest of the bytes it was parsed from.
+    #: :func:`load` reads the file once and fills both, so the keys this class
+    #: does not model (``klt_measure``, ``klt_supply_source``) and the digest a
+    #: record reports describe the same bytes as the validated fields above.
+    #: Callers take them from here instead of reopening the file.
+    manifest: dict = field(default_factory=dict)
+    manifest_sha256: str = ""
 
     @property
     def experiment(self) -> str:
@@ -123,10 +130,6 @@ class Testbench:
     @property
     def netlist_sha256(self) -> str:
         return hashlib.sha256(self.netlist.read_bytes()).hexdigest()
-
-    @property
-    def manifest_sha256(self) -> str:
-        return hashlib.sha256((self.directory / MANIFEST_NAME).read_bytes()).hexdigest()
 
     @property
     def dut_sha256(self) -> str:
@@ -240,6 +243,10 @@ def load(directory: str | Path, dut: str | Path | None = None) -> Testbench:
     subdirectory, or the ``tb.json`` path itself. ``dut`` overrides the
     manifest's own ``dut`` key -- the swap point that lets one testbench run
     unedited against a frozen or post-layout extracted netlist.
+
+    The manifest is read once. The returned bench keeps the parsed data
+    (``manifest``) and the digest of those bytes (``manifest_sha256``), so a
+    later edit to the file reaches a fresh ``load`` and nothing already loaded.
     """
     directory = Path(directory).resolve()
     if directory.is_file() and directory.name == MANIFEST_NAME:
@@ -250,7 +257,8 @@ def load(directory: str | Path, dut: str | Path | None = None) -> Testbench:
     if not manifest_path.is_file():
         raise FileNotFoundError(f"no {MANIFEST_NAME} in {directory}")
 
-    manifest = json.loads(manifest_path.read_text())
+    raw = manifest_path.read_bytes()
+    manifest = json.loads(raw)
 
     netlist = directory / _require(manifest, "netlist", manifest_path)
     if not netlist.is_file():
@@ -296,6 +304,8 @@ def load(directory: str | Path, dut: str | Path | None = None) -> Testbench:
         params={k: v for k, v in manifest.get("params", {}).items()},
         checks=dict(manifest.get("checks", {})),
         options=tuple(manifest.get("options", ())),
+        manifest=manifest,
+        manifest_sha256=hashlib.sha256(raw).hexdigest(),
     )
     validate_netlist(tb)
     validate_dut(tb)

@@ -103,7 +103,6 @@ def main(argv=None) -> int:
     pdk = find_pdk()
     for side, src in SOURCES.items():
         tb = tb_mod.load(src)
-        manifest = json.loads((src / "testbench" / "tb.json").read_text())
         for variant, (switch, offset_v) in VARIANTS.items():
             if args.variant and variant not in args.variant:
                 continue
@@ -111,7 +110,7 @@ def main(argv=None) -> int:
             d.mkdir(parents=True, exist_ok=True)
             (d / "body.spice").write_text(build_deck(tb, pdk, switch, side, offset_v))
             (d / "request.json").write_text(
-                json.dumps(mc_requests.build_request(tb, pdk, manifest, args.n, args.seed, args.timeout_s), indent=2) + "\n"
+                json.dumps(mc_requests.build_request(tb, pdk, tb.manifest, args.n, args.seed, args.timeout_s), indent=2) + "\n"
             )
             print(f"wrote {d}/request.json (sw_stat_mismatch={switch}, offset={offset_v} V, n={args.n}, seed={args.seed})")
     return 0

@@ -16,6 +16,7 @@ are tested in test_klt_backend.py, which imports ``fake_pdk`` from here.
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import sys
 import tempfile
@@ -100,6 +101,23 @@ class TestbenchTests(unittest.TestCase):
         self.assertEqual(tb.name, "x")
         self.assertEqual(tb.measure, {"vout": "v(out)"})
         self.assertEqual(tb.temperatures_c, (-40.0, 27.0, 125.0))
+
+    def test_loaded_manifest_and_digest_describe_the_bytes_that_were_parsed(self):
+        """One read per load (issue #618): a later edit reaches a fresh load only."""
+        tb_dir = self._write("v1 out 0 dc {vdd_val}\n", {"klt_supply_source": "vsup"})
+        path = tb_dir / "tb.json"
+        loaded = path.read_bytes()
+        tb = testbench.load(tb_dir)
+        edited = json.dumps(dict(json.loads(loaded), klt_supply_source="vedited")).encode()
+        path.write_bytes(edited)
+
+        self.assertEqual(tb.manifest_sha256, hashlib.sha256(loaded).hexdigest())
+        self.assertEqual(tb.provenance()["manifest_sha256"], tb.manifest_sha256)
+        self.assertEqual(tb.manifest, json.loads(loaded))
+
+        fresh = testbench.load(tb_dir)
+        self.assertEqual(fresh.manifest["klt_supply_source"], "vedited")
+        self.assertEqual(fresh.manifest_sha256, hashlib.sha256(edited).hexdigest())
 
     def test_experiment_slug_comes_from_the_directory_layout(self):
         tb_dir = self._write("v1 out 0 dc {vdd_val}\n")
