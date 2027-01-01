@@ -1146,6 +1146,67 @@ class KltCliTests(_KltFixture):
         self.assertIn("## Stored evidence", text)
         self.assertIn(manifest["entries"][0]["sha256"], text)
 
+    def test_manifest_edited_during_a_run_reaches_neither_request_nor_record(self):
+        """The CLI reads tb.json once per run (issue #618).
+
+        The validated bench, the transport choice, the request and the digest
+        in the record used to come from separate reads, so an edit made while
+        a run was in flight could be mixed into one record.
+        """
+        path = self.tb_dir / "tb.json"
+        loaded = path.read_bytes()
+        edited = json.dumps(dict(
+            self.manifest,
+            klt_supply_source="vedited",
+            derive=["print v(out)"],  # a reread would move `auto` to the decks transport
+            checks={"vhi": {"min": 0.5}},
+        )).encode()
+        real_load = testbench.load
+        requests = []
+
+        def load_then_edit(*args, **kwargs):
+            tb = real_load(*args, **kwargs)
+            path.write_bytes(edited)
+            return tb
+
+        def fake_klt(request, *_args, **_kwargs):
+            requests.append(json.loads(request.read_text()))
+            axes = requests[-1]["corners"]
+            (supplies,) = axes["supply_v"].values()
+            report_ = {
+                "status": "pass",
+                "corners": [
+                    self.corner(p["name"], t, v, {"vth_mv": 0.001, "vhi": 3.0, "vlo": 0.0})
+                    for p in axes["process"] for t in axes["temperature_c"] for v in supplies
+                ],
+                "provenance": {"klt_version": "9.9.9"},
+                "environment": {"engine_version": "45"},
+            }
+            return subprocess.CompletedProcess([], 0, "", ""), report_, 0.0
+
+        with mock.patch.object(cli.tb_mod, "load", side_effect=load_then_edit), \
+             mock.patch.object(cli.evidence_store, "preflight"), \
+             mock.patch.object(cli.evidence_store, "refuse_tracked_stage"), \
+             mock.patch.object(cli.evidence_store, "put_files", side_effect=self.fake_put), \
+             mock.patch.object(klt_backend, "_invoke_klt", side_effect=fake_klt):
+            code, _, err = self.main_write()
+        self.assertEqual(code, cli.EXIT_OK, err)
+        self.assertEqual(path.read_bytes(), edited)  # the edit did land mid-run
+
+        (request,) = requests  # the request transport, as the loaded bench selects
+        self.assertEqual(list(request["corners"]["supply_v"]), ["vsup"])
+        self.assertEqual(request["measurements"], [
+            klt_backend.measurement(name, KLT_MEASURE[name], self.manifest["checks"][name])
+            for name in self.manifest["measure"]
+        ])
+        (record,) = (self.root / "kltx-exp" / "records").glob("*.md")
+        self.assertIn(f"- Manifest sha256: `{hashlib.sha256(loaded).hexdigest()}`",
+                      record.read_text())
+
+        fresh = testbench.load(self.tb_dir)
+        self.assertEqual(fresh.manifest_sha256, hashlib.sha256(edited).hexdigest())
+        self.assertEqual(klt_backend.select_transport("auto", fresh.manifest), "decks")
+
     def test_klt_backend_does_not_need_local_ngspice(self):
         with mock.patch.object(cli.klt_backend, "run_grid_klt", side_effect=self.fake_run_grid_klt):
             code, _, _ = self.main(ngspice=None)

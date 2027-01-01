@@ -438,7 +438,7 @@
     },
     {
       "path": "sim/harness/README.md",
-      "sha256": "sha256:6845ffd0388e85f84c5e3ffd8c94d6b1c50f2cc66f91cac9487ae546b807f5d3"
+      "sha256": "sha256:2d2f2eac96ab10e4bbed925674069a24ea8a7696e8563e1ca0bd0918868ece60"
     },
     {
       "path": "sim/harness/__init__.py",
@@ -446,7 +446,7 @@
     },
     {
       "path": "sim/harness/cli.py",
-      "sha256": "sha256:73c9297c1d8404751aa591d02c2bdd766e5be7cb7fc43313a66afc6a8a741420"
+      "sha256": "sha256:c1d26020afcfbab2626b90a780b8ee09830fb386a29c5c5f2d85b5d4411dae19"
     },
     {
       "path": "sim/harness/corners.py",
@@ -486,7 +486,7 @@
     },
     {
       "path": "sim/harness/testbench.py",
-      "sha256": "sha256:13dcd842efc6c56de3bedc67e01cf27e451eeacde60bc74bb5d48fcfa79fe411"
+      "sha256": "sha256:b3dba5a0e31685d021f181e82f7aa277624c1509ccd7f8310dc7de9a270d162a"
     },
     {
       "path": "sim/pdk.json",
@@ -506,7 +506,7 @@
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_build.py",
-      "sha256": "sha256:8271435bac85aae1ef84c234d218a8ca43ee08f929dc24c1c64d38ffb05e04c7"
+      "sha256": "sha256:21e12a50b646d1752fdae0c1116a04017d212661276ddeac4071cb2413ef1737"
     },
     {
       "path": "sim/tests/test_diff_receiver_mc_summarize.py",
@@ -530,11 +530,11 @@
     },
     {
       "path": "sim/tests/test_harness.py",
-      "sha256": "sha256:787eff2c23bf6c3455f28ed19b2a1e8df52e82fd0527e4ae61b80c414e322e88"
+      "sha256": "sha256:a093ce87ebd12ed2d440bef04bd7cd83728c91c1ebac541d04d25c3b15b29768"
     },
     {
       "path": "sim/tests/test_klt_backend.py",
-      "sha256": "sha256:12b158c0b76f12316d58249ebadc5b3d3d2777a528d1a1adda85e4c6567d0f1b"
+      "sha256": "sha256:3a9a171a9c5c97522b4eac2cd5cf82ec4555302a8e5a994bfb2baff0a6e32ad6"
     },
     {
       "path": "sim/tests/test_port_lint.py",
@@ -547,6 +547,10 @@
     {
       "path": "sim/tests/test_receiver_skew_summary.py",
       "sha256": "sha256:563b1c9b6b30da3838e79cbd3276c8ec86af25a2ac67f1676f70c4ad6360b939"
+    },
+    {
+      "path": "sim/tests/test_se_receiver_mc_build.py",
+      "sha256": "sha256:e6dbda06c9482191d5aa20eab2fde29b871b51217ee384238ea5b384097bf934"
     },
     {
       "path": "sim/tests/test_selftest.py",

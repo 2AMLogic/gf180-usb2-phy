@@ -123,8 +123,7 @@ def build_deck(tb, pdk, sw_stat_mismatch: int, offset_v: float = 0.0) -> str:
 def build_inputs(tb, pdk, variant: str, n: int, seed: int, timeout_s: int) -> tuple[str, dict]:
     """The deck and request of one variant; ``summarize.py`` rebuilds them to grade."""
     switch, offset_v = VARIANTS[variant]
-    manifest = json.loads((SOURCE_TB / "testbench" / "tb.json").read_text())
-    request = mc_requests.build_request(tb, pdk, manifest, n, seed, timeout_s)
+    request = mc_requests.build_request(tb, pdk, tb.manifest, n, seed, timeout_s)
     request["options"]["stage_model_inputs"] = True
     return build_deck(tb, pdk, switch, offset_v), request
 
