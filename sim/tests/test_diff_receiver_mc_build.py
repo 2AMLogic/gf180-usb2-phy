@@ -15,6 +15,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -118,6 +119,35 @@ class BuildRequestsDutTest(unittest.TestCase):
                 self.assertIn(f"edm{k} DMI{k} CM{k} sw 0 -0.5", deck)
                 self.assertNotIn(f"edp{k} DP{k} ", deck)
                 self.assertNotIn(f"edm{k} DM{k} ", deck)
+
+    def test_every_variant_is_built_from_the_manifest_that_was_loaded(self):
+        """``build_inputs`` takes its request settings from the loaded bench (issue #618).
+
+        It used to reopen the source manifest once per variant, so an edit
+        during a build gave one campaign two sets of limits.
+        """
+        source = self.tmp / "diff-receiver-sensitivity"
+        shutil.copytree(build.SOURCE_TB / "testbench", source / "testbench")
+        path = source / "testbench" / "tb.json"
+        tb = build.tb_mod.load(source)
+        pdk = build.find_pdk()
+
+        def build_all(bench):
+            return {v: build.build_inputs(bench, pdk, v, 10, 7, 300) for v in build.VARIANTS}
+
+        with mock.patch.object(build, "SOURCE_TB", source):
+            before = build_all(tb)
+            edited = dict(json.loads(path.read_text()), klt_supply_source="vedited", checks={})
+            path.write_text(json.dumps(edited))
+            self.assertEqual(before, build_all(tb))
+            fresh = build_all(build.tb_mod.load(source))
+        for variant in build.VARIANTS:
+            _, request = before[variant]
+            self.assertEqual(["vsup"], list(request["corners"]["supply_v"]), variant)
+            self.assertTrue(all("limits" in m for m in request["measurements"]), variant)
+            _, request = fresh[variant]
+            self.assertEqual(["vedited"], list(request["corners"]["supply_v"]), variant)
+            self.assertTrue(all("limits" not in m for m in request["measurements"]), variant)
 
     def test_inject_offset_requires_both_legs_of_every_receiver(self):
         for fragment in ("edp1 DPI1 CM1 sw 0 0.5\nedm1 DMI1 CM1 sw 0 -0.5\nXrx1 VDD 0 DP1 DM1 RXD1 differential_receiver\n",

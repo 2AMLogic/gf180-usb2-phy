@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
-import json
 import sys
 import time
 from pathlib import Path
@@ -309,8 +308,7 @@ def run(args: argparse.Namespace) -> int:
 
     try:
         backend = klt_backend.effective_klt_backend(name or None, len(points))
-        manifest = json.loads((tb.directory / tb_mod.MANIFEST_NAME).read_text())
-        transport = klt_backend.select_transport(args.klt_transport, manifest)
+        transport = klt_backend.select_transport(args.klt_transport, tb.manifest)
         pdk_root = args.klt_pdk_root
         if transport == "decks":
             local_root = klt_backend.local_pdk_root(pdk, backend)
@@ -413,7 +411,7 @@ def run(args: argparse.Namespace) -> int:
             )
         else:
             results, backend_info = klt_backend.run_grid_klt(
-                tb, pdk, points, workdir, manifest, **kwargs
+                tb, pdk, points, workdir, tb.manifest, **kwargs
             )
             backend_info["transport"] = "request"
         ngspice = (

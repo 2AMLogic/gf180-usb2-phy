@@ -378,6 +378,12 @@ with `--supersedes <record-id>`. Do not edit or delete anything under
 A run taken against a dirty working tree says so in the record's **Netlist
 provenance** field and is not citable as a clean-tree result.
 
+A run reads `tb.json` once. The validated bench, the transport choice, the
+request and the record's `Manifest sha256` all come from that one read, so an
+edit made while a run is in flight reaches the next run and not this one. The
+Monte Carlo builders under `sim/*-mc/` take their request settings from the
+loaded bench the same way.
+
 Exit codes: `0` pass · `1` a check failed · `2` a simulation failed or did not
 converge · `3` environment problem (no ngspice, no PDK, bad manifest,
 unjustified PVT subset).
