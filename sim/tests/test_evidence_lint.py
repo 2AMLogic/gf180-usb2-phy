@@ -35,6 +35,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = SIM_DIR.parent
@@ -451,27 +452,142 @@ class LogCountVsPredecessorTests(unittest.TestCase):
             self.assertEqual([], check(root))
 
     def test_superseded_record_exempt_from_the_rule(self):
-        # Chain: A (1 log) <- B (3 logs, supersedes A) <- C (1 log, supersedes B).
-        # B is no longer the head, so B is never re-checked against A even
-        # though a head-vs-predecessor comparison would normally apply to it.
+        # Chain: A (3 logs) <- B (1 log, supersedes A) <- C (1 log, supersedes B).
+        # B carries fewer logs than A, so only the exemption keeps it quiet:
+        # log counts that never shrink along the chain would pass without it.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            full_fixture(root, "demo", "20260101-000000-abc1234", n_logs=1)
+            full_fixture(root, "demo", "20260101-000000-abc1234", n_logs=3)
             full_fixture(
                 root,
                 "demo",
                 "20260102-000000-abc1234",
-                n_logs=3,
+                n_logs=1,
+                supersedes="20260101-000000-abc1234",
+            )
+            # While B is the head, the rule applies to it.
+            self.assertTrue(any("fewer than its" in p for p in problem_paths(check(root))))
+            full_fixture(
+                root,
+                "demo",
+                "20260103-000000-abc1234",
+                n_logs=1,
+                supersedes="20260102-000000-abc1234",
+            )
+            # C now names B: B is no longer the head and is not re-checked
+            # against A, and C carries as many logs as B.
+            self.assertEqual([], check(root))
+
+    def test_record_with_other_errors_still_supersedes(self):
+        # Same chain, but the head C is itself defective. Its own problems are
+        # reported, and it still takes B out of the head position.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            full_fixture(root, "demo", "20260101-000000-abc1234", n_logs=3)
+            full_fixture(
+                root,
+                "demo",
+                "20260102-000000-abc1234",
+                n_logs=1,
+                supersedes="20260101-000000-abc1234",
+            )
+            write_record(
+                root,
+                "demo",
+                "20260103-000000-abc1234",
+                supersedes="20260102-000000-abc1234",
+                omit_field="Claim",
+            )
+            write_corner_log(root, "demo", "20260103-000000-abc1234", "tt_27c_3.30v")
+            problems = problem_paths(check(root))
+            self.assertTrue(any("missing required field **Claim**" in p for p in problems), problems)
+            self.assertTrue(any("no frozen netlist" in p for p in problems), problems)
+            self.assertFalse(any("fewer than its" in p for p in problems), problems)
+
+    def test_first_valid_reference_is_the_predecessor(self):
+        # B names itself, a missing record, then A (3 logs), then X (1 log).
+        # Every invalid reference is reported, and the comparison is against
+        # A -- the first reference to another record of this experiment.
+        a, x, b = (f"2026010{day}-000000-abc1234" for day in (1, 2, 3))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            full_fixture(root, "demo", a, n_logs=3)
+            full_fixture(root, "demo", x, n_logs=1)
+            full_fixture(
+                root,
+                "demo",
+                b,
+                n_logs=1,
+                supersedes=f"{b}, 20251231-000000-deadbee, {a} and {x}",
+            )
+            problems = problem_paths(check(root))
+            self.assertEqual(3, len(problems), problems)
+            self.assertIn("points at this record itself", problems[0])
+            self.assertIn("names 20251231-000000-deadbee, which has no record at", problems[1])
+            self.assertIn(f"fewer than its Supersedes predecessor {a} (3 log(s))", problems[2])
+
+    def test_unreadable_predecessor_still_counts_its_logs(self):
+        # The predecessor's record cannot be read, but its logs are in the
+        # tree all the same: the head is still held to their count.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = full_fixture(root, "demo", "20260101-000000-abc1234", n_logs=3)
+            path.write_bytes(b"\xff\xfe not utf-8")
+            full_fixture(
+                root,
+                "demo",
+                "20260102-000000-abc1234",
+                n_logs=1,
+                supersedes="20260101-000000-abc1234",
+            )
+            problems = problem_paths(check(root))
+            self.assertEqual(2, len(problems), problems)
+            self.assertIn("20260101-000000-abc1234.md: unreadable", problems[0])
+            self.assertIn("fewer than its", problems[1])
+
+
+class SingleReadTests(unittest.TestCase):
+    """Issue #622: which records are heads and what each record's fields say
+    come from one read of the record, so the two cannot disagree."""
+
+    def test_each_record_is_read_and_parsed_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # A supersession chain (head selection needs every record's
+            # Supersedes) and a second experiment.
+            full_fixture(root, "demo", "20260101-000000-abc1234", n_logs=3)
+            full_fixture(
+                root,
+                "demo",
+                "20260102-000000-abc1234",
+                n_logs=1,
                 supersedes="20260101-000000-abc1234",
             )
             full_fixture(
                 root,
                 "demo",
                 "20260103-000000-abc1234",
-                n_logs=3,
+                n_logs=1,
                 supersedes="20260102-000000-abc1234",
             )
-            self.assertEqual([], check(root))
+            full_fixture(root, "other", "20260101-000000-abc1234")
+            records = sorted(root.glob(f"sim/*/{lint.RECORDS_DIR}/*{lint.RECORD_SUFFIX}"))
+            self.assertEqual(4, len(records))
+
+            reads = []
+            real_read_text = Path.read_text
+
+            def read_text(self, *args, **kwargs):
+                reads.append(self)
+                return real_read_text(self, *args, **kwargs)
+
+            with mock.patch.object(Path, "read_text", read_text), mock.patch.object(
+                lint, "parse_fields", wraps=lint.parse_fields
+            ) as parse_fields:
+                self.assertEqual([], check(root))
+            record_reads = sorted(p for p in reads if p.suffix == lint.RECORD_SUFFIX)
+            self.assertEqual(records, record_reads)
+            self.assertEqual(len(records), parse_fields.call_count)
 
 
 class AppendOnlyTests(unittest.TestCase):
